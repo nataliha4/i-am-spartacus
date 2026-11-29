@@ -153,6 +153,90 @@ export async function applyOperations(
   // Checklist references are namespaced by this user, just like row IDs.
   // Missing references are allowed because markers outlive deleted records.
 }
+export type Share = { userId: string; email: string; createdAt: Date };
+export async function listShares(
+  database: Database,
+  userId: string,
+): Promise<{ sharedByMe: Share[]; sharedWithMe: Share[] }> {
+  const [sharedByMe, sharedWithMe] = await Promise.all([
+    database.client`
+      SELECT viewer_user_id AS "userId", u.email, s.created_at AS "createdAt"
+      FROM tracking_shares s JOIN auth_user u ON u.id = s.viewer_user_id
+      WHERE s.owner_user_id=${userId} ORDER BY s.created_at`,
+    database.client`
+      SELECT owner_user_id AS "userId", u.email, s.created_at AS "createdAt"
+      FROM tracking_shares s JOIN auth_user u ON u.id = s.owner_user_id
+      WHERE s.viewer_user_id=${userId} ORDER BY s.created_at`,
+  ]);
+  return {
+    sharedByMe: sharedByMe as unknown as Share[],
+    sharedWithMe: sharedWithMe as unknown as Share[],
+  };
+}
+export async function addShare(
+  database: Database,
+  ownerUserId: string,
+  viewerEmail: string,
+) {
+  const [viewer] =
+    await database.client`SELECT id FROM auth_user WHERE email=${viewerEmail.toLowerCase()}`;
+  if (!viewer)
+    throw new AppError(
+      404,
+      "NOT_FOUND",
+      "No account found with that email address",
+    );
+  if (viewer.id === ownerUserId)
+    throw new AppError(
+      400,
+      "VALIDATION",
+      "You can't share your tracker with yourself",
+    );
+  await database.client`
+    INSERT INTO tracking_shares (owner_user_id, viewer_user_id)
+    VALUES (${ownerUserId}, ${viewer.id})
+    ON CONFLICT (owner_user_id, viewer_user_id) DO NOTHING`;
+}
+export async function removeShare(
+  database: Database,
+  ownerUserId: string,
+  viewerUserId: string,
+) {
+  await database.client`
+    DELETE FROM tracking_shares
+    WHERE owner_user_id=${ownerUserId} AND viewer_user_id=${viewerUserId}`;
+}
+// Only the categories a read-only Timeline needs: entries/fasts for the
+// days themselves, settings for the timezone and fasting goal they were
+// logged against. Never schedules or checklists — those aren't shown here.
+const SHARED_KINDS: Kind[] = ["entry", "fast", "settings"];
+export async function readSharedRows(
+  database: Database,
+  ownerUserId: string,
+  viewerUserId: string,
+): Promise<Row[]> {
+  const [share] = await database.client`
+      SELECT 1 FROM tracking_shares
+      WHERE owner_user_id=${ownerUserId} AND viewer_user_id=${viewerUserId}`;
+  if (!share)
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "This account hasn't shared their tracker with you",
+    );
+  return database.client.begin(
+    "isolation level repeatable read read only",
+    async (sql) => {
+      const rows: Row[] = [];
+      for (const kind of SHARED_KINDS) {
+        const found =
+          await sql`SELECT id, date::text, category, data, revision FROM ${sql(tables[kind])} WHERE user_id=${ownerUserId} ORDER BY created_at, id`;
+        rows.push(...found.map((row) => ({ ...row, kind }) as Row));
+      }
+      return rows;
+    },
+  ) as Promise<Row[]>;
+}
 export function fingerprint(value: unknown): string {
   return new Bun.CryptoHasher("sha256").update(canonical(value)).digest("hex");
 }

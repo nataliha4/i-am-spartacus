@@ -6,6 +6,7 @@ import Plan from "./Plan";
 import Timeline from "./Timeline";
 import Settings from "./Settings";
 import History from "./History";
+import Family from "./Family";
 import { localDate } from "../../shared/model";
 export default function Tracker({ email, onLogout, onDeleted }) {
   const model = useTrackerModel();
@@ -162,6 +163,11 @@ export default function Tracker({ email, onLogout, onDeleted }) {
             name: "Plan for Today",
           },
           {
+            key: "family",
+            icon: "👪",
+            name: "Family Sharing",
+          },
+          {
             key: "settings",
             icon: "🛠️",
             name: "Settings",
@@ -212,6 +218,9 @@ export default function Tracker({ email, onLogout, onDeleted }) {
 
       {/* History Tab */}
       {activeTab === "history" && <History model={model} />}
+
+      {/* Family Sharing Tab */}
+      {activeTab === "family" && <Family model={model} />}
     </div>
   );
 }

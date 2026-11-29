@@ -29,6 +29,13 @@
       "when": 1789241563201,
       "tag": "0003_previous_callisto",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795979620559,
+      "tag": "0004_stale_sphinx",
+      "breakpoints": true
     }
   ]
 }

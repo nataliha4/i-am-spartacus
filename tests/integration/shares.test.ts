@@ -1,0 +1,201 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { connect } from "../../src/db/connection";
+import { createOperatorAuth } from "../../src/server/operator-auth";
+import { createApp } from "../../src/server/app";
+import { migrateDatabase } from "../../scripts/migrate";
+import type { Row } from "../../src/shared/model";
+
+const url = process.env.TEST_DATABASE_URL;
+if (!url || !new URL(url).pathname.endsWith("_test"))
+  throw new Error(
+    "Set TEST_DATABASE_URL to a disposable PostgreSQL database whose name ends in _test",
+  );
+process.env.NODE_ENV = "test";
+process.env.BETTER_AUTH_URL = "http://localhost:5173";
+process.env.BETTER_AUTH_SECRET =
+  "shares-tests-only-secret-at-least-32-characters";
+const database = connect(url);
+const { app } = createApp(database);
+const operator = createOperatorAuth(database);
+const users: string[] = [];
+let ownerEmail = "",
+  ownerCookie = "",
+  ownerId = "",
+  viewerEmail = "",
+  viewerCookie = "",
+  viewerId = "",
+  strangerCookie = "";
+async function account() {
+  const email = `${crypto.randomUUID()}@example.test`;
+  const { user } = await operator.api.createUser({
+    body: { email, name: "Test person", password: "test-password-12345" },
+  });
+  users.push(user.id);
+  const result = await app.request(
+    "/api/auth/sign-in/email",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:5173",
+      },
+      body: JSON.stringify({ email, password: "test-password-12345" }),
+    },
+    { clientIP: `192.0.2.${users.length}` },
+  );
+  expect(result.status).toBe(200);
+  return {
+    id: user.id,
+    email,
+    cookie: result.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; "),
+  };
+}
+async function request(
+  path: string,
+  cookie: string,
+  body?: unknown,
+  key = crypto.randomUUID(),
+) {
+  return app.request(
+    `/api/v1${path}`,
+    {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        cookie,
+        origin: "http://localhost:5173",
+        "content-type": "application/json",
+        "idempotency-key": key,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    },
+    { clientIP: "192.0.2.100" },
+  );
+}
+function food(): Row {
+  return {
+    id: crypto.randomUUID(),
+    kind: "entry",
+    date: "2026-09-12",
+    category: "food",
+    revision: 0,
+    data: { note: "Lunch", time: "12:00" },
+  };
+}
+function recurringSupp(): Row {
+  return {
+    id: crypto.randomUUID(),
+    kind: "schedule",
+    date: null,
+    category: "supplements",
+    revision: 0,
+    data: { name: "Vitamin D", time: "08:00", frequency: "daily" },
+  };
+}
+beforeAll(async () => {
+  await migrateDatabase(url);
+  const owner = await account();
+  ownerEmail = owner.email;
+  ownerCookie = owner.cookie;
+  ownerId = owner.id;
+  const viewer = await account();
+  viewerEmail = viewer.email;
+  viewerCookie = viewer.cookie;
+  viewerId = viewer.id;
+  strangerCookie = (await account()).cookie;
+  expect(
+    (
+      await request("/commit", ownerCookie, {
+        operations: [
+          { action: "put", row: food() },
+          { action: "put", row: recurringSupp() },
+        ],
+      })
+    ).status,
+  ).toBe(200);
+});
+afterAll(async () => {
+  for (const id of users)
+    await database.client`DELETE FROM auth_user WHERE id=${id}`;
+  await database.client.end();
+});
+describe("family read-only sharing", () => {
+  test("a stranger cannot read before being shared with, gets 403", async () => {
+    const res = await request(`/shared/${ownerId}/state`, strangerCookie);
+    expect(res.status).toBe(403);
+  });
+  test("adding a share by an unknown email is rejected", async () => {
+    const res = await request("/shares", ownerCookie, {
+      email: "nobody-here@example.test",
+    });
+    expect(res.status).toBe(404);
+  });
+  test("sharing with yourself is rejected", async () => {
+    const res = await request("/shares", ownerCookie, { email: ownerEmail });
+    expect(res.status).toBe(400);
+  });
+  test("owner adds viewer by email; both sides see the share listed", async () => {
+    const addRes = await request("/shares", ownerCookie, {
+      email: viewerEmail,
+    });
+    expect(addRes.status).toBe(200);
+    const added = (await addRes.json()) as {
+      sharedByMe: { userId: string; email: string }[];
+    };
+    expect(added.sharedByMe).toEqual([
+      expect.objectContaining({ userId: viewerId, email: viewerEmail }),
+    ]);
+    const ownerList = (await (
+      await request("/shares", ownerCookie)
+    ).json()) as { sharedByMe: { userId: string }[] };
+    expect(ownerList.sharedByMe.map((s) => s.userId)).toEqual([viewerId]);
+    const viewerList = (await (
+      await request("/shares", viewerCookie)
+    ).json()) as { sharedWithMe: { userId: string; email: string }[] };
+    expect(viewerList.sharedWithMe).toEqual([
+      expect.objectContaining({ userId: ownerId, email: ownerEmail }),
+    ]);
+  });
+  test("adding the same viewer again is a no-op, not a duplicate or error", async () => {
+    const res = await request("/shares", ownerCookie, { email: viewerEmail });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { sharedByMe: unknown[] };
+    expect(body.sharedByMe.length).toBe(1);
+  });
+  test("the viewer can now read the owner's entries and fasts, but not their recurring schedules", async () => {
+    const res = await request(`/shared/${ownerId}/state`, viewerCookie);
+    expect(res.status).toBe(200);
+    const { rows } = (await res.json()) as { rows: Row[] };
+    expect(rows.some((r) => r.kind === "entry" && r.category === "food")).toBe(
+      true,
+    );
+    expect(rows.some((r) => r.kind === "schedule")).toBe(false);
+    expect(rows.some((r) => r.kind === "checklist")).toBe(false);
+  });
+  test("an unrelated account still gets 403 even though someone else has access", async () => {
+    const res = await request(`/shared/${ownerId}/state`, strangerCookie);
+    expect(res.status).toBe(403);
+  });
+  test("owner removes the viewer; access is revoked immediately", async () => {
+    const removeRes = await request("/shares/remove", ownerCookie, {
+      viewerUserId: viewerId,
+    });
+    expect(removeRes.status).toBe(200);
+    const removed = (await removeRes.json()) as { sharedByMe: unknown[] };
+    expect(removed.sharedByMe).toEqual([]);
+    const res = await request(`/shared/${ownerId}/state`, viewerCookie);
+    expect(res.status).toBe(403);
+  });
+  test("removing a share that no longer exists is a harmless no-op", async () => {
+    const res = await request("/shares/remove", ownerCookie, {
+      viewerUserId: viewerId,
+    });
+    expect(res.status).toBe(200);
+  });
+  test("the read-only state route requires authentication like any other", async () => {
+    const res = await request(`/shared/${ownerId}/state`, "");
+    expect(res.status).toBe(401);
+  });
+});

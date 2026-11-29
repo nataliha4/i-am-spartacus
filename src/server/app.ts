@@ -25,10 +25,14 @@ import {
 import { prepareImport } from "../shared/import";
 import {
   AppError,
+  addShare,
   applyOperations,
   fingerprint,
+  listShares,
   readRows,
+  readSharedRows,
   readSnapshot,
+  removeShare,
   writeOnce,
 } from "./store";
 
@@ -278,7 +282,8 @@ export function createApp(database: Database) {
     const applied = await database.client`
       SELECT id,hash FROM app_schema_migrations
       UNION ALL SELECT 0,'' FROM auth_user, tracking_entries, tracking_schedules,
-        tracking_checklists, tracking_settings, tracking_fasts, request_buckets WHERE false
+        tracking_checklists, tracking_settings, tracking_fasts, tracking_shares,
+        request_buckets WHERE false
       ORDER BY id`;
     return expectedMigrations.some(
       (migration, id) =>
@@ -298,6 +303,34 @@ export function createApp(database: Database) {
   });
   app.get("/api/v1/state", async (c) =>
     c.json({ rows: await readSnapshot(database, c.get("userId")) }),
+  );
+  app.get("/api/v1/shares", async (c) =>
+    c.json(await listShares(database, c.get("userId"))),
+  );
+  app.post("/api/v1/shares", async (c) => {
+    const body = z
+      .object({ email: z.email() })
+      .strict()
+      .parse(await c.req.json());
+    await addShare(database, c.get("userId"), body.email);
+    return c.json(await listShares(database, c.get("userId")));
+  });
+  app.post("/api/v1/shares/remove", async (c) => {
+    const body = z
+      .object({ viewerUserId: z.string().min(1) })
+      .strict()
+      .parse(await c.req.json());
+    await removeShare(database, c.get("userId"), body.viewerUserId);
+    return c.json(await listShares(database, c.get("userId")));
+  });
+  app.get("/api/v1/shared/:ownerUserId/state", async (c) =>
+    c.json({
+      rows: await readSharedRows(
+        database,
+        c.req.param("ownerUserId"),
+        c.get("userId"),
+      ),
+    }),
   );
   app.get("/api/v1/history", async (c) => {
     const query = z

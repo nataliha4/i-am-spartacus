@@ -190,6 +190,30 @@ export const receipts = pgTable(
     index("mutation_receipts_created_idx").on(t.createdAt),
   ],
 );
+// A row means ownerUserId has given viewerUserId read-only access to their
+// Timeline. Membership alone grants access — no separate approval step.
+export const shares = pgTable(
+  "tracking_shares",
+  {
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    viewerUserId: text("viewer_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ownerUserId, t.viewerUserId] }),
+    index("tracking_shares_viewer_idx").on(t.viewerUserId),
+    check(
+      "tracking_shares_no_self_share",
+      sql`${t.ownerUserId} <> ${t.viewerUserId}`,
+    ),
+  ],
+);
 export const imports = pgTable("data_imports", {
   userId: text("user_id")
     .primaryKey()
