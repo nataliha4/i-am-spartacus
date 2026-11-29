@@ -7,7 +7,7 @@ import Timeline from "./Timeline";
 import Settings from "./Settings";
 import History from "./History";
 import { localDate } from "../../shared/model";
-export default function Tracker() {
+export default function Tracker({ email, onLogout, onDeleted }) {
   const model = useTrackerModel();
   model.renderAddEntryCard = () => <AddEntryCard model={model} />;
   const {
@@ -201,7 +201,14 @@ export default function Tracker() {
       {activeTab === "timeline" && <Timeline model={model} />}
 
       {/* Settings Tab */}
-      {activeTab === "settings" && <Settings model={model} />}
+      {activeTab === "settings" && (
+        <Settings
+          model={model}
+          email={email}
+          onLogout={onLogout}
+          onDeleted={onDeleted}
+        />
+      )}
 
       {/* History Tab */}
       {activeTab === "history" && <History model={model} />}

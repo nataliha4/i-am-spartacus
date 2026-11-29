@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { authClient } from "./auth-client";
 import { Login } from "./Login";
-import { AccountTools } from "./AccountTools";
 import { TrackerProvider } from "./TrackerProvider";
 const Tracker = lazy(() => import("./tracker/Tracker"));
 
@@ -92,13 +91,12 @@ export default function App() {
           onExpired={expired}
           onLogout={logout}
         >
-          <AccountTools
-            email={session.data.user.email}
-            onLogout={logout}
-            onDeleted={clearSession}
-          />
           <Suspense fallback={<p className="account-card">Loading tracker…</p>}>
-            <Tracker />
+            <Tracker
+              email={session.data.user.email}
+              onLogout={logout}
+              onDeleted={clearSession}
+            />
           </Suspense>
         </TrackerProvider>
       ) : (

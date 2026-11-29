@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { AccountTools } from "../AccountTools";
 
-export default function Settings({ model }) {
+export default function Settings({ model, email, onLogout, onDeleted }) {
   const {
     styles,
     appSettings: savedSettings,
@@ -839,6 +840,8 @@ export default function Settings({ model }) {
           </div>
         </div>
       )}
+
+      <AccountTools email={email} onLogout={onLogout} onDeleted={onDeleted} />
     </div>
   );
 }

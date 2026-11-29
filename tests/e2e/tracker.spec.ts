@@ -55,7 +55,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await expect(
     page.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Account & data" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("America/New_York");
   await page.getByLabel("Choose export JSON").setInputFiles({
     name: "legacy.json",
@@ -70,7 +70,6 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await expect(
     page.getByText("Import complete. Your original file is unchanged."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Account & data" }).click();
   const trackerDate = page.getByLabel("Tracker date");
   const selectedDate = await trackerDate.inputValue();
   await trackerDate.fill("");
@@ -288,7 +287,7 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Account & data" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("UTC");
   await page
     .getByRole("button", { name: "Save timezone", exact: true })
@@ -296,7 +295,6 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await expect(
     page.getByText("Timezone saved. Existing dates are preserved."),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Account & data" }).click();
   // Changing timezone preserves the selected date. Select today in the new
   // timezone before exercising live fasting actions, including around midnight.
   await page
@@ -777,9 +775,9 @@ test("public policies and permanent deletion return to Google login", async ({
   const other = await context.newPage();
   await other.goto("/");
   await expect(
-    other.getByRole("button", { name: "Account & data" }),
+    other.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Account & data" }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   await page.getByText("Delete my account", { exact: true }).click();
   const remove = page.getByRole("button", {
