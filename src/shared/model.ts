@@ -92,7 +92,10 @@ const entrySchemas = {
     .strict(),
   food: z
     .object({
-      note: text.min(1),
+      // Trimmed so a keyboard's auto-inserted trailing space (common after
+      // word completion or dictation) doesn't get baked into a saved entry,
+      // where it'd otherwise have to be deleted by hand before editing it.
+      note: text.trim().min(1),
       time: optionalTime,
       notes: text.optional(),
       timestamp: text.optional(),
