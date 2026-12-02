@@ -1,4 +1,5 @@
 import { latestWeight } from "../../shared/selectors";
+import Timeline from "./Timeline";
 export default function Dashboard({ model }) {
   const {
     styles,
@@ -1034,7 +1035,7 @@ export default function Dashboard({ model }) {
           ({ item }) => item.time === nearestTime,
         );
         return (
-          <div style={styles.card}>
+          <div id="upcoming-card" style={styles.card}>
             <div style={styles.cardTitle}>🔔 Upcoming</div>
             {upcomingItems.map(({ item, type }) => {
               const isSupp = type === "supplement";
@@ -1242,6 +1243,7 @@ export default function Dashboard({ model }) {
       })()}
 
       {renderAddEntryCard()}
+      <Timeline model={model} />
     </div>
   );
 }

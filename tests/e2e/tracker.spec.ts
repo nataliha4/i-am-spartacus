@@ -75,9 +75,9 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await trackerDate.fill("");
   await expect(trackerDate).toHaveValue(selectedDate);
   for (const name of [
-    "Day Timeline",
     "Stats and History",
     "Plan for Today",
+    "Family Sharing",
     "Settings",
     "Dashboard",
   ]) {
@@ -100,7 +100,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     .getByRole("button", { name: "Save weight and fasting settings" })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -128,7 +128,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   // Reload selects today in the imported timezone, which may differ from
   // the browser's original day. Reopen the day where this entry was saved.
   await page.getByLabel("Tracker date").fill(selectedDate);
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(
     page
       .locator("#day-timeline-card")
@@ -150,7 +150,7 @@ test("symptoms save, edit, and move dates without duplicating date in their data
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Symptom/ }).click();
   await page.getByPlaceholder("e.g., Headache").fill("Symptom regression");
   await page.getByRole("button", { name: "Log Symptom" }).click();
@@ -162,7 +162,7 @@ test("symptoms save, edit, and move dates without duplicating date in their data
   );
   expect(symptom.data).not.toHaveProperty("date");
   await page.reload();
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await timeline.getByText(/Symptom regression/).click();
   await expect(timeline.locator('input[type="date"]')).toHaveValue(
     symptom.date,
@@ -228,9 +228,7 @@ for (const entry of [
     page,
   }) => {
     await login(page, await createAccount());
-    await page
-      .getByRole("button", { name: "Day Timeline", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(entry.button) }).click();
     const name = `${entry.category} regression`;
     await page.getByPlaceholder(entry.placeholder).fill(name);
@@ -260,9 +258,7 @@ for (const entry of [
         }),
       }),
     ]);
-    await page
-      .getByRole("button", { name: "Day Timeline", exact: true })
-      .click();
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await timeline.getByText(`${name} edited`, { exact: true }).click();
     const deleted = page.waitForResponse(
       (response) =>
@@ -327,7 +323,7 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
     await expect(page.locator("canvas").first()).toBeVisible();
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   }
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
   await timeline.getByText("Weight: 71 kg", { exact: true }).click();
   await timeline.locator('input[type="number"]').first().fill("72");
@@ -342,13 +338,10 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await page.getByText("Edit start time", { exact: true }).click();
   await page.locator('input[type="time"]').fill("00:00");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
-  await timeline.getByText(/Fast started/).click();
-  await timeline.locator('input[type="time"]').fill("00:00");
-  await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(timeline.getByText(/Fast started/)).toBeVisible();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await timeline.getByText(/Fast ended/).click();
   await timeline.locator('input[type="time"]').first().fill("00:00");
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
@@ -452,8 +445,11 @@ for (const schedule of [
       .getByRole("button", { name: "Yes, Unmark", exact: true })
       .click();
     // Dashboard has a separate confirmation form; exercise that path too.
+    // The earlier unmark deliberately leaves the entry in the Day Timeline
+    // log below, so scope to the Upcoming checklist card to disambiguate.
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-    await page.getByText(`${name} edited`, { exact: true }).click();
+    const upcoming = page.locator("#upcoming-card");
+    await upcoming.getByText(`${name} edited`, { exact: true }).click();
     await page.getByRole("button", { name: "Confirm", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "Confirm", exact: true }),
@@ -621,7 +617,7 @@ test("an uncertain save retains the form and retries once, then a stale editor c
 }) => {
   const email = await createAccount();
   await login(page, email);
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Food/ }).click();
   const note = page.getByPlaceholder(
     "e.g., Grilled chicken, rice, and broccoli",

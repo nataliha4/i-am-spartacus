@@ -314,7 +314,7 @@ export default function History({ model }) {
                       key={idx}
                       onClick={() => {
                         setCurrentDate(group.date);
-                        setActiveTab("timeline");
+                        setActiveTab("dashboard");
                       }}
                       style={{
                         display: "flex",

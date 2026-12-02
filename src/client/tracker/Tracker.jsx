@@ -3,7 +3,6 @@ import { styles } from "./styles";
 import AddEntryCard from "./AddEntryCard";
 import Dashboard from "./Dashboard";
 import Plan from "./Plan";
-import Timeline from "./Timeline";
 import Settings from "./Settings";
 import History from "./History";
 import Family from "./Family";
@@ -148,11 +147,6 @@ export default function Tracker({ email, onLogout, onDeleted }) {
             name: "Dashboard",
           },
           {
-            key: "timeline",
-            icon: "🧾",
-            name: "Day Timeline",
-          },
-          {
             key: "history",
             icon: "📊",
             name: "Stats and History",
@@ -202,9 +196,6 @@ export default function Tracker({ email, onLogout, onDeleted }) {
 
       {/* Plan for Today Tab */}
       {activeTab === "plan" && <Plan model={model} />}
-
-      {/* Day Timeline Tab */}
-      {activeTab === "timeline" && <Timeline model={model} />}
 
       {/* Settings Tab */}
       {activeTab === "settings" && (

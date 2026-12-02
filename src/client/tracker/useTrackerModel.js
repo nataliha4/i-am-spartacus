@@ -303,7 +303,7 @@ export default () => {
     if (category === "weight") {
       setHistoryView("charts");
       setActiveTab("history");
-    } else setActiveTab("timeline");
+    } else setActiveTab("dashboard");
     return true;
   };
   const deleteEntry = async (category, id, revision) => {
@@ -315,7 +315,7 @@ export default () => {
       ))
     )
       return false;
-    setActiveTab("timeline");
+    setActiveTab("dashboard");
     return true;
   };
   const [editingId, setEditingId] = useState(null);
@@ -808,7 +808,7 @@ export default () => {
       return false;
     cancelEdit();
     setCurrentDate(targetDate);
-    setActiveTab("timeline");
+    setActiveTab("dashboard");
     return true;
   };
   const isEditing = (category, id) =>

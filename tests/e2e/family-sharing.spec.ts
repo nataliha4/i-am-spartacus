@@ -48,7 +48,7 @@ test("family read-only sharing: add, view, and revoke", async ({
 
   // Owner logs food, then shares their tracker with the viewer by email.
   await login(page, ownerEmail);
-  await page.getByRole("button", { name: "Day Timeline", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")

@@ -3,14 +3,6 @@ export default function Timeline({ model }) {
   const {
     styles,
     dayTimeline,
-    editingActiveFastStart,
-    editActiveFastTime,
-    setEditActiveFastTime,
-    editActiveFastDate,
-    setEditActiveFastDate,
-    setActiveFastDraft,
-    saveActiveFastStartTime,
-    setEditingActiveFastStart,
     getTodayDateKey,
     timelineEditingKey,
     editData,
@@ -21,92 +13,16 @@ export default function Timeline({ model }) {
     setTimelineEditingKey,
     cancelEdit,
     deleteEntry,
-    activeFast,
     startEdit,
     formatTime12h,
-    renderAddEntryCard,
   } = model;
   return (
-    <div style={styles.content}>
+    <>
       {dayTimeline.length > 0 && (
         <div id="day-timeline-card" style={styles.card}>
           <div style={styles.cardTitle}>🧾 Day Timeline</div>
           <div>
             {dayTimeline.map((item) => {
-              if (item.id === "fast-active-start" && editingActiveFastStart) {
-                return (
-                  <div
-                    key={item.id}
-                    style={{
-                      padding: "1rem 1.25rem",
-                      backgroundColor: "#fff",
-                      border: "2px solid #333",
-                      borderRadius: "8px",
-                      marginBottom: "0.75rem",
-                    }}
-                  >
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Actual fast start date
-                    </label>
-                    <input
-                      type="date"
-                      value={editActiveFastDate}
-                      max={getTodayDateKey()}
-                      onChange={(e) => setEditActiveFastDate(e.target.value)}
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Actual fast start time
-                    </label>
-                    <input
-                      type="time"
-                      value={editActiveFastTime}
-                      onChange={(e) => setEditActiveFastTime(e.target.value)}
-                      style={styles.editInput}
-                    />
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "0.5rem",
-                        marginTop: "0.5rem",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <button
-                        onClick={async () => {
-                          if (
-                            !(await saveActiveFastStartTime(
-                              editActiveFastDate,
-                              editActiveFastTime,
-                            ))
-                          )
-                            return false;
-                          setEditingActiveFastStart(false);
-                        }}
-                        style={styles.saveButton}
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={() => setEditingActiveFastStart(false)}
-                        style={styles.cancelButton}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                );
-              }
               const editingThis = timelineEditingKey === item.id;
               if (editingThis) {
                 return (
@@ -783,11 +699,7 @@ export default function Timeline({ model }) {
                   key={item.id}
                   style={{
                     ...styles.entry,
-                    cursor:
-                      (item.category && item.entry) ||
-                      item.id === "fast-active-start"
-                        ? "pointer"
-                        : "default",
+                    cursor: item.category && item.entry ? "pointer" : "default",
                     ...(item.milestone
                       ? {
                           backgroundColor: "#eafaf1",
@@ -796,13 +708,6 @@ export default function Timeline({ model }) {
                       : {}),
                   }}
                   onClick={() => {
-                    if (item.id === "fast-active-start") {
-                      setActiveFastDraft({ ...activeFast });
-                      setEditActiveFastTime(activeFast.startTime);
-                      setEditActiveFastDate(activeFast.startDateKey);
-                      setEditingActiveFastStart(true);
-                      return;
-                    }
                     if (!item.category || !item.entry) return;
                     startEdit(item.category, item.entry, item.sourceDate);
                     setTimelineEditingKey(item.id);
@@ -886,7 +791,6 @@ export default function Timeline({ model }) {
           <div style={styles.emptyState}>No entries yet. Start tracking!</div>
         </div>
       )}
-      {renderAddEntryCard()}
-    </div>
+    </>
   );
 }
