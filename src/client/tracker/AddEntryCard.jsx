@@ -1,9 +1,7 @@
-import { localDate } from "../../shared/model";
 import NoteLine from "./NoteLine";
 export default function AddEntryCard({ model }) {
   const {
     currentDate,
-    appSettings,
     styles,
     addEntryType,
     setAddEntryType,
@@ -13,12 +11,33 @@ export default function AddEntryCard({ model }) {
     getCurrentTimeHHMM,
     getElapsedFastHoursLabel,
     getMealNoteLines,
+    isViewingToday,
+    parseLocalDate,
   } = model;
-  const isViewingToday =
-    currentDate === localDate(Date.now(), appSettings.timezone);
   return (
     <div style={styles.card}>
       <div style={styles.cardTitle}>➕ Add Entry</div>
+      {!isViewingToday && (
+        <div
+          style={{
+            backgroundColor: "#fff3cd",
+            border: "1px solid #f0c36d",
+            borderRadius: "8px",
+            padding: "0.6rem 0.9rem",
+            fontSize: "13px",
+            color: "#856404",
+            marginBottom: "1rem",
+          }}
+        >
+          ⚠️ This will be added to{" "}
+          {parseLocalDate(currentDate).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+          , not today.
+        </div>
+      )}
       {!addEntryType ? (
         <div
           style={{

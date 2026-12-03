@@ -260,6 +260,17 @@ for (const entry of [
       }),
     ]);
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+    // The Date field — now on every entry type, not just a few — moves the
+    // entry to a different day, and the view follows it there.
+    await timeline.getByText(`${name} edited`, { exact: true }).click();
+    await timeline.locator('input[type="date"]').fill("2020-01-02");
+    await timeline.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+    await expect(
+      timeline.getByText(`${name} edited`, { exact: true }),
+    ).toBeVisible();
+
     await timeline.getByText(`${name} edited`, { exact: true }).click();
     const deleted = page.waitForResponse(
       (response) =>
@@ -294,9 +305,8 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   ).toBeVisible();
   // Changing timezone preserves the selected date. Select today in the new
   // timezone before exercising live fasting actions, including around midnight.
-  await page
-    .getByLabel("Tracker date")
-    .fill(new Date().toISOString().slice(0, 10));
+  const todayKey = new Date().toISOString().slice(0, 10);
+  await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByPlaceholder("e.g., 70").fill("65");
   await page.locator('input[type="number"]').nth(1).fill("14");
@@ -329,11 +339,22 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await timeline.getByText("Weight: 71 kg", { exact: true }).click();
   await timeline.locator('input[type="number"]').first().fill("72");
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  // The Date field also works for weight entries, and the view follows
+  // the entry to its new date.
+  await timeline.getByText("Weight: 72 kg", { exact: true }).click();
+  await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await expect(
+    timeline.getByText("Weight: 72 kg", { exact: true }),
+  ).toBeVisible();
+
   await timeline.getByText("Weight: 72 kg", { exact: true }).click();
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(
     timeline.getByText("Weight: 72 kg", { exact: true }),
   ).toHaveCount(0);
+  await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Start Now", exact: true }).click();
   await page.getByText("Edit start time", { exact: true }).click();
@@ -378,6 +399,22 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
     }),
   ]);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("adding an entry while viewing a non-today date shows a clear warning", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText(/not today\./)).toHaveCount(0);
+
+  await page.getByLabel("Tracker date").fill("2020-01-02");
+  await expect(
+    page.getByText("This will be added to Jan 2, 2020, not today."),
+  ).toHaveCount(2); // the Add Entry card and the Weight card each show it
+
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(page.getByText(/not today\./)).toHaveCount(0);
 });
 
 test("switching to lbs converts target and logged weight for storage and back for display", async ({

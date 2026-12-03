@@ -56,7 +56,30 @@ export default function Dashboard({ model }) {
     isWeightFailed,
     markWeightFailed,
     clearWeightFailed,
+    currentDate,
+    isViewingToday,
   } = model;
+  const weightDateWarning = !isViewingToday && (
+    <div
+      style={{
+        backgroundColor: "#fff3cd",
+        border: "1px solid #f0c36d",
+        borderRadius: "8px",
+        padding: "0.6rem 0.9rem",
+        fontSize: "13px",
+        color: "#856404",
+        marginBottom: "1rem",
+      }}
+    >
+      ⚠️ This will be added to{" "}
+      {parseLocalDate(currentDate).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      })}
+      , not today.
+    </div>
+  );
   const hasWeightToday = !!(todayData.weight && todayData.weight.length > 0);
   // A skipped weigh-in stops pinning the Weight card to the top of the day.
   const weightFailed = !hasWeightToday && isWeightFailed();
@@ -665,6 +688,7 @@ export default function Dashboard({ model }) {
                   </div>
                 ) : (
                   <div>
+                    {weightDateWarning}
                     <div
                       style={{
                         display: "flex",
@@ -819,6 +843,7 @@ export default function Dashboard({ model }) {
                     ` · Target: ${formatWeight(target, weightUnit)}`}
                 </div>
               )}
+              {weightDateWarning}
               <div
                 style={{
                   display: "flex",

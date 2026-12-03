@@ -78,6 +78,11 @@ test("family read-only sharing: add, view, and revoke", async ({
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
   await expect(viewerPage.getByText("Shared with you")).toBeVisible();
+  await expect(
+    viewerPage.getByText("🧑 Browser", { exact: true }),
+  ).toBeVisible();
+  await expect(viewerPage.getByText("Can add entries ›")).toHaveCount(0);
+  await expect(viewerPage.getByText("View Timeline ›")).toHaveCount(0);
   await viewerPage.getByText(ownerEmail, { exact: true }).click();
   await expect(viewerPage.getByText("Oatmeal with berries")).toBeVisible();
   // Viewing someone else's Timeline collapses the viewer's own chrome: the
@@ -176,6 +181,29 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await expect(
     page.locator("#day-timeline-card").getByText(`Added by ${editorEmail}`),
   ).toBeVisible();
+
+  // Logged entries and the "add new entry" affordances sit in separate cards.
+  await expect(
+    editorPage.getByText("➕ Add Entry", { exact: true }),
+  ).toBeVisible();
+
+  // The date field lets the editor move an entry to a different day, and
+  // viewing a non-today date warns clearly before adding something new.
+  const ownerToday = await editorPage.getByLabel("Viewed date").inputValue();
+  await editorPage.getByRole("button", { name: "💊 Pills" }).click();
+  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Vitamin D");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("Vitamin D")).toBeVisible();
+  await editorPage.getByText("Vitamin D").click();
+  await editorPage.locator('input[type="date"]').last().fill("2020-01-02");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  // Saving follows the entry to its new date, same as on one's own Timeline.
+  await expect(editorPage.getByLabel("Viewed date")).toHaveValue("2020-01-02");
+  await expect(editorPage.getByText("Vitamin D")).toBeVisible();
+  await expect(
+    editorPage.getByText("This will be added to Jan 2, 2020, not today."),
+  ).toBeVisible();
+  await editorPage.getByLabel("Viewed date").fill(ownerToday);
 
   // Editor edits the entry they added.
   await editorPage.getByText("Magnesium").click();

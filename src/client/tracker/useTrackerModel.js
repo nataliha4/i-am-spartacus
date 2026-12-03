@@ -101,6 +101,7 @@ export default () => {
   };
   const getCurrentTimeHHMM = () => localTime(Date.now(), appSettings.timezone);
   const getTodayDateKey = () => localDate(Date.now(), appSettings.timezone);
+  const isViewingToday = currentDate === getTodayDateKey();
   const startFast = startFastRemote;
   const stopFast = stopFastRemote;
   const saveActiveFastStartTime = async (newDate, newTime) => {
@@ -782,14 +783,12 @@ export default () => {
     }));
   const saveEdit = async (category) => {
     const targetDate =
-      category === "symptoms" || category === "timezone"
-        ? editDate
-        : category === "fasting"
-          ? localDate(
-              Number(editData.endTimestampMs),
-              String(editData.timezone ?? appSettings.timezone),
-            )
-          : editSourceDate;
+      category === "fasting"
+        ? localDate(
+            Number(editData.endTimestampMs),
+            String(editData.timezone ?? appSettings.timezone),
+          )
+        : editDate;
     if (
       !(await setEntries((prev) => {
         const source = prev[editSourceDate] ?? {};
@@ -1286,6 +1285,7 @@ export default () => {
     formatDateLocal,
     getCurrentTimeHHMM,
     getTodayDateKey,
+    isViewingToday,
     startFast,
     stopFast,
     saveActiveFastStartTime,

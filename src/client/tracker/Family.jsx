@@ -79,17 +79,13 @@ export default function Family({ model }) {
           >
             <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
               <div style={{ fontWeight: "600" }}>
-                {firstName(owner.name, owner.email)}
+                🧑 {firstName(owner.name, owner.email)}
               </div>
               <div style={{ fontSize: "12px", color: "#666" }}>
                 {owner.email}
               </div>
             </div>
-            <span style={{ color: "#666", flexShrink: 0 }}>
-              {owner.role === "editor"
-                ? "Can add entries ›"
-                : "View Timeline ›"}
-            </span>
+            <span style={{ color: "#666", flexShrink: 0 }}>›</span>
           </div>
         ))}
       </div>
@@ -124,7 +120,7 @@ export default function Family({ model }) {
               >
                 <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
                   <div style={{ fontWeight: "600" }}>
-                    {firstName(viewer.name, viewer.email)}
+                    🧑 {firstName(viewer.name, viewer.email)}
                   </div>
                   <div style={{ fontSize: "12px", color: "#666" }}>
                     {viewer.email}
@@ -320,6 +316,7 @@ function EntryForm({
   styles,
   category,
   initial,
+  initialDate,
   busy,
   weightUnit,
   onCancel,
@@ -345,6 +342,7 @@ function EntryForm({
         )
       : "",
   );
+  const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initial?.time || "");
   const [notes, setNotes] = useState(initial?.notes || "");
   const [formError, setFormError] = useState("");
@@ -400,14 +398,25 @@ function EntryForm({
           />
         </div>
       )}
-      <div style={styles.formGroup}>
-        <label style={styles.label}>Time</label>
-        <input
-          type="time"
-          value={time}
-          onChange={(e) => setTime(e.target.value)}
-          style={styles.editInput}
-        />
+      <div style={styles.twoColumnForm}>
+        <div>
+          <label style={styles.label}>Date</label>
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
+        <div>
+          <label style={styles.label}>Time</label>
+          <input
+            type="time"
+            value={time}
+            onChange={(e) => setTime(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
       </div>
       {config.hasNotes && (
         <div style={styles.formGroup}>
@@ -461,8 +470,12 @@ function EntryForm({
               if (config.hasLevel) data.level = level;
               if (config.hasNotes && notes) data.notes = notes;
             }
+            if (!date) {
+              setFormError("Pick a date");
+              return;
+            }
             setFormError("");
-            onSubmit(data);
+            onSubmit(data, date);
           }}
         >
           Save
@@ -532,8 +545,10 @@ function SharedTimeline({
           state.appSettings.weightUnit || "kg",
         )
       : [];
+  const isOwnerToday =
+    state && date && date === localDate(Date.now(), state.appSettings.timezone);
 
-  async function saveEntry(category, data, existing) {
+  async function saveEntry(category, data, existing, entryDate = date) {
     setBusy(true);
     setActionError("");
     try {
@@ -541,7 +556,7 @@ function SharedTimeline({
         ? {
             id: existing.id,
             kind: "entry",
-            date,
+            date: entryDate,
             category,
             revision: existing.revision,
             data,
@@ -549,7 +564,7 @@ function SharedTimeline({
         : {
             id: crypto.randomUUID(),
             kind: "entry",
-            date,
+            date: entryDate,
             category,
             revision: 0,
             data,
@@ -562,6 +577,7 @@ function SharedTimeline({
       await refetch();
       setAdding(null);
       setEditingId(null);
+      setDate(entryDate);
     } catch (error) {
       setActionError(
         error instanceof ApiError ? error.message : "Unable to save",
@@ -655,7 +671,7 @@ function SharedTimeline({
             </p>
           )}
           <div style={styles.card}>
-            {items.length === 0 && !adding && (
+            {items.length === 0 && (
               <div style={styles.emptyState}>Nothing logged this day.</div>
             )}
             {items.map((item) => {
@@ -667,10 +683,13 @@ function SharedTimeline({
                     styles={styles}
                     category={item.category}
                     initial={item.entry}
+                    initialDate={date}
                     busy={busy}
                     weightUnit={weightUnit}
                     onCancel={() => setEditingId(null)}
-                    onSubmit={(data) => saveEntry(item.category, data, item)}
+                    onSubmit={(data, entryDate) =>
+                      saveEntry(item.category, data, item, entryDate)
+                    }
                     onDelete={() => deleteEntry(item)}
                   />
                 );
@@ -718,38 +737,66 @@ function SharedTimeline({
                 </div>
               );
             })}
-            {isEditor && adding && (
-              <EntryForm
-                styles={styles}
-                category={adding}
-                initial={null}
-                busy={busy}
-                weightUnit={weightUnit}
-                onCancel={() => setAdding(null)}
-                onSubmit={(data) => saveEntry(adding, data, null)}
-              />
-            )}
-            {isEditor && !adding && editingId === null && (
-              <div
-                style={{
-                  display: "flex",
-                  gap: "0.5rem",
-                  flexWrap: "wrap",
-                  marginTop: "1rem",
-                }}
-              >
-                {ENTRY_CATEGORIES.map((opt) => (
-                  <button
-                    key={opt.category}
-                    style={styles.button}
-                    onClick={() => setAdding(opt.category)}
-                  >
-                    {opt.icon} {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
+          {isEditor && editingId === null && (
+            <div style={styles.card}>
+              <div style={styles.cardTitle}>➕ Add Entry</div>
+              {!isOwnerToday && (
+                <div
+                  style={{
+                    backgroundColor: "#fff3cd",
+                    border: "1px solid #f0c36d",
+                    borderRadius: "8px",
+                    padding: "0.6rem 0.9rem",
+                    fontSize: "13px",
+                    color: "#856404",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  ⚠️ This will be added to{" "}
+                  {parseLocalDate(date).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                  , not today.
+                </div>
+              )}
+              {adding && (
+                <EntryForm
+                  styles={styles}
+                  category={adding}
+                  initial={null}
+                  initialDate={date}
+                  busy={busy}
+                  weightUnit={weightUnit}
+                  onCancel={() => setAdding(null)}
+                  onSubmit={(data, entryDate) =>
+                    saveEntry(adding, data, null, entryDate)
+                  }
+                />
+              )}
+              {!adding && (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {ENTRY_CATEGORIES.map((opt) => (
+                    <button
+                      key={opt.category}
+                      style={styles.button}
+                      onClick={() => setAdding(opt.category)}
+                    >
+                      {opt.icon} {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
