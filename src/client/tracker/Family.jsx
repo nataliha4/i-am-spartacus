@@ -6,6 +6,8 @@ import { historyItems } from "../../shared/selectors";
 import { toKg, weightInputValue } from "../../shared/units";
 import NoteLine from "./NoteLine";
 
+const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
+
 const ENTRY_CATEGORIES = [
   { category: "symptoms", icon: "🤒", label: "Symptom" },
   { category: "food", icon: "🍎", label: "Food" },
@@ -75,8 +77,15 @@ export default function Family({ model }) {
               cursor: "pointer",
             }}
           >
-            <span style={{ overflowWrap: "anywhere" }}>{owner.email}</span>
-            <span style={{ color: "#666" }}>
+            <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
+              <div style={{ fontWeight: "600" }}>
+                {firstName(owner.name, owner.email)}
+              </div>
+              <div style={{ fontSize: "12px", color: "#666" }}>
+                {owner.email}
+              </div>
+            </div>
+            <span style={{ color: "#666", flexShrink: 0 }}>
               {owner.role === "editor"
                 ? "Can add entries ›"
                 : "View Timeline ›"}
@@ -113,7 +122,14 @@ export default function Family({ model }) {
                   flexWrap: "wrap",
                 }}
               >
-                <span style={{ overflowWrap: "anywhere" }}>{viewer.email}</span>
+                <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
+                  <div style={{ fontWeight: "600" }}>
+                    {firstName(viewer.name, viewer.email)}
+                  </div>
+                  <div style={{ fontSize: "12px", color: "#666" }}>
+                    {viewer.email}
+                  </div>
+                </div>
                 <div
                   style={{
                     display: "flex",

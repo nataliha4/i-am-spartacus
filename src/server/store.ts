@@ -167,6 +167,7 @@ export async function applyOperations(
 export type Share = {
   userId: string;
   email: string;
+  name: string;
   role: ShareRole;
   createdAt: Date;
 };
@@ -176,11 +177,11 @@ export async function listShares(
 ): Promise<{ sharedByMe: Share[]; sharedWithMe: Share[] }> {
   const [sharedByMe, sharedWithMe] = await Promise.all([
     database.client`
-      SELECT viewer_user_id AS "userId", u.email, s.role, s.created_at AS "createdAt"
+      SELECT viewer_user_id AS "userId", u.email, u.name, s.role, s.created_at AS "createdAt"
       FROM tracking_shares s JOIN auth_user u ON u.id = s.viewer_user_id
       WHERE s.owner_user_id=${userId} ORDER BY s.created_at`,
     database.client`
-      SELECT owner_user_id AS "userId", u.email, s.role, s.created_at AS "createdAt"
+      SELECT owner_user_id AS "userId", u.email, u.name, s.role, s.created_at AS "createdAt"
       FROM tracking_shares s JOIN auth_user u ON u.id = s.owner_user_id
       WHERE s.viewer_user_id=${userId} ORDER BY s.created_at`,
   ]);
