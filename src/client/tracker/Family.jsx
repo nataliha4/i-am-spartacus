@@ -20,6 +20,7 @@ export default function Family({ model }) {
   const [loadError, setLoadError] = useState("");
   const [email, setEmail] = useState("");
   const [canEdit, setCanEdit] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(false);
   const [addError, setAddError] = useState("");
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(null); // { userId, email, role } | null
@@ -133,73 +134,92 @@ export default function Family({ model }) {
             ))}
           </div>
         )}
-        <div style={styles.formGroup}>
-          <label style={styles.label} htmlFor="family-share-email">
-            Add by email
-          </label>
-          <input
-            id="family-share-email"
-            type="email"
-            value={email}
-            placeholder="e.g., mom@example.com"
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setAddError("");
+        {!showAddForm && shares?.sharedByMe.length > 0 && (
+          <div
+            onClick={() => setShowAddForm(true)}
+            style={{
+              textAlign: "center",
+              color: "#666",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer",
             }}
-            style={styles.input}
-          />
-        </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            marginBottom: "1rem",
-          }}
-        >
-          <input
-            id="family-share-editor"
-            type="checkbox"
-            checked={canEdit}
-            onChange={(e) => setCanEdit(e.target.checked)}
-          />
-          <label htmlFor="family-share-editor" style={{ fontSize: "14px" }}>
-            Also let them add entries to your Timeline
-          </label>
-        </div>
-        {addError && (
-          <p role="alert" style={{ color: "#e74c3c" }}>
-            {addError}
-          </p>
+          >
+            + Add more people
+          </div>
         )}
-        <button
-          style={styles.button}
-          disabled={busy || !email}
-          onClick={async () => {
-            setBusy(true);
-            setAddError("");
-            try {
-              setShares(
-                await api("/shares", {
-                  email,
-                  role: canEdit ? "editor" : "viewer",
-                }),
-              );
-              setEmail("");
-              setCanEdit(false);
-            } catch (error) {
-              setAddError(
-                error instanceof ApiError
-                  ? error.message
-                  : "Unable to add that person",
-              );
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Share with this person
-        </button>
+        {(showAddForm || !shares || shares.sharedByMe.length === 0) && (
+          <>
+            <div style={styles.formGroup}>
+              <label style={styles.label} htmlFor="family-share-email">
+                Add by email
+              </label>
+              <input
+                id="family-share-email"
+                type="email"
+                value={email}
+                placeholder="e.g., mom@example.com"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setAddError("");
+                }}
+                style={styles.input}
+              />
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                marginBottom: "1rem",
+              }}
+            >
+              <input
+                id="family-share-editor"
+                type="checkbox"
+                checked={canEdit}
+                onChange={(e) => setCanEdit(e.target.checked)}
+              />
+              <label htmlFor="family-share-editor" style={{ fontSize: "14px" }}>
+                Also let them add entries to your Timeline
+              </label>
+            </div>
+            {addError && (
+              <p role="alert" style={{ color: "#e74c3c" }}>
+                {addError}
+              </p>
+            )}
+            <button
+              style={styles.button}
+              disabled={busy || !email}
+              onClick={async () => {
+                setBusy(true);
+                setAddError("");
+                try {
+                  setShares(
+                    await api("/shares", {
+                      email,
+                      role: canEdit ? "editor" : "viewer",
+                    }),
+                  );
+                  setEmail("");
+                  setCanEdit(false);
+                  setShowAddForm(false);
+                } catch (error) {
+                  setAddError(
+                    error instanceof ApiError
+                      ? error.message
+                      : "Unable to add that person",
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Share with this person
+            </button>
+          </>
+        )}
       </div>
 
       <div style={styles.card}>
