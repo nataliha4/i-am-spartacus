@@ -92,6 +92,16 @@ test("family read-only sharing: add, view, and revoke", async ({
   await expect(viewerPage.getByText("View Timeline ›")).toHaveCount(0);
   await viewerPage.getByText(ownerEmail, { exact: true }).click();
   await expect(viewerPage.getByText("Oatmeal with berries")).toBeVisible();
+
+  // Stats and Plan are visible read-only too, with no add/edit affordances.
+  await viewerPage.getByRole("button", { name: "📊 Stats" }).click();
+  await expect(viewerPage.getByText("⚖️ Weight Trend")).toBeVisible();
+  await viewerPage.getByRole("button", { name: "🎯 Plan" }).click();
+  await expect(viewerPage.getByText("🏋️ Recurring Activities")).toBeVisible();
+  await expect(viewerPage.getByText("+ Add Recurring Activities")).toHaveCount(
+    0,
+  );
+  await viewerPage.getByRole("button", { name: "🧾 Timeline" }).click();
   // Viewing someone else's Timeline collapses the viewer's own chrome: the
   // header shrinks to just the icon, and their own date nav and tab bar
   // (which don't apply to the owner's Timeline) are hidden.
@@ -230,6 +240,36 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText("Magnesium, edited")).toHaveCount(0);
 
+  // Stats tab shows the owner's charts.
+  await editorPage.getByRole("button", { name: "📊 Stats" }).click();
+  await expect(editorPage.getByText("⚖️ Weight Trend")).toBeVisible();
+
+  // Plan tab: editor can add, edit and delete a recurring pill for the owner.
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  await expect(
+    editorPage.getByText("No recurring pills set up yet."),
+  ).toBeVisible();
+  await editorPage.getByText("+ Add Recurring Pills").click();
+  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
+  await editorPage.locator('input[type="time"]').fill("08:00");
+  await editorPage
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await expect(editorPage.getByText("Levadopa")).toBeVisible();
+  await expect(editorPage.getByText("Daily at 8:00 AM")).toBeVisible();
+
+  // The owner sees the new recurring pill too, from their own Settings.
+  await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByText("Levadopa")).toBeVisible();
+
+  await editorPage.getByText("Levadopa").click();
+  await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    editorPage.getByText("No recurring pills set up yet."),
+  ).toBeVisible();
+  await editorPage.getByRole("button", { name: "🧾 Timeline" }).click();
+
   // Demoting back to viewer removes the add-entry affordance.
   await page
     .getByRole("button", { name: "Family Sharing", exact: true })
@@ -245,4 +285,45 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   ).toHaveCount(0);
 
   await editorContext.close();
+});
+
+test("Stats hides the Fasting chart when the owner has hidden their Fasting card", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const viewerEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Hide the Fasting card on my Dashboard").check();
+  await page
+    .getByRole("button", { name: "Save weight and fasting settings" })
+    .click();
+  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(viewerEmail);
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(viewerEmail, { exact: true })).toBeVisible();
+
+  const viewerContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("fasting-stats").digest()[0]}.${createHash("sha256").update("fasting-stats").digest()[1]}`,
+    },
+  });
+  const viewerPage = await viewerContext.newPage();
+  await login(viewerPage, viewerEmail);
+  await viewerPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await viewerPage.getByText(ownerEmail, { exact: true }).click();
+  await viewerPage.getByRole("button", { name: "📊 Stats" }).click();
+  await expect(viewerPage.getByText("⚖️ Weight Trend")).toBeVisible();
+  await expect(viewerPage.getByText("⏳ Fasting Duration")).toHaveCount(0);
+
+  await viewerContext.close();
 });

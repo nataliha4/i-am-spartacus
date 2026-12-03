@@ -251,10 +251,11 @@ export async function requireEditorShare(
       "You don't have permission to add entries to this Timeline",
     );
 }
-// Only the categories a read-only Timeline needs: entries/fasts for the
-// days themselves, settings for the timezone and fasting goal they were
-// logged against. Never schedules or checklists — those aren't shown here.
-export const SHARED_KINDS: Kind[] = ["entry", "fast", "settings"];
+// Entries/fasts for the days themselves, settings for the timezone and
+// fasting goal they were logged against, and schedules so a shared
+// Timeline can show — and an editor can manage — the owner's recurring
+// pills/activities. Never checklists: plan-completion isn't shown here yet.
+export const SHARED_KINDS: Kind[] = ["entry", "fast", "settings", "schedule"];
 export async function readSharedRows(
   database: Database,
   ownerUserId: string,

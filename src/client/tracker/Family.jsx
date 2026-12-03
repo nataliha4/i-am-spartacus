@@ -5,6 +5,8 @@ import { localDate } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
 import { toKg, weightInputValue } from "../../shared/units";
 import NoteLine from "./NoteLine";
+import SharedStats from "./SharedStats";
+import SharedPlan from "./SharedPlan";
 
 const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
 
@@ -18,8 +20,14 @@ const ENTRY_CATEGORIES = [
 ];
 
 export default function Family({ model }) {
-  const { styles, parseLocalDate, formatDateLocal, viewing, setViewing } =
-    model;
+  const {
+    styles,
+    parseLocalDate,
+    formatDateLocal,
+    viewing,
+    setViewing,
+    formatTime12h,
+  } = model;
   const [shares, setShares] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [email, setEmail] = useState("");
@@ -47,6 +55,7 @@ export default function Family({ model }) {
         styles={styles}
         parseLocalDate={parseLocalDate}
         formatDateLocal={formatDateLocal}
+        formatTime12h={formatTime12h}
         onBack={() => setViewing(null)}
       />
     );
@@ -202,9 +211,10 @@ export default function Family({ model }) {
               }}
             >
               Anyone you add can see your Day Timeline (meds, meals, symptoms,
-              fasting) in read-only form. Give someone editor access and they
-              can also add, edit and delete entries there — they still can't
-              start or stop a fast, or see your Settings.
+              fasting), your Stats, and your recurring Plan (pills, activities)
+              in read-only form. Give someone editor access and they can also
+              add, edit and delete entries and recurring schedules there — they
+              still can't start or stop a fast, or see your Settings.
             </div>
             <div style={styles.formGroup}>
               <label style={styles.label} htmlFor="family-share-email">
@@ -523,6 +533,7 @@ function SharedTimeline({
   styles,
   parseLocalDate,
   formatDateLocal,
+  formatTime12h,
   onBack,
 }) {
   const [state, setState] = useState(null);
@@ -532,6 +543,8 @@ function SharedTimeline({
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  // Which of the three sub-tabs is shown on this shared Timeline.
+  const [sharedView, setSharedView] = useState("timeline");
   const isEditor = owner.role === "editor";
   const weightUnit = state?.appSettings.weightUnit || "kg";
 
@@ -649,186 +662,247 @@ function SharedTimeline({
       {state && (
         <>
           <div style={styles.cardTitle}>{owner.email}</div>
+
           <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "0.5rem",
-              marginBottom: "1.5rem",
-            }}
+            style={{ display: "flex", gap: "0.4rem", marginBottom: "1.2rem" }}
           >
-            <button
-              style={styles.cancelButton}
-              onClick={() => {
-                const d = parseLocalDate(date);
-                d.setDate(d.getDate() - 1);
-                setDate(formatDateLocal(d));
-              }}
-            >
-              ‹
-            </button>
-            <input
-              type="date"
-              aria-label="Viewed date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              style={{ ...styles.input, width: "auto" }}
-            />
-            <button
-              style={styles.cancelButton}
-              onClick={() => {
-                const d = parseLocalDate(date);
-                d.setDate(d.getDate() + 1);
-                setDate(formatDateLocal(d));
-              }}
-            >
-              ›
-            </button>
+            {[
+              { key: "timeline", icon: "🧾", label: "Timeline" },
+              { key: "stats", icon: "📊", label: "Stats" },
+              { key: "plan", icon: "🎯", label: "Plan" },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setSharedView(tab.key)}
+                style={{
+                  flex: 1,
+                  textAlign: "center",
+                  padding: "0.6rem 0.2rem",
+                  borderRadius: "8px",
+                  fontWeight: "600",
+                  fontSize: "13px",
+                  cursor: "pointer",
+                  backgroundColor: sharedView === tab.key ? "#333" : "#fff",
+                  color: sharedView === tab.key ? "#fff" : "#333",
+                  border: `1px solid ${sharedView === tab.key ? "#333" : "#e0e0e0"}`,
+                }}
+                type="button"
+              >
+                {tab.icon} {tab.label}
+              </button>
+            ))}
           </div>
-          {actionError && (
+
+          {sharedView === "timeline" && (
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "0.5rem",
+                marginBottom: "1.5rem",
+              }}
+            >
+              <button
+                style={styles.cancelButton}
+                onClick={() => {
+                  const d = parseLocalDate(date);
+                  d.setDate(d.getDate() - 1);
+                  setDate(formatDateLocal(d));
+                }}
+              >
+                ‹
+              </button>
+              <input
+                type="date"
+                aria-label="Viewed date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                style={{ ...styles.input, width: "auto" }}
+              />
+              <button
+                style={styles.cancelButton}
+                onClick={() => {
+                  const d = parseLocalDate(date);
+                  d.setDate(d.getDate() + 1);
+                  setDate(formatDateLocal(d));
+                }}
+              >
+                ›
+              </button>
+            </div>
+          )}
+          {actionError && sharedView === "timeline" && (
             <p role="alert" style={{ color: "#e74c3c" }}>
               {actionError}
             </p>
           )}
-          <div style={styles.card}>
-            {items.length === 0 && (
-              <div style={styles.emptyState}>Nothing logged this day.</div>
-            )}
-            {items.map((item) => {
-              const editable = isEditor && item.category !== "fasting";
-              if (editingId === item.id)
-                return (
-                  <EntryForm
-                    key={item.id}
-                    styles={styles}
-                    category={item.category}
-                    initial={item.entry}
-                    initialDate={date}
-                    busy={busy}
-                    weightUnit={weightUnit}
-                    onCancel={() => setEditingId(null)}
-                    onSubmit={(data, entryDate) =>
-                      saveEntry(item.category, data, item, entryDate)
-                    }
-                    onDelete={() => deleteEntry(item)}
-                  />
-                );
-              return (
-                <div
-                  key={item.id}
-                  style={{
-                    ...styles.entry,
-                    cursor: editable ? "pointer" : "default",
-                  }}
-                  onClick={editable ? () => setEditingId(item.id) : undefined}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "0.75rem",
-                    }}
-                  >
-                    <strong>
-                      {item.icon} {item.label}
-                    </strong>
-                    <span style={styles.entryMeta}>{item.time || ""}</span>
-                  </div>
-                  {item.detail && (
-                    <div style={{ marginTop: "0.3rem", color: "#666" }}>
-                      {item.detail.split("\n").map((line, j) => (
-                        <div key={j} style={{ whiteSpace: "pre-line" }}>
-                          <NoteLine line={line} collapsible />
+
+          {sharedView === "stats" && (
+            <SharedStats
+              state={state}
+              styles={styles}
+              parseLocalDate={parseLocalDate}
+              formatDateLocal={formatDateLocal}
+            />
+          )}
+
+          {sharedView === "plan" && (
+            <SharedPlan
+              owner={owner}
+              state={state}
+              styles={styles}
+              formatTime12h={formatTime12h}
+              onChanged={refetch}
+            />
+          )}
+
+          {sharedView === "timeline" && (
+            <>
+              <div style={styles.card}>
+                {items.length === 0 && (
+                  <div style={styles.emptyState}>Nothing logged this day.</div>
+                )}
+                {items.map((item) => {
+                  const editable = isEditor && item.category !== "fasting";
+                  if (editingId === item.id)
+                    return (
+                      <EntryForm
+                        key={item.id}
+                        styles={styles}
+                        category={item.category}
+                        initial={item.entry}
+                        initialDate={date}
+                        busy={busy}
+                        weightUnit={weightUnit}
+                        onCancel={() => setEditingId(null)}
+                        onSubmit={(data, entryDate) =>
+                          saveEntry(item.category, data, item, entryDate)
+                        }
+                        onDelete={() => deleteEntry(item)}
+                      />
+                    );
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        ...styles.entry,
+                        cursor: editable ? "pointer" : "default",
+                      }}
+                      onClick={
+                        editable ? () => setEditingId(item.id) : undefined
+                      }
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          gap: "0.75rem",
+                        }}
+                      >
+                        <strong>
+                          {item.icon} {item.label}
+                        </strong>
+                        <span style={styles.entryMeta}>{item.time || ""}</span>
+                      </div>
+                      {item.detail && (
+                        <div style={{ marginTop: "0.3rem", color: "#666" }}>
+                          {item.detail.split("\n").map((line, j) => (
+                            <div key={j} style={{ whiteSpace: "pre-line" }}>
+                              <NoteLine line={line} collapsible />
+                            </div>
+                          ))}
                         </div>
+                      )}
+                      {item.addedByEmail && (
+                        <div
+                          style={{
+                            marginTop: "0.3rem",
+                            fontSize: "12px",
+                            color: "#999",
+                          }}
+                        >
+                          Added by {item.addedByEmail}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {isEditor && editingId === null && (
+                <div style={styles.card}>
+                  <div style={styles.cardTitle}>➕ Add Entry</div>
+                  {!isOwnerToday && (
+                    <div
+                      style={{
+                        backgroundColor: "#fff3cd",
+                        border: "1px solid #f0c36d",
+                        borderRadius: "8px",
+                        padding: "0.6rem 0.9rem",
+                        fontSize: "13px",
+                        color: "#856404",
+                        marginBottom: "1rem",
+                      }}
+                    >
+                      ⚠️ This will be added to{" "}
+                      {parseLocalDate(date).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
+                      , not today.{" "}
+                      <span
+                        onClick={() =>
+                          setDate(
+                            localDate(Date.now(), state.appSettings.timezone),
+                          )
+                        }
+                        style={{
+                          fontWeight: "600",
+                          textDecoration: "underline",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Add to today instead
+                      </span>
+                    </div>
+                  )}
+                  {adding && (
+                    <EntryForm
+                      styles={styles}
+                      category={adding}
+                      initial={null}
+                      initialDate={date}
+                      busy={busy}
+                      weightUnit={weightUnit}
+                      onCancel={() => setAdding(null)}
+                      onSubmit={(data, entryDate) =>
+                        saveEntry(adding, data, null, entryDate)
+                      }
+                    />
+                  )}
+                  {!adding && (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "0.5rem",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      {ENTRY_CATEGORIES.map((opt) => (
+                        <button
+                          key={opt.category}
+                          style={styles.button}
+                          onClick={() => setAdding(opt.category)}
+                        >
+                          {opt.icon} {opt.label}
+                        </button>
                       ))}
                     </div>
                   )}
-                  {item.addedByEmail && (
-                    <div
-                      style={{
-                        marginTop: "0.3rem",
-                        fontSize: "12px",
-                        color: "#999",
-                      }}
-                    >
-                      Added by {item.addedByEmail}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {isEditor && editingId === null && (
-            <div style={styles.card}>
-              <div style={styles.cardTitle}>➕ Add Entry</div>
-              {!isOwnerToday && (
-                <div
-                  style={{
-                    backgroundColor: "#fff3cd",
-                    border: "1px solid #f0c36d",
-                    borderRadius: "8px",
-                    padding: "0.6rem 0.9rem",
-                    fontSize: "13px",
-                    color: "#856404",
-                    marginBottom: "1rem",
-                  }}
-                >
-                  ⚠️ This will be added to{" "}
-                  {parseLocalDate(date).toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  })}
-                  , not today.{" "}
-                  <span
-                    onClick={() =>
-                      setDate(localDate(Date.now(), state.appSettings.timezone))
-                    }
-                    style={{
-                      fontWeight: "600",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                    }}
-                  >
-                    Add to today instead
-                  </span>
                 </div>
               )}
-              {adding && (
-                <EntryForm
-                  styles={styles}
-                  category={adding}
-                  initial={null}
-                  initialDate={date}
-                  busy={busy}
-                  weightUnit={weightUnit}
-                  onCancel={() => setAdding(null)}
-                  onSubmit={(data, entryDate) =>
-                    saveEntry(adding, data, null, entryDate)
-                  }
-                />
-              )}
-              {!adding && (
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "0.5rem",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  {ENTRY_CATEGORIES.map((opt) => (
-                    <button
-                      key={opt.category}
-                      style={styles.button}
-                      onClick={() => setAdding(opt.category)}
-                    >
-                      {opt.icon} {opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            </>
           )}
         </>
       )}

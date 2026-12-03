@@ -164,14 +164,14 @@ describe("family read-only sharing", () => {
     const body = (await res.json()) as { sharedByMe: unknown[] };
     expect(body.sharedByMe.length).toBe(1);
   });
-  test("the viewer can now read the owner's entries and fasts, but not their recurring schedules", async () => {
+  test("the viewer can now read the owner's entries, fasts and recurring schedules, but not their checklists", async () => {
     const res = await request(`/shared/${ownerId}/state`, viewerCookie);
     expect(res.status).toBe(200);
     const { rows } = (await res.json()) as { rows: Row[] };
     expect(rows.some((r) => r.kind === "entry" && r.category === "food")).toBe(
       true,
     );
-    expect(rows.some((r) => r.kind === "schedule")).toBe(false);
+    expect(rows.some((r) => r.kind === "schedule")).toBe(true);
     expect(rows.some((r) => r.kind === "checklist")).toBe(false);
   });
   test("an unrelated account still gets 403 even though someone else has access", async () => {
@@ -283,7 +283,7 @@ describe("editor-role sharing", () => {
     ).json()) as { rows: Row[] };
     expect(ownerState.rows.some((r) => r.id === entry.id)).toBe(false);
   });
-  test("the shared commit route rejects anything other than entries", async () => {
+  test("the shared commit route rejects anything other than entries or schedules", async () => {
     const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
       operations: [
         {
@@ -304,6 +304,36 @@ describe("editor-role sharing", () => {
       ],
     });
     expect(res.status).toBe(400);
+  });
+  test("an editor can add, edit and delete a recurring schedule for the owner", async () => {
+    const schedule = recurringSupp();
+    const addRes = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: schedule }],
+    });
+    expect(addRes.status).toBe(200);
+    const ownerState = (await (
+      await request("/state", ownerCookie)
+    ).json()) as { rows: Row[] };
+    expect(ownerState.rows.some((r) => r.id === schedule.id)).toBe(true);
+    const edited = {
+      ...schedule,
+      revision: 1,
+      data: { ...schedule.data, name: "Vitamin D, edited" },
+    };
+    const editRes = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: edited }],
+    });
+    expect(editRes.status).toBe(200);
+    const deleteRes = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [
+        { action: "delete", kind: "schedule", id: schedule.id, revision: 2 },
+      ],
+    });
+    expect(deleteRes.status).toBe(200);
+    const finalState = (await (
+      await request("/state", ownerCookie)
+    ).json()) as { rows: Row[] };
+    expect(finalState.rows.some((r) => r.id === schedule.id)).toBe(false);
   });
   test("demoting back to viewer revokes write access", async () => {
     await request("/shares", ownerCookie, {
