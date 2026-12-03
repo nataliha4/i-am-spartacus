@@ -85,7 +85,16 @@ export function diffState(
   rows: Row[],
 ): Operation[] {
   const wanted: Row[] = [];
-  const existing = new Map(rows.map((row) => [`${row.kind}:${row.id}`, row]));
+  // createdByEmail is read-only, server-computed metadata (who added this on
+  // the owner's behalf) — never part of a row a client reconstructs, so it
+  // must be dropped here or every row with one would look "changed" and
+  // get rewritten on the next unrelated save.
+  const existing = new Map(
+    rows.map(({ createdByEmail: _createdByEmail, ...row }) => [
+      `${row.kind}:${row.id}`,
+      row,
+    ]),
+  );
   const put = (
     kind: Row["kind"],
     id: string,

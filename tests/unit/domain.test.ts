@@ -135,6 +135,46 @@ describe("calendar and tracking behavior", () => {
       revision: 1,
     });
   });
+  test("rows carrying createdByEmail (editor-attribution metadata) still roundtrip as unchanged, and an unrelated settings save doesn't rewrite them", () => {
+    const entryRow = {
+      ...validateRow({
+        id: crypto.randomUUID(),
+        kind: "entry",
+        date: "2026-09-12",
+        category: "food",
+        revision: 1,
+        data: { note: "Lunch", time: "12:00" },
+      }),
+      createdByEmail: null,
+    };
+    const settingsRow = {
+      ...validateRow({
+        id: crypto.randomUUID(),
+        kind: "settings",
+        date: null,
+        category: null,
+        revision: 1,
+        data: {
+          targetWeight: "",
+          fastingGoalHours: 16,
+          fastingStartTime: "16:00",
+          timezone: "UTC",
+        },
+      }),
+      createdByEmail: null,
+    };
+    const rows = [entryRow, settingsRow];
+    const state = project(rows);
+    expect(diffState(state, state, rows)).toEqual([]);
+    const changedUnit = structuredClone(state);
+    changedUnit.appSettings = { ...changedUnit.appSettings, weightUnit: "lbs" };
+    const operations = diffState(state, changedUnit, rows);
+    expect(operations).toHaveLength(1);
+    expect(operations[0]).toMatchObject({
+      action: "put",
+      row: { kind: "settings" },
+    });
+  });
   test("an edit draft keeps its original revision after a background refresh", () => {
     const row = validateRow({
       id: crypto.randomUUID(),
