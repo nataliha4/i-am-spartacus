@@ -1,4 +1,5 @@
 import { latestWeight } from "../../shared/selectors";
+import { formatWeight, toKg, weightInputValue } from "../../shared/units";
 import Timeline from "./Timeline";
 export default function Dashboard({ model }) {
   const {
@@ -545,6 +546,7 @@ export default function Dashboard({ model }) {
       >
         <div style={styles.cardTitle}>⚖️ Weight</div>
         {(() => {
+          const weightUnit = appSettings.weightUnit || "kg";
           const target = appSettings.targetWeight
             ? parseFloat(appSettings.targetWeight)
             : null;
@@ -552,6 +554,8 @@ export default function Dashboard({ model }) {
             const latest = latestWeight(todayData.weight);
             const current = parseFloat(latest.weight);
             const diff = target !== null ? current - target : null;
+            // Thresholds stay in kg regardless of display unit — only the
+            // shown number and label change with weightUnit.
             const deltaColor =
               diff === null
                 ? "#666"
@@ -560,13 +564,15 @@ export default function Dashboard({ model }) {
                   : diff > 0
                     ? "#f39c12"
                     : "#27ae60";
+            const displayDiff =
+              diff === null ? null : weightInputValue(diff, weightUnit);
             const deltaLabel =
-              diff === null
+              displayDiff === null
                 ? "—"
-                : diff > 0
-                  ? `+${diff.toFixed(1)}`
-                  : diff < 0
-                    ? `${diff.toFixed(1)}`
+                : displayDiff > 0
+                  ? `+${displayDiff.toFixed(1)}`
+                  : displayDiff < 0
+                    ? `${displayDiff.toFixed(1)}`
                     : "0";
             return (
               <>
@@ -588,7 +594,7 @@ export default function Dashboard({ model }) {
                         color: "#333",
                       }}
                     >
-                      {latest.weight} kg
+                      {formatWeight(latest.weight, weightUnit)}
                     </div>
                     <div
                       style={{
@@ -608,7 +614,7 @@ export default function Dashboard({ model }) {
                         color: "#333",
                       }}
                     >
-                      {target !== null ? `${target} kg` : "—"}
+                      {target !== null ? formatWeight(target, weightUnit) : "—"}
                     </div>
                     <div
                       style={{
@@ -637,7 +643,7 @@ export default function Dashboard({ model }) {
                         marginTop: "0.2rem",
                       }}
                     >
-                      Delta (kg)
+                      Delta ({weightUnit})
                     </div>
                   </div>
                 </div>
@@ -671,7 +677,9 @@ export default function Dashboard({ model }) {
                           minWidth: "140px",
                         }}
                       >
-                        <label style={styles.label}>Weight (kg)</label>
+                        <label style={styles.label}>
+                          Weight ({weightUnit})
+                        </label>
                         <input
                           type="number"
                           step="0.1"
@@ -691,7 +699,10 @@ export default function Dashboard({ model }) {
                           if (formData.weight) {
                             if (
                               !(await addEntry("weight", {
-                                weight: formData.weight,
+                                weight: toKg(
+                                  parseFloat(formData.weight),
+                                  weightUnit,
+                                ),
                                 target: appSettings.targetWeight,
                                 time: getCurrentTimeHHMM(),
                               }))
@@ -796,12 +807,14 @@ export default function Dashboard({ model }) {
                     marginBottom: "1rem",
                   }}
                 >
-                  Last recorded: {recent.entry.weight} kg on{" "}
+                  Last recorded: {formatWeight(recent.entry.weight, weightUnit)}{" "}
+                  on{" "}
                   {parseLocalDate(recent.date).toLocaleDateString("en-US", {
                     month: "short",
                     day: "numeric",
                   })}
-                  {target !== null && ` · Target: ${target} kg`}
+                  {target !== null &&
+                    ` · Target: ${formatWeight(target, weightUnit)}`}
                 </div>
               )}
               <div
@@ -818,7 +831,7 @@ export default function Dashboard({ model }) {
                     minWidth: "140px",
                   }}
                 >
-                  <label style={styles.label}>Weight (kg)</label>
+                  <label style={styles.label}>Weight ({weightUnit})</label>
                   <input
                     type="number"
                     step="0.1"
@@ -838,7 +851,7 @@ export default function Dashboard({ model }) {
                     if (formData.weight) {
                       if (
                         !(await addEntry("weight", {
-                          weight: formData.weight,
+                          weight: toKg(parseFloat(formData.weight), weightUnit),
                           target: appSettings.targetWeight,
                           time: getCurrentTimeHHMM(),
                         }))
@@ -863,7 +876,7 @@ export default function Dashboard({ model }) {
                     marginTop: "0.75rem",
                   }}
                 >
-                  Target: {target} kg
+                  Target: {formatWeight(target, weightUnit)}
                 </div>
               )}
               <div

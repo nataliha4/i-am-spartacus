@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 import { relativeLegacyFixture } from "../fixtures/legacy";
+import { toKg, formatWeight } from "../../src/shared/units";
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
@@ -206,7 +207,7 @@ for (const entry of [
     category: "supplements",
     button: "Supplement",
     placeholder: "e.g., Magnesium",
-    submit: "Log Supplement",
+    submit: "Log Supplement/Med",
     field: "name",
   },
   {
@@ -379,15 +380,62 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("switching to lbs converts target and logged weight for storage and back for display", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Unit").selectOption("lbs");
+  await page.getByPlaceholder("e.g., 70").fill("150");
+  await page
+    .getByRole("button", { name: "Save weight and fasting settings" })
+    .click();
+  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("Weight (lbs)", { exact: true })).toBeVisible();
+  await page.getByPlaceholder("e.g., 75.5").fill("160");
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  // Logging a weight lands on the Charts so the new entry is seen in context.
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByText(formatWeight(toKg(160, "lbs"), "lbs"), { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(formatWeight(toKg(150, "lbs"), "lbs"), { exact: true }),
+  ).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "settings").data,
+  ).toMatchObject({ targetWeight: toKg(150, "lbs"), weightUnit: "lbs" });
+  expect(
+    snapshot.rows.find((row: { category: string }) => row.category === "weight")
+      .data,
+  ).toMatchObject({ weight: toKg(160, "lbs"), target: toKg(150, "lbs") });
+
+  // Switching back to kg shows the same physical weight, converted.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Unit").selectOption("kg");
+  await page
+    .getByRole("button", { name: "Save weight and fasting settings" })
+    .click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.getByText(formatWeight(toKg(160, "lbs"), "kg"), { exact: true }),
+  ).toBeVisible();
+});
+
 for (const schedule of [
   {
     category: "supplements",
-    label: "Recurring Supplement",
+    label: "Recurring Supplement/Med",
     placeholder: "e.g., Magnesium",
   },
   {
     category: "gym",
-    label: "Recurring Gym Activity",
+    label: "Physical Activity",
     placeholder: "e.g., Planet Fitness — Leg Day",
   },
 ]) {

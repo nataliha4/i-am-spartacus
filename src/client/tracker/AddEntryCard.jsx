@@ -41,7 +41,7 @@ export default function AddEntryCard({ model }) {
             {
               type: "supplements",
               icon: "💊",
-              label: "Supplement",
+              label: "Supplement/Med",
             },
             {
               type: "gym",
@@ -318,7 +318,7 @@ export default function AddEntryCard({ model }) {
           {addEntryType === "supplements" && (
             <>
               <div style={styles.formGroup}>
-                <label style={styles.label}>Supplement name</label>
+                <label style={styles.label}>Supplement/Med name</label>
                 <input
                   type="text"
                   placeholder="e.g., Magnesium"
@@ -385,7 +385,7 @@ export default function AddEntryCard({ model }) {
                   }}
                   style={styles.button}
                 >
-                  Log Supplement
+                  Log Supplement/Med
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}

@@ -3,12 +3,13 @@ import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
 import { localDate } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
+import { toKg, weightInputValue } from "../../shared/units";
 import NoteLine from "./NoteLine";
 
 const ENTRY_CATEGORIES = [
   { category: "symptoms", icon: "🤒", label: "Symptom" },
   { category: "food", icon: "🍎", label: "Food" },
-  { category: "supplements", icon: "💊", label: "Supplement" },
+  { category: "supplements", icon: "💊", label: "Supplement/Med" },
   { category: "gym", icon: "🏋️‍♀️", label: "Gym" },
   { category: "medical", icon: "⛑️", label: "Medical" },
   { category: "weight", icon: "🎯", label: "Weight" },
@@ -275,7 +276,7 @@ const CATEGORY_FIELDS = {
   },
   supplements: {
     main: "name",
-    mainLabel: "Supplement",
+    mainLabel: "Supplement/Med",
     placeholder: "e.g., Magnesium",
     hasNotes: true,
   },
@@ -293,7 +294,7 @@ const CATEGORY_FIELDS = {
   },
   weight: {
     main: "weight",
-    mainLabel: "Weight (kg)",
+    mainLabel: "Weight",
     isNumber: true,
     hasTarget: true,
   },
@@ -304,17 +305,29 @@ function EntryForm({
   category,
   initial,
   busy,
+  weightUnit,
   onCancel,
   onSubmit,
   onDelete,
 }) {
   const config = CATEGORY_FIELDS[category];
+  const isWeight = category === "weight";
   const [main, setMain] = useState(
-    initial ? String(initial[config.main] ?? "") : "",
+    initial
+      ? isWeight
+        ? String(weightInputValue(Number(initial.weight), weightUnit))
+        : String(initial[config.main] ?? "")
+      : "",
   );
   const [level, setLevel] = useState(initial?.level ?? 3);
   const [target, setTarget] = useState(
-    initial?.target != null ? String(initial.target) : "",
+    initial?.target != null
+      ? String(
+          isWeight
+            ? weightInputValue(Number(initial.target), weightUnit)
+            : initial.target,
+        )
+      : "",
   );
   const [time, setTime] = useState(initial?.time || "");
   const [notes, setNotes] = useState(initial?.notes || "");
@@ -331,7 +344,9 @@ function EntryForm({
       }}
     >
       <div style={styles.formGroup}>
-        <label style={styles.label}>{config.mainLabel}</label>
+        <label style={styles.label}>
+          {isWeight ? `${config.mainLabel} (${weightUnit})` : config.mainLabel}
+        </label>
         <input
           type={config.isNumber ? "number" : "text"}
           step={config.isNumber ? "0.1" : undefined}
@@ -359,7 +374,7 @@ function EntryForm({
       )}
       {config.hasTarget && (
         <div style={styles.formGroup}>
-          <label style={styles.label}>Target (kg, optional)</label>
+          <label style={styles.label}>Target ({weightUnit}, optional)</label>
           <input
             type="number"
             step="0.1"
@@ -406,20 +421,20 @@ function EntryForm({
           disabled={busy}
           onClick={() => {
             const data = { time: time || "" };
-            if (category === "weight") {
+            if (isWeight) {
               const weightNum = Number(main);
               if (!Number.isFinite(weightNum) || weightNum <= 0) {
                 setFormError("Enter a valid weight");
                 return;
               }
-              data.weight = weightNum;
+              data.weight = toKg(weightNum, weightUnit);
               if (target) {
                 const targetNum = Number(target);
                 if (!Number.isFinite(targetNum) || targetNum <= 0) {
                   setFormError("Enter a valid target");
                   return;
                 }
-                data.target = targetNum;
+                data.target = toKg(targetNum, weightUnit);
               }
             } else {
               if (!main.trim()) {
@@ -468,6 +483,7 @@ function SharedTimeline({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const isEditor = owner.role === "editor";
+  const weightUnit = state?.appSettings.weightUnit || "kg";
 
   const refetch = () =>
     api(`/shared/${owner.userId}/state`).then(({ rows }) =>
@@ -493,7 +509,13 @@ function SharedTimeline({
   }, [owner.userId]);
 
   const items =
-    state && date ? historyItems(state.entries[date] || {}, []) : [];
+    state && date
+      ? historyItems(
+          state.entries[date] || {},
+          [],
+          state.appSettings.weightUnit || "kg",
+        )
+      : [];
 
   async function saveEntry(category, data, existing) {
     setBusy(true);
@@ -630,6 +652,7 @@ function SharedTimeline({
                     category={item.category}
                     initial={item.entry}
                     busy={busy}
+                    weightUnit={weightUnit}
                     onCancel={() => setEditingId(null)}
                     onSubmit={(data) => saveEntry(item.category, data, item)}
                     onDelete={() => deleteEntry(item)}
@@ -685,6 +708,7 @@ function SharedTimeline({
                 category={adding}
                 initial={null}
                 busy={busy}
+                weightUnit={weightUnit}
                 onCancel={() => setAdding(null)}
                 onSubmit={(data) => saveEntry(adding, data, null)}
               />

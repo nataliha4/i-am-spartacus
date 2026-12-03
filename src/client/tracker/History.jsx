@@ -124,7 +124,7 @@ export default function History({ model }) {
                 {
                   type: "supplements",
                   icon: "💊",
-                  label: "Supplement",
+                  label: "Supplement/Med",
                 },
                 {
                   type: "gym",

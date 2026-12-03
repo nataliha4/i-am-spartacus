@@ -18,6 +18,7 @@ import {
   dateSchema,
   WEIGHT_CHECKLIST_KEY,
 } from "../../shared/model";
+import { formatWeight, toKg, weightInputValue } from "../../shared/units";
 export default () => {
   const {
     state: { entries, recurringSupps, recurringGym, appSettings, activeFast },
@@ -365,6 +366,7 @@ export default () => {
           (!historyDateTo || d <= historyDateTo),
       )
       .sort();
+    const weightUnit = appSettings.weightUnit || "kg";
     const labels = [];
     const dataPoints = [];
     dates.forEach((d) => {
@@ -377,7 +379,9 @@ export default () => {
             day: "numeric",
           }),
         );
-        dataPoints.push(parseFloat(latest.weight));
+        dataPoints.push(
+          weightInputValue(parseFloat(latest.weight), weightUnit),
+        );
       }
     });
     if (weightChartInstanceRef.current) {
@@ -386,11 +390,11 @@ export default () => {
     }
     if (dataPoints.length === 0) return;
     const target = appSettings.targetWeight
-      ? parseFloat(appSettings.targetWeight)
+      ? weightInputValue(parseFloat(appSettings.targetWeight), weightUnit)
       : null;
     const datasets = [
       {
-        label: "Weight (kg)",
+        label: `Weight (${weightUnit})`,
         data: dataPoints,
         borderColor: "#333",
         backgroundColor: "rgba(51, 51, 51, 0.1)",
@@ -428,7 +432,7 @@ export default () => {
         scales: {
           y: {
             ticks: {
-              callback: (v) => `${v} kg`,
+              callback: (v) => `${v} ${weightUnit}`,
             },
           },
           x: {
@@ -718,6 +722,7 @@ export default () => {
     setEditingId(entry.id);
     setEditDate(dateKey);
     setEditSourceDate(sourceDate);
+    const weightUnit = appSettings.weightUnit || "kg";
     setEditData({
       ...entry,
       ...(category === "fasting"
@@ -730,6 +735,15 @@ export default () => {
               Number(entry.endTimestampMs),
               String(entry.timezone),
             ),
+          }
+        : {}),
+      // Weight/target are stored in kg but edited in the account's unit.
+      ...(category === "weight"
+        ? {
+            weight: weightInputValue(Number(entry.weight), weightUnit),
+            target: entry.target
+              ? weightInputValue(Number(entry.target), weightUnit)
+              : entry.target,
           }
         : {}),
     });
@@ -780,7 +794,19 @@ export default () => {
           throw new Error(
             "This entry is no longer available. Reload your tracker.",
           );
-        const updated = { ...entry, ...editData };
+        const weightUnit = appSettings.weightUnit || "kg";
+        const updated = {
+          ...entry,
+          ...editData,
+          ...(category === "weight"
+            ? {
+                weight: toKg(parseFloat(editData.weight), weightUnit),
+                target: editData.target
+                  ? toKg(parseFloat(editData.target), weightUnit)
+                  : editData.target,
+              }
+            : {}),
+        };
         if (targetDate === editSourceDate)
           return {
             ...prev,
@@ -1033,6 +1059,7 @@ export default () => {
   };
   const fastingStatus = getFastingStatus();
   const getDayTimeline = () => {
+    const weightUnit = appSettings.weightUnit || "kg";
     const items = [];
     (todayData.supplements || []).forEach((entry) => {
       items.push({
@@ -1063,8 +1090,10 @@ export default () => {
         id: "weight-" + entry.id,
         time: entry.time && entry.time !== "No time set" ? entry.time : null,
         icon: "🎯",
-        label: `Weight: ${entry.weight} kg`,
-        detail: entry.target ? `Target: ${entry.target} kg` : "",
+        label: `Weight: ${formatWeight(Number(entry.weight), weightUnit)}`,
+        detail: entry.target
+          ? `Target: ${formatWeight(Number(entry.target), weightUnit)}`
+          : "",
         category: "weight",
         entry: entry,
         addedBy: entry.addedByEmail || null,

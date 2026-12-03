@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { weightUnits } from "./units";
 import { Temporal } from "@js-temporal/polyfill";
 
 export const kinds = [
@@ -41,6 +42,8 @@ const positive = z.coerce.number().positive().max(1000);
 export const settingsSchema = z
   .object({
     targetWeight: z.union([positive, z.literal("")]),
+    // Absent on settings saved before this field existed — falls back to kg.
+    weightUnit: z.enum(weightUnits).optional(),
     fastingGoalHours: z.coerce.number().positive().max(168),
     fastingStartTime: timeSchema,
     // Piped so the length check short-circuits: chaining .refine() after
@@ -64,6 +67,7 @@ export const settingsSchema = z
   .strict();
 export const defaults = {
   targetWeight: "",
+  weightUnit: "kg",
   fastingGoalHours: 16,
   fastingStartTime: "16:00",
   timezone: "UTC",

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AccountTools } from "../AccountTools";
+import { toKg, weightInputValue } from "../../shared/units";
 
 export default function Settings({ model, email, onLogout, onDeleted }) {
   const {
@@ -36,8 +37,34 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   } = model;
   const [appSettings, setDraftSettings] = useState(savedSettings);
   const [dirty, setDirty] = useState(false);
+  const weightUnit = appSettings.weightUnit || "kg";
+  // Shown/typed in the current unit; converted to kg only when saved, so
+  // the stored value never depends on which unit happened to be selected
+  // while editing.
+  const [targetWeightInput, setTargetWeightInput] = useState(() =>
+    savedSettings.targetWeight
+      ? String(
+          weightInputValue(
+            parseFloat(savedSettings.targetWeight),
+            savedSettings.weightUnit || "kg",
+          ),
+        )
+      : "",
+  );
   useEffect(() => {
-    if (!dirty) setDraftSettings(savedSettings);
+    if (!dirty) {
+      setDraftSettings(savedSettings);
+      setTargetWeightInput(
+        savedSettings.targetWeight
+          ? String(
+              weightInputValue(
+                parseFloat(savedSettings.targetWeight),
+                savedSettings.weightUnit || "kg",
+              ),
+            )
+          : "",
+      );
+    }
   }, [savedSettings, dirty]);
   const [settingsSavedFlash, setSettingsSavedFlash] = useState(null);
   const setAppSettings = async (value) => {
@@ -50,37 +77,66 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     <div style={styles.content}>
       <div style={styles.card}>
         <div style={styles.cardTitle}>⚖️ Target Weight</div>
-        <div style={styles.formGroup}>
-          <label style={styles.label}>Target weight (kg)</label>
-          <input
-            type="number"
-            step="0.1"
-            placeholder="e.g., 70"
-            value={appSettings.targetWeight}
-            onChange={async (e) => {
-              if (
-                !(await setAppSettings({
-                  ...appSettings,
-                  targetWeight: e.target.value,
-                }))
-              )
-                return false;
-            }}
-            style={styles.input}
-          />
-          {settingsSavedFlash === "targetWeight" && (
-            <div
-              style={{
-                fontSize: "13px",
-                color: "#27ae60",
-                fontWeight: "600",
-                marginTop: "0.4rem",
+        <div style={styles.twoColumnForm}>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Target weight ({weightUnit})</label>
+            <input
+              type="number"
+              step="0.1"
+              placeholder="e.g., 70"
+              value={targetWeightInput}
+              onChange={(e) => {
+                setTargetWeightInput(e.target.value);
+                setDirty(true);
+                setSettingsSavedFlash(null);
               }}
+              style={styles.input}
+            />
+          </div>
+          <div style={styles.formGroup}>
+            <label style={styles.label} htmlFor="settings-weight-unit">
+              Unit
+            </label>
+            <select
+              id="settings-weight-unit"
+              value={weightUnit}
+              onChange={async (e) => {
+                const newUnit = e.target.value;
+                const currentKg = targetWeightInput
+                  ? toKg(parseFloat(targetWeightInput), weightUnit)
+                  : null;
+                if (
+                  !(await setAppSettings({
+                    ...appSettings,
+                    weightUnit: newUnit,
+                  }))
+                )
+                  return false;
+                setTargetWeightInput(
+                  currentKg !== null
+                    ? String(weightInputValue(currentKg, newUnit))
+                    : "",
+                );
+              }}
+              style={styles.select}
             >
-              ✓ Saved
-            </div>
-          )}
+              <option value="kg">kg</option>
+              <option value="lbs">lbs</option>
+            </select>
+          </div>
         </div>
+        {settingsSavedFlash === "targetWeight" && (
+          <div
+            style={{
+              fontSize: "13px",
+              color: "#27ae60",
+              fontWeight: "600",
+              marginTop: "0.4rem",
+            }}
+          >
+            ✓ Saved
+          </div>
+        )}
         <div
           style={{
             fontSize: "13px",
@@ -145,7 +201,14 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
       <button
         style={styles.button}
         onClick={async () => {
-          if (await persistSettings(appSettings)) {
+          const toSave = {
+            ...appSettings,
+            targetWeight: targetWeightInput
+              ? toKg(parseFloat(targetWeightInput), weightUnit)
+              : "",
+          };
+          if (await persistSettings(toSave)) {
+            setDraftSettings(toSave);
             setDirty(false);
             setSettingsSavedFlash("targetWeight");
           }
@@ -155,7 +218,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
       </button>
       {Object.keys(recurringSupps).length > 0 && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Recurring Supplements</div>
+          <div style={styles.cardTitle}>🔁 Recurring Supplements/Meds</div>
           {Object.values(recurringSupps)
             .slice()
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
@@ -179,7 +242,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                         color: "#666",
                       }}
                     >
-                      Supplement name
+                      Supplement/Med name
                     </label>
                     <input
                       type="text"
@@ -366,7 +429,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                 marginTop: "0.5rem",
               }}
             >
-              + Add Recurring Supplement
+              + Add Recurring Supplement/Med
             </div>
           )}
         </div>
@@ -374,9 +437,9 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
 
       {(showAddRecurringSupp || Object.keys(recurringSupps).length === 0) && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Add Recurring Supplement</div>
+          <div style={styles.cardTitle}>🔁 Add Recurring Supplement/Med</div>
           <div style={styles.formGroup}>
-            <label style={styles.label}>Supplement name</label>
+            <label style={styles.label}>Supplement/Med name</label>
             <input
               type="text"
               placeholder="e.g., Magnesium"
@@ -483,7 +546,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
               }}
               style={styles.button}
             >
-              Add Recurring Supplement
+              Add Recurring Supplement/Med
             </button>
             {Object.keys(recurringSupps).length > 0 && (
               <button
@@ -499,7 +562,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
 
       {Object.keys(recurringGym).length > 0 && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Recurring Gym Activities</div>
+          <div style={styles.cardTitle}>🔁 Physical Activities</div>
           {Object.values(recurringGym)
             .slice()
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
@@ -710,7 +773,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                 marginTop: "0.5rem",
               }}
             >
-              + Add Recurring Gym Activity
+              + Add Physical Activity
             </div>
           )}
         </div>
@@ -718,7 +781,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
 
       {(showAddRecurringGym || Object.keys(recurringGym).length === 0) && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Add Recurring Gym Activity</div>
+          <div style={styles.cardTitle}>🔁 Add Physical Activity</div>
           <div style={styles.formGroup}>
             <label style={styles.label}>Activity name</label>
             <input
@@ -827,7 +890,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
               }}
               style={styles.button}
             >
-              Add Recurring Gym Activity
+              Add Physical Activity
             </button>
             {Object.keys(recurringGym).length > 0 && (
               <button

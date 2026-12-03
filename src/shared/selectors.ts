@@ -1,4 +1,5 @@
 import { instant } from "./model";
+import { formatWeight, type WeightUnit } from "./units";
 import type { Day, LegacyEntry, LegacyState } from "./legacy";
 
 type HistoryItem = {
@@ -21,7 +22,11 @@ export function latestWeight(entries: LegacyEntry[]): LegacyEntry | undefined {
     return !latest || time >= latestTime ? entry : latest;
   }, undefined);
 }
-export function historyItems(day: Day, filters: string[]): HistoryItem[] {
+export function historyItems(
+  day: Day,
+  filters: string[],
+  weightUnit: WeightUnit = "kg",
+): HistoryItem[] {
   const result: HistoryItem[] = [];
   const push = (
     category: string,
@@ -59,8 +64,10 @@ export function historyItems(day: Day, filters: string[]): HistoryItem[] {
       "weight",
       "⚖️",
       entry,
-      `Weight: ${entry.weight} kg`,
-      entry.target ? `Target: ${entry.target} kg` : "",
+      `Weight: ${formatWeight(Number(entry.weight), weightUnit)}`,
+      entry.target
+        ? `Target: ${formatWeight(Number(entry.target), weightUnit)}`
+        : "",
     );
   for (const entry of (day.fasting ?? []) as LegacyEntry[])
     push(

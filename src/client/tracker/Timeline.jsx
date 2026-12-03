@@ -15,7 +15,9 @@ export default function Timeline({ model }) {
     deleteEntry,
     startEdit,
     formatTime12h,
+    appSettings,
   } = model;
+  const weightUnit = appSettings.weightUnit || "kg";
   return (
     <>
       {dayTimeline.length > 0 && (
@@ -588,7 +590,7 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Weight (kg)
+                              Weight ({weightUnit})
                             </label>
                             <input
                               type="number"
@@ -610,7 +612,7 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Target (kg)
+                              Target ({weightUnit})
                             </label>
                             <input
                               type="number"
