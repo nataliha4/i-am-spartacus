@@ -41,7 +41,7 @@ export default function AddEntryCard({ model }) {
             {
               type: "supplements",
               icon: "💊",
-              label: "Supplement/Med",
+              label: "Pills",
             },
             {
               type: "gym",
@@ -51,7 +51,7 @@ export default function AddEntryCard({ model }) {
             {
               type: "medical",
               icon: "⛑️",
-              label: "Medical",
+              label: "Visits",
             },
           ].map((opt) => (
             <button
@@ -318,7 +318,7 @@ export default function AddEntryCard({ model }) {
           {addEntryType === "supplements" && (
             <>
               <div style={styles.formGroup}>
-                <label style={styles.label}>Supplement/Med name</label>
+                <label style={styles.label}>Pill name</label>
                 <input
                   type="text"
                   placeholder="e.g., Magnesium"
@@ -385,7 +385,7 @@ export default function AddEntryCard({ model }) {
                   }}
                   style={styles.button}
                 >
-                  Log Supplement/Med
+                  Log Pills
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}
@@ -480,7 +480,7 @@ export default function AddEntryCard({ model }) {
           {addEntryType === "medical" && (
             <>
               <div style={styles.formGroup}>
-                <label style={styles.label}>Medical event</label>
+                <label style={styles.label}>Visit</label>
                 <input
                   type="text"
                   placeholder="e.g., Doctor visit, blood test, vaccination"
@@ -547,7 +547,7 @@ export default function AddEntryCard({ model }) {
                   }}
                   style={styles.button}
                 >
-                  Log Medical Event
+                  Log Visit
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}

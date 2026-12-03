@@ -442,7 +442,7 @@ export default function Timeline({ model }) {
                             color: "#666",
                           }}
                         >
-                          Medical event
+                          Visit
                         </label>
                         <input
                           type="text"

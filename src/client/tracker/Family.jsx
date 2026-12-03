@@ -9,9 +9,9 @@ import NoteLine from "./NoteLine";
 const ENTRY_CATEGORIES = [
   { category: "symptoms", icon: "🤒", label: "Symptom" },
   { category: "food", icon: "🍎", label: "Food" },
-  { category: "supplements", icon: "💊", label: "Supplement/Med" },
+  { category: "supplements", icon: "💊", label: "Pills" },
   { category: "gym", icon: "🏋️‍♀️", label: "Gym" },
-  { category: "medical", icon: "⛑️", label: "Medical" },
+  { category: "medical", icon: "⛑️", label: "Visits" },
   { category: "weight", icon: "🎯", label: "Weight" },
 ];
 
@@ -51,6 +51,40 @@ export default function Family({ model }) {
 
   return (
     <div style={styles.content}>
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>👀 Shared with you</div>
+        {loadError && <p role="alert">{loadError}</p>}
+        {shares && shares.sharedWithMe.length === 0 && (
+          <div style={styles.emptyState}>
+            No one has shared their Timeline with you yet.
+          </div>
+        )}
+        {shares?.sharedWithMe.map((owner) => (
+          <div
+            key={owner.userId}
+            onClick={() => setViewing(owner)}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "0.75rem 1rem",
+              backgroundColor: "#fff",
+              border: "2px solid #e0e0e0",
+              borderRadius: "8px",
+              marginBottom: "0.5rem",
+              cursor: "pointer",
+            }}
+          >
+            <span style={{ overflowWrap: "anywhere" }}>{owner.email}</span>
+            <span style={{ color: "#666" }}>
+              {owner.role === "editor"
+                ? "Can add entries ›"
+                : "View Timeline ›"}
+            </span>
+          </div>
+        ))}
+      </div>
+
       <div style={styles.card}>
         <div style={styles.cardTitle}>👪 Share my Timeline</div>
         <div
@@ -222,40 +256,6 @@ export default function Family({ model }) {
           </>
         )}
       </div>
-
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>👀 Shared with you</div>
-        {loadError && <p role="alert">{loadError}</p>}
-        {shares && shares.sharedWithMe.length === 0 && (
-          <div style={styles.emptyState}>
-            No one has shared their Timeline with you yet.
-          </div>
-        )}
-        {shares?.sharedWithMe.map((owner) => (
-          <div
-            key={owner.userId}
-            onClick={() => setViewing(owner)}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "0.75rem 1rem",
-              backgroundColor: "#fff",
-              border: "2px solid #e0e0e0",
-              borderRadius: "8px",
-              marginBottom: "0.5rem",
-              cursor: "pointer",
-            }}
-          >
-            <span style={{ overflowWrap: "anywhere" }}>{owner.email}</span>
-            <span style={{ color: "#666" }}>
-              {owner.role === "editor"
-                ? "Can add entries ›"
-                : "View Timeline ›"}
-            </span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -276,7 +276,7 @@ const CATEGORY_FIELDS = {
   },
   supplements: {
     main: "name",
-    mainLabel: "Supplement/Med",
+    mainLabel: "Pill",
     placeholder: "e.g., Magnesium",
     hasNotes: true,
   },
@@ -288,7 +288,7 @@ const CATEGORY_FIELDS = {
   },
   medical: {
     main: "event",
-    mainLabel: "Event",
+    mainLabel: "Visit",
     placeholder: "e.g., Doctor visit",
     hasNotes: true,
   },

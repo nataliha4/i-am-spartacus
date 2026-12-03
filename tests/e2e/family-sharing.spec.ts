@@ -149,7 +149,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage.getByText(ownerEmail, { exact: true }).click();
 
   // Editor adds a supplement entry on the owner's behalf.
-  await editorPage.getByRole("button", { name: "💊 Supplement" }).click();
+  await editorPage.getByRole("button", { name: "💊 Pills" }).click();
   await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editorPage.getByText("Magnesium")).toBeVisible();
@@ -192,7 +192,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
     .click();
   await editorPage.getByText(ownerEmail, { exact: true }).click();
   await expect(
-    editorPage.getByRole("button", { name: "💊 Supplement" }),
+    editorPage.getByRole("button", { name: "💊 Pills" }),
   ).toHaveCount(0);
 
   await editorContext.close();

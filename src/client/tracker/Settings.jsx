@@ -189,6 +189,36 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         </div>
         <div
           style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            marginTop: "0.75rem",
+            marginBottom: "0.75rem",
+          }}
+        >
+          <input
+            id="settings-hide-fasting-card"
+            type="checkbox"
+            checked={!!appSettings.hideFastingCard}
+            onChange={async (e) => {
+              if (
+                !(await setAppSettings({
+                  ...appSettings,
+                  hideFastingCard: e.target.checked,
+                }))
+              )
+                return false;
+            }}
+          />
+          <label
+            htmlFor="settings-hide-fasting-card"
+            style={{ fontSize: "14px" }}
+          >
+            Hide the Fasting card on my Dashboard
+          </label>
+        </div>
+        <div
+          style={{
             fontSize: "13px",
             color: "#666",
           }}
@@ -218,7 +248,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
       </button>
       {Object.keys(recurringSupps).length > 0 && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Recurring Supplements/Meds</div>
+          <div style={styles.cardTitle}>🔁 Recurring Pills</div>
           {Object.values(recurringSupps)
             .slice()
             .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
@@ -242,7 +272,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                         color: "#666",
                       }}
                     >
-                      Supplement/Med name
+                      Pill name
                     </label>
                     <input
                       type="text"
@@ -429,7 +459,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                 marginTop: "0.5rem",
               }}
             >
-              + Add Recurring Supplement/Med
+              + Add Recurring Pills
             </div>
           )}
         </div>
@@ -437,9 +467,9 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
 
       {(showAddRecurringSupp || Object.keys(recurringSupps).length === 0) && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Add Recurring Supplement/Med</div>
+          <div style={styles.cardTitle}>🔁 Add Recurring Pills</div>
           <div style={styles.formGroup}>
-            <label style={styles.label}>Supplement/Med name</label>
+            <label style={styles.label}>Pill name</label>
             <input
               type="text"
               placeholder="e.g., Magnesium"
@@ -546,7 +576,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
               }}
               style={styles.button}
             >
-              Add Recurring Supplement/Med
+              Add Recurring Pills
             </button>
             {Object.keys(recurringSupps).length > 0 && (
               <button

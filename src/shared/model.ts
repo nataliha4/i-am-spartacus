@@ -46,6 +46,9 @@ export const settingsSchema = z
     weightUnit: z.enum(weightUnits).optional(),
     fastingGoalHours: z.coerce.number().positive().max(168),
     fastingStartTime: timeSchema,
+    // Absent on settings saved before this field existed — falls back to
+    // shown, same as unchecked.
+    hideFastingCard: z.boolean().optional(),
     // Piped so the length check short-circuits: chaining .refine() after
     // .max() still runs the refinement, and resolving a multi-megabyte zone
     // name costs hundreds of milliseconds of blocking CPU. Longest real IANA
@@ -70,6 +73,7 @@ export const defaults = {
   weightUnit: "kg",
   fastingGoalHours: 16,
   fastingStartTime: "16:00",
+  hideFastingCard: false,
   timezone: "UTC",
 };
 // Absent on entries logged before this field existed, and on any entry with

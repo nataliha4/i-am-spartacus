@@ -64,102 +64,291 @@ export default function Dashboard({ model }) {
     <div
       style={{ ...styles.content, display: "flex", flexDirection: "column" }}
     >
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>⏳ Fasting</div>
-        <div
-          style={{
-            fontSize: "16px",
-            color: "#666",
-            lineHeight: "2",
-            fontWeight: "500",
-          }}
-        >
-          {activeFast ? (
-            editingActiveFastStart ? (
-              <div
-                style={{
-                  padding: "1rem 1.25rem",
-                  backgroundColor: "#fff",
-                  border: "2px solid #333",
-                  borderRadius: "8px",
-                }}
-              >
-                <label
-                  style={{
-                    fontSize: "13px",
-                    color: "#666",
-                  }}
-                >
-                  Actual fast start date
-                </label>
-                <input
-                  type="date"
-                  value={editActiveFastDate}
-                  max={getTodayDateKey()}
-                  onChange={(e) => setEditActiveFastDate(e.target.value)}
-                  style={styles.editInput}
-                />
-                <label
-                  style={{
-                    fontSize: "13px",
-                    color: "#666",
-                  }}
-                >
-                  Actual fast start time
-                </label>
-                <input
-                  type="time"
-                  value={editActiveFastTime}
-                  onChange={(e) => setEditActiveFastTime(e.target.value)}
-                  style={styles.editInput}
-                />
+      {!appSettings.hideFastingCard && (
+        <div style={styles.card}>
+          <div style={styles.cardTitle}>⏳ Fasting</div>
+          <div
+            style={{
+              fontSize: "16px",
+              color: "#666",
+              lineHeight: "2",
+              fontWeight: "500",
+            }}
+          >
+            {activeFast ? (
+              editingActiveFastStart ? (
                 <div
                   style={{
-                    display: "flex",
-                    gap: "0.5rem",
-                    marginTop: "0.5rem",
-                    flexWrap: "wrap",
+                    padding: "1rem 1.25rem",
+                    backgroundColor: "#fff",
+                    border: "2px solid #333",
+                    borderRadius: "8px",
                   }}
                 >
-                  <button
-                    onClick={async () => {
-                      if (
-                        !(await saveActiveFastStartTime(
-                          editActiveFastDate,
-                          editActiveFastTime,
-                        ))
-                      )
-                        return false;
-                      setEditingActiveFastStart(false);
+                  <label
+                    style={{
+                      fontSize: "13px",
+                      color: "#666",
                     }}
-                    style={styles.saveButton}
                   >
-                    Save
-                  </button>
-                  <button
-                    onClick={() => setEditingActiveFastStart(false)}
-                    style={styles.cancelButton}
+                    Actual fast start date
+                  </label>
+                  <input
+                    type="date"
+                    value={editActiveFastDate}
+                    max={getTodayDateKey()}
+                    onChange={(e) => setEditActiveFastDate(e.target.value)}
+                    style={styles.editInput}
+                  />
+                  <label
+                    style={{
+                      fontSize: "13px",
+                      color: "#666",
+                    }}
                   >
-                    Cancel
-                  </button>
+                    Actual fast start time
+                  </label>
+                  <input
+                    type="time"
+                    value={editActiveFastTime}
+                    onChange={(e) => setEditActiveFastTime(e.target.value)}
+                    style={styles.editInput}
+                  />
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "0.5rem",
+                      marginTop: "0.5rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <button
+                      onClick={async () => {
+                        if (
+                          !(await saveActiveFastStartTime(
+                            editActiveFastDate,
+                            editActiveFastTime,
+                          ))
+                        )
+                          return false;
+                        setEditingActiveFastStart(false);
+                      }}
+                      style={styles.saveButton}
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => setEditingActiveFastStart(false)}
+                      style={styles.cancelButton}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                (() => {
+                  const goalHours = appSettings.fastingGoalHours || 16;
+                  const target = getFastTargetEnd(
+                    activeFast.startTimestampMs,
+                    activeFast.timezone,
+                  );
+                  const elapsedHoursDecimal = target.elapsedHours;
+                  const percent = target.percent;
+                  const percentColor = target.goalMet ? "#27ae60" : "#3498db";
+                  const isPastGoal = target.goalMet;
+                  const absRemainMin = target.remainingMinutes;
+                  const remHoursPart = Math.floor(absRemainMin / 60);
+                  const remMinutesPart = absRemainMin % 60;
+                  return (
+                    <div>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          flexWrap: "wrap",
+                          gap: "0.75rem",
+                          marginBottom: "1rem",
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: "19px",
+                            fontWeight: "700",
+                            color: "#3498db",
+                          }}
+                        >
+                          ⏳ You're Fasting!
+                        </span>
+                        <button
+                          onClick={stopFast}
+                          style={{
+                            backgroundColor: percentColor,
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "8px",
+                            padding: "0.75rem 1.5rem",
+                            fontSize: "16px",
+                            fontWeight: "700",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Stop Fast
+                        </button>
+                      </div>
+
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-around",
+                          textAlign: "center",
+                          flexWrap: "wrap",
+                          gap: "1rem",
+                        }}
+                      >
+                        <div>
+                          <div
+                            style={{
+                              fontSize: "26px",
+                              fontWeight: "700",
+                              color: "#333",
+                            }}
+                          >
+                            {getElapsedFastLabel()}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "12px",
+                              color: "#666",
+                              marginTop: "0.2rem",
+                            }}
+                          >
+                            Elapsed
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              color: "#999",
+                              marginTop: "0.1rem",
+                            }}
+                          >
+                            since {formatTime12h(activeFast.startTime)}
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{
+                              fontSize: "26px",
+                              fontWeight: "700",
+                              color: percentColor,
+                            }}
+                          >
+                            {percent}%
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "12px",
+                              color: "#666",
+                              marginTop: "0.2rem",
+                            }}
+                          >
+                            {target.goalMet ? "Goal met" : "Goal Progress"}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              color: "#999",
+                              marginTop: "0.1rem",
+                            }}
+                          >
+                            {elapsedHoursDecimal.toFixed(1)}h / {goalHours}h
+                          </div>
+                        </div>
+                        <div>
+                          <div
+                            style={{
+                              fontSize: "26px",
+                              fontWeight: "700",
+                              color: "#333",
+                            }}
+                          >
+                            {formatTime12h(target.time)}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "12px",
+                              color: "#666",
+                              marginTop: "0.2rem",
+                            }}
+                          >
+                            Fast Ends
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              color: "#999",
+                              marginTop: "0.1rem",
+                            }}
+                          >
+                            {target.dayLabel} ·{" "}
+                            {isPastGoal
+                              ? `${remHoursPart}h ${remMinutesPart}m over`
+                              : `${remHoursPart}h ${remMinutesPart}m left`}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        style={{
+                          textAlign: "center",
+                          marginTop: "1rem",
+                        }}
+                      >
+                        <span
+                          onClick={() => {
+                            setActiveFastDraft({ ...activeFast });
+                            setEditActiveFastTime(activeFast.startTime);
+                            setEditActiveFastDate(activeFast.startDateKey);
+                            setEditingActiveFastStart(true);
+                          }}
+                          style={{
+                            color: "#666",
+                            fontWeight: "600",
+                            fontSize: "13px",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Edit start time
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()
+              )
             ) : (
-              (() => {
-                const goalHours = appSettings.fastingGoalHours || 16;
-                const target = getFastTargetEnd(
-                  activeFast.startTimestampMs,
-                  activeFast.timezone,
-                );
-                const elapsedHoursDecimal = target.elapsedHours;
-                const percent = target.percent;
-                const percentColor = target.goalMet ? "#27ae60" : "#3498db";
-                const isPastGoal = target.goalMet;
-                const absRemainMin = target.remainingMinutes;
-                const remHoursPart = Math.floor(absRemainMin / 60);
-                const remMinutesPart = absRemainMin % 60;
-                return (
-                  <div>
+              <div>
+                {fastingStatus && (
+                  <div
+                    style={{
+                      textAlign: "right",
+                      fontSize: "12px",
+                      color: "#999",
+                      marginBottom: "0.25rem",
+                    }}
+                  >
+                    Last fast {fastingStatus.hours}h
+                  </div>
+                )}
+                {(() => {
+                  const next = getNextFastPrediction();
+                  const urgencyColors = {
+                    gray: "#999",
+                    green: "#27ae60",
+                    yellow: "#f39c12",
+                    red: "#e74c3c",
+                  };
+                  const urgencyColor = urgencyColors[next.urgency];
+                  return (
                     <div
                       style={{
                         display: "flex",
@@ -167,22 +356,22 @@ export default function Dashboard({ model }) {
                         alignItems: "center",
                         flexWrap: "wrap",
                         gap: "0.75rem",
-                        marginBottom: "1rem",
+                        marginBottom: "0.5rem",
                       }}
                     >
                       <span
                         style={{
                           fontSize: "19px",
                           fontWeight: "700",
-                          color: "#3498db",
+                          color: "#27ae60",
                         }}
                       >
-                        ⏳ You're Fasting!
+                        🍽️ You're Eating!
                       </span>
                       <button
-                        onClick={stopFast}
+                        onClick={startFast}
                         style={{
-                          backgroundColor: percentColor,
+                          backgroundColor: urgencyColor,
                           color: "#fff",
                           border: "none",
                           borderRadius: "8px",
@@ -192,351 +381,164 @@ export default function Dashboard({ model }) {
                           cursor: "pointer",
                         }}
                       >
-                        Stop Fast
+                        Start Now
                       </button>
                     </div>
+                  );
+                })()}
 
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-around",
-                        textAlign: "center",
-                        flexWrap: "wrap",
-                        gap: "1rem",
-                      }}
-                    >
-                      <div>
-                        <div
-                          style={{
-                            fontSize: "26px",
-                            fontWeight: "700",
-                            color: "#333",
-                          }}
-                        >
-                          {getElapsedFastLabel()}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "#666",
-                            marginTop: "0.2rem",
-                          }}
-                        >
-                          Elapsed
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            color: "#999",
-                            marginTop: "0.1rem",
-                          }}
-                        >
-                          since {formatTime12h(activeFast.startTime)}
-                        </div>
-                      </div>
-                      <div>
-                        <div
-                          style={{
-                            fontSize: "26px",
-                            fontWeight: "700",
-                            color: percentColor,
-                          }}
-                        >
-                          {percent}%
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "#666",
-                            marginTop: "0.2rem",
-                          }}
-                        >
-                          {target.goalMet ? "Goal met" : "Goal Progress"}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            color: "#999",
-                            marginTop: "0.1rem",
-                          }}
-                        >
-                          {elapsedHoursDecimal.toFixed(1)}h / {goalHours}h
-                        </div>
-                      </div>
-                      <div>
-                        <div
-                          style={{
-                            fontSize: "26px",
-                            fontWeight: "700",
-                            color: "#333",
-                          }}
-                        >
-                          {formatTime12h(target.time)}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "#666",
-                            marginTop: "0.2rem",
-                          }}
-                        >
-                          Fast Ends
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            color: "#999",
-                            marginTop: "0.1rem",
-                          }}
-                        >
-                          {target.dayLabel} ·{" "}
-                          {isPastGoal
-                            ? `${remHoursPart}h ${remMinutesPart}m over`
-                            : `${remHoursPart}h ${remMinutesPart}m left`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        textAlign: "center",
-                        marginTop: "1rem",
-                      }}
-                    >
-                      <span
-                        onClick={() => {
-                          setActiveFastDraft({ ...activeFast });
-                          setEditActiveFastTime(activeFast.startTime);
-                          setEditActiveFastDate(activeFast.startDateKey);
-                          setEditingActiveFastStart(true);
-                        }}
-                        style={{
-                          color: "#666",
-                          fontWeight: "600",
-                          fontSize: "13px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Edit start time
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()
-            )
-          ) : (
-            <div>
-              {fastingStatus && (
-                <div
-                  style={{
-                    textAlign: "right",
-                    fontSize: "12px",
-                    color: "#999",
-                    marginBottom: "0.25rem",
-                  }}
-                >
-                  Last fast {fastingStatus.hours}h
-                </div>
-              )}
-              {(() => {
-                const next = getNextFastPrediction();
-                const urgencyColors = {
-                  gray: "#999",
-                  green: "#27ae60",
-                  yellow: "#f39c12",
-                  red: "#e74c3c",
-                };
-                const urgencyColor = urgencyColors[next.urgency];
-                return (
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "0.75rem",
-                      marginBottom: "0.5rem",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: "19px",
-                        fontWeight: "700",
-                        color: "#27ae60",
-                      }}
-                    >
-                      🍽️ You're Eating!
-                    </span>
-                    <button
-                      onClick={startFast}
-                      style={{
-                        backgroundColor: urgencyColor,
-                        color: "#fff",
-                        border: "none",
-                        borderRadius: "8px",
-                        padding: "0.75rem 1.5rem",
-                        fontSize: "16px",
-                        fontWeight: "700",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Start Now
-                    </button>
-                  </div>
-                );
-              })()}
-
-              {fastingStatus
-                ? (() => {
-                    const progress = getEatingWindowStatus();
-                    if (!progress) return null;
-                    const next = getNextFastPrediction();
-                    const urgencyColors = {
-                      gray: "#999",
-                      green: "#27ae60",
-                      yellow: "#f39c12",
-                      red: "#e74c3c",
-                    };
-                    const fillColor = next.isOverdue
-                      ? urgencyColors[next.urgency]
-                      : "#27ae60";
-                    const arrowColor = next.isOverdue ? fillColor : "#1e7e4f";
-                    const summary = next.isOverdue
-                      ? `${next.hoursPart}h ${next.minutesPart}m overdue`
-                      : `${progress.elapsedHoursPart}h ${progress.elapsedMinutesPart}m in · ${next.hoursPart}h ${next.minutesPart}m to go`;
-                    return (
-                      <div>
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            fontSize: "11px",
-                            color: "#999",
-                            marginBottom: "4px",
-                          }}
-                        >
-                          <span>{formatTime12h(progress.startTime)}</span>
-                          <span>{formatTime12h(progress.endTime)} →</span>
-                        </div>
-                        <div
-                          style={{
-                            position: "relative",
-                            height: "14px",
-                            marginBottom: "10px",
-                          }}
-                        >
+                {fastingStatus
+                  ? (() => {
+                      const progress = getEatingWindowStatus();
+                      if (!progress) return null;
+                      const next = getNextFastPrediction();
+                      const urgencyColors = {
+                        gray: "#999",
+                        green: "#27ae60",
+                        yellow: "#f39c12",
+                        red: "#e74c3c",
+                      };
+                      const fillColor = next.isOverdue
+                        ? urgencyColors[next.urgency]
+                        : "#27ae60";
+                      const arrowColor = next.isOverdue ? fillColor : "#1e7e4f";
+                      const summary = next.isOverdue
+                        ? `${next.hoursPart}h ${next.minutesPart}m overdue`
+                        : `${progress.elapsedHoursPart}h ${progress.elapsedMinutesPart}m in · ${next.hoursPart}h ${next.minutesPart}m to go`;
+                      return (
+                        <div>
                           <div
                             style={{
-                              position: "absolute",
-                              left: 0,
-                              top: "3px",
-                              height: "8px",
-                              width: "100%",
-                              borderRadius: "4px",
-                              backgroundColor: "#e6e6e6",
+                              display: "flex",
+                              justifyContent: "space-between",
+                              fontSize: "11px",
+                              color: "#999",
+                              marginBottom: "4px",
                             }}
-                          />
+                          >
+                            <span>{formatTime12h(progress.startTime)}</span>
+                            <span>{formatTime12h(progress.endTime)} →</span>
+                          </div>
                           <div
                             style={{
-                              position: "absolute",
-                              left: 0,
-                              top: "3px",
-                              height: "8px",
-                              width: `${progress.percent}%`,
-                              borderRadius: "4px",
-                              backgroundColor: fillColor,
+                              position: "relative",
+                              height: "14px",
+                              marginBottom: "10px",
                             }}
-                          />
+                          >
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: 0,
+                                top: "3px",
+                                height: "8px",
+                                width: "100%",
+                                borderRadius: "4px",
+                                backgroundColor: "#e6e6e6",
+                              }}
+                            />
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: 0,
+                                top: "3px",
+                                height: "8px",
+                                width: `${progress.percent}%`,
+                                borderRadius: "4px",
+                                backgroundColor: fillColor,
+                              }}
+                            />
+                            <div
+                              style={{
+                                position: "absolute",
+                                left: `${progress.percent}%`,
+                                top: "50%",
+                                transform: "translate(-30%, -50%)",
+                                width: 0,
+                                height: 0,
+                                borderTop: "7px solid transparent",
+                                borderBottom: "7px solid transparent",
+                                borderLeft: `11px solid ${arrowColor}`,
+                              }}
+                            />
+                          </div>
                           <div
                             style={{
-                              position: "absolute",
-                              left: `${progress.percent}%`,
-                              top: "50%",
-                              transform: "translate(-30%, -50%)",
-                              width: 0,
-                              height: 0,
-                              borderTop: "7px solid transparent",
-                              borderBottom: "7px solid transparent",
-                              borderLeft: `11px solid ${arrowColor}`,
+                              textAlign: "center",
+                              fontSize: "13px",
+                              color: "#666",
                             }}
-                          />
+                          >
+                            {summary}
+                          </div>
                         </div>
+                      );
+                    })()
+                  : (() => {
+                      const next = getNextFastPrediction();
+                      const urgencyColors = {
+                        gray: "#999",
+                        green: "#27ae60",
+                        yellow: "#f39c12",
+                        red: "#e74c3c",
+                      };
+                      const nextColor = urgencyColors[next.urgency];
+                      const nextBig = next.isOverdue
+                        ? "Overdue"
+                        : `${next.hoursPart}h ${next.minutesPart}m`;
+                      const nextSub = next.isOverdue
+                        ? `${next.hoursPart}h ${next.minutesPart}m past ${formatTime12h(next.time)}`
+                        : `at ${formatTime12h(next.time)}`;
+                      return (
                         <div
                           style={{
                             textAlign: "center",
-                            fontSize: "13px",
-                            color: "#666",
                           }}
                         >
-                          {summary}
+                          <div
+                            style={{
+                              fontSize: "13px",
+                              color: "#999",
+                              marginBottom: "0.5rem",
+                            }}
+                          >
+                            No fast logged today yet
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "28px",
+                              fontWeight: "700",
+                              color: nextColor,
+                            }}
+                          >
+                            {nextBig}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "12px",
+                              color: "#666",
+                              marginTop: "0.2rem",
+                            }}
+                          >
+                            Next Fast
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              color: "#999",
+                              marginTop: "0.1rem",
+                            }}
+                          >
+                            {nextSub}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })()
-                : (() => {
-                    const next = getNextFastPrediction();
-                    const urgencyColors = {
-                      gray: "#999",
-                      green: "#27ae60",
-                      yellow: "#f39c12",
-                      red: "#e74c3c",
-                    };
-                    const nextColor = urgencyColors[next.urgency];
-                    const nextBig = next.isOverdue
-                      ? "Overdue"
-                      : `${next.hoursPart}h ${next.minutesPart}m`;
-                    const nextSub = next.isOverdue
-                      ? `${next.hoursPart}h ${next.minutesPart}m past ${formatTime12h(next.time)}`
-                      : `at ${formatTime12h(next.time)}`;
-                    return (
-                      <div
-                        style={{
-                          textAlign: "center",
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: "13px",
-                            color: "#999",
-                            marginBottom: "0.5rem",
-                          }}
-                        >
-                          No fast logged today yet
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "28px",
-                            fontWeight: "700",
-                            color: nextColor,
-                          }}
-                        >
-                          {nextBig}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "12px",
-                            color: "#666",
-                            marginTop: "0.2rem",
-                          }}
-                        >
-                          Next Fast
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "11px",
-                            color: "#999",
-                            marginTop: "0.1rem",
-                          }}
-                        >
-                          {nextSub}
-                        </div>
-                      </div>
-                    );
-                  })()}
-            </div>
-          )}
+                      );
+                    })()}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         style={{

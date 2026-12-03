@@ -124,7 +124,7 @@ export default function History({ model }) {
                 {
                   type: "supplements",
                   icon: "💊",
-                  label: "Supplement/Med",
+                  label: "Pills",
                 },
                 {
                   type: "gym",
@@ -134,7 +134,7 @@ export default function History({ model }) {
                 {
                   type: "medical",
                   icon: "⛑️",
-                  label: "Medical",
+                  label: "Visits",
                 },
                 {
                   type: "weight",

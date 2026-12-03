@@ -205,9 +205,9 @@ for (const entry of [
   },
   {
     category: "supplements",
-    button: "Supplement",
+    button: "Pills",
     placeholder: "e.g., Magnesium",
-    submit: "Log Supplement/Med",
+    submit: "Log Pills",
     field: "name",
   },
   {
@@ -219,9 +219,9 @@ for (const entry of [
   },
   {
     category: "medical",
-    button: "Medical",
+    button: "Visits",
     placeholder: "e.g., Doctor visit, blood test, vaccination",
-    submit: "Log Medical Event",
+    submit: "Log Visit",
     field: "event",
   },
 ]) {
@@ -427,10 +427,39 @@ test("switching to lbs converts target and logged weight for storage and back fo
   ).toBeVisible();
 });
 
+test("hiding the Fasting card removes it from the Dashboard until re-shown", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("⏳ Fasting", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Hide the Fasting card on my Dashboard").check();
+  await page
+    .getByRole("button", { name: "Save weight and fasting settings" })
+    .click();
+  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("⏳ Fasting", { exact: true })).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByText("⏳ Fasting", { exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByLabel("Hide the Fasting card on my Dashboard").uncheck();
+  await page
+    .getByRole("button", { name: "Save weight and fasting settings" })
+    .click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("⏳ Fasting", { exact: true })).toBeVisible();
+});
+
 for (const schedule of [
   {
     category: "supplements",
-    label: "Recurring Supplement/Med",
+    label: "Recurring Pills",
     placeholder: "e.g., Magnesium",
   },
   {
