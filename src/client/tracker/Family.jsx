@@ -54,7 +54,7 @@ export default function Family({ model }) {
   return (
     <div style={styles.content}>
       <div style={styles.card}>
-        <div style={styles.cardTitle}>👀 Shared with you</div>
+        <div style={styles.cardTitle}>👀 Shared with me</div>
         {loadError && <p role="alert">{loadError}</p>}
         {shares && shares.sharedWithMe.length === 0 && (
           <div style={styles.emptyState}>
@@ -92,14 +92,6 @@ export default function Family({ model }) {
 
       <div style={styles.card}>
         <div style={styles.cardTitle}>👪 Share my Timeline</div>
-        <div
-          style={{ fontSize: "13px", color: "#666", marginBottom: "1.5rem" }}
-        >
-          Anyone you add can see your Day Timeline (meds, meals, symptoms,
-          fasting) in read-only form. Give someone editor access and they can
-          also add, edit and delete entries there — they still can't start or
-          stop a fast, or see your Settings.
-        </div>
         {shares?.sharedByMe.length > 0 && (
           <div style={{ marginBottom: "1.5rem" }}>
             {shares.sharedByMe.map((viewer) => (
@@ -181,7 +173,10 @@ export default function Family({ model }) {
             ))}
           </div>
         )}
-        {!showAddForm && shares?.sharedByMe.length > 0 && (
+        {!showAddForm && shares?.sharedByMe.length === 0 && (
+          <div style={styles.emptyState}>Not shared with anyone yet.</div>
+        )}
+        {!showAddForm && shares && (
           <div
             onClick={() => setShowAddForm(true)}
             style={{
@@ -192,11 +187,25 @@ export default function Family({ model }) {
               cursor: "pointer",
             }}
           >
-            + Add more people
+            {shares.sharedByMe.length > 0
+              ? "+ Add more people"
+              : "+ Add someone to share with"}
           </div>
         )}
-        {(showAddForm || !shares || shares.sharedByMe.length === 0) && (
+        {showAddForm && (
           <>
+            <div
+              style={{
+                fontSize: "13px",
+                color: "#666",
+                marginBottom: "1.5rem",
+              }}
+            >
+              Anyone you add can see your Day Timeline (meds, meals, symptoms,
+              fasting) in read-only form. Give someone editor access and they
+              can also add, edit and delete entries there — they still can't
+              start or stop a fast, or see your Settings.
+            </div>
             <div style={styles.formGroup}>
               <label style={styles.label} htmlFor="family-share-email">
                 Add by email
@@ -264,6 +273,18 @@ export default function Family({ model }) {
               }}
             >
               Share with this person
+            </button>
+            <button
+              style={{ ...styles.cancelButton, marginLeft: "0.5rem" }}
+              disabled={busy}
+              onClick={() => {
+                setShowAddForm(false);
+                setEmail("");
+                setCanEdit(false);
+                setAddError("");
+              }}
+            >
+              Cancel
             </button>
           </>
         )}
@@ -759,7 +780,19 @@ function SharedTimeline({
                     day: "numeric",
                     year: "numeric",
                   })}
-                  , not today.
+                  , not today.{" "}
+                  <span
+                    onClick={() =>
+                      setDate(localDate(Date.now(), state.appSettings.timezone))
+                    }
+                    style={{
+                      fontWeight: "600",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Add to today instead
+                  </span>
                 </div>
               )}
               {adding && (

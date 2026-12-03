@@ -58,6 +58,7 @@ export default function Dashboard({ model }) {
     clearWeightFailed,
     currentDate,
     isViewingToday,
+    setCurrentDate,
   } = model;
   const weightDateWarning = !isViewingToday && (
     <div
@@ -77,7 +78,17 @@ export default function Dashboard({ model }) {
         day: "numeric",
         year: "numeric",
       })}
-      , not today.
+      , not today.{" "}
+      <span
+        onClick={() => setCurrentDate(getTodayDateKey())}
+        style={{
+          fontWeight: "600",
+          textDecoration: "underline",
+          cursor: "pointer",
+        }}
+      >
+        Add to today instead
+      </span>
     </div>
   );
   const hasWeightToday = !!(todayData.weight && todayData.weight.length > 0);

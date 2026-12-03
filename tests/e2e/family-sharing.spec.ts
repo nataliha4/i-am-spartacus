@@ -61,9 +61,16 @@ test("family read-only sharing: add, view, and revoke", async ({
   await page
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
+  // "Share my Timeline" starts collapsed, since it's rarely used.
+  await expect(page.getByText("Not shared with anyone yet.")).toBeVisible();
+  await expect(page.getByLabel("Add by email")).toHaveCount(0);
+  await page.getByText("+ Add someone to share with").click();
   await page.getByLabel("Add by email").fill(viewerEmail);
   await page.getByRole("button", { name: "Share with this person" }).click();
   await expect(page.getByText(viewerEmail, { exact: true })).toBeVisible();
+  // Collapses again after sharing, keeping just the compact expand link.
+  await expect(page.getByLabel("Add by email")).toHaveCount(0);
+  await expect(page.getByText("+ Add more people")).toBeVisible();
 
   // Viewer, in a separate browser context, sees the owner listed and can
   // open a read-only Timeline, but cannot edit anything there.
@@ -77,7 +84,7 @@ test("family read-only sharing: add, view, and revoke", async ({
   await viewerPage
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
-  await expect(viewerPage.getByText("Shared with you")).toBeVisible();
+  await expect(viewerPage.getByText("Shared with me")).toBeVisible();
   await expect(
     viewerPage.getByText("🧑 Browser", { exact: true }),
   ).toBeVisible();
@@ -128,6 +135,7 @@ test("sharing rejects an unregistered email with a clear error", async ({
   await page
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
+  await page.getByText("+ Add someone to share with").click();
   await page.getByLabel("Add by email").fill("nobody-like-this@example.test");
   await page.getByRole("button", { name: "Share with this person" }).click();
   await expect(
@@ -146,6 +154,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await page
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
+  await page.getByText("+ Add someone to share with").click();
   await page.getByLabel("Add by email").fill(editorEmail);
   await page.getByLabel("Also let them add entries to your Timeline").check();
   await page.getByRole("button", { name: "Share with this person" }).click();

@@ -13,6 +13,8 @@ export default function AddEntryCard({ model }) {
     getMealNoteLines,
     isViewingToday,
     parseLocalDate,
+    setCurrentDate,
+    getTodayDateKey,
   } = model;
   return (
     <div style={styles.card}>
@@ -35,7 +37,17 @@ export default function AddEntryCard({ model }) {
             day: "numeric",
             year: "numeric",
           })}
-          , not today.
+          , not today.{" "}
+          <span
+            onClick={() => setCurrentDate(getTodayDateKey())}
+            style={{
+              fontWeight: "600",
+              textDecoration: "underline",
+              cursor: "pointer",
+            }}
+          >
+            Add to today instead
+          </span>
         </div>
       )}
       {!addEntryType ? (
