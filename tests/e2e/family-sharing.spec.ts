@@ -80,6 +80,16 @@ test("family read-only sharing: add, view, and revoke", async ({
   await expect(viewerPage.getByText("Shared with you")).toBeVisible();
   await viewerPage.getByText(ownerEmail, { exact: true }).click();
   await expect(viewerPage.getByText("Oatmeal with berries")).toBeVisible();
+  // Viewing someone else's Timeline collapses the viewer's own chrome: the
+  // header shrinks to just the icon, and their own date nav and tab bar
+  // (which don't apply to the owner's Timeline) are hidden.
+  await expect(
+    viewerPage.getByRole("heading", { name: "💪 I AM SPARTACUS 💪" }),
+  ).toHaveCount(0);
+  await expect(viewerPage.getByLabel("Tracker date")).toHaveCount(0);
+  await expect(
+    viewerPage.getByRole("button", { name: "Family Sharing", exact: true }),
+  ).toHaveCount(0);
   // Read-only: no edit/delete affordances, no Add Entry card here.
   await expect(viewerPage.getByRole("button", { name: "Delete" })).toHaveCount(
     0,
@@ -88,7 +98,9 @@ test("family read-only sharing: add, view, and revoke", async ({
     viewerPage.getByRole("button", { name: "Log Food" }),
   ).toHaveCount(0);
 
-  await viewerPage.getByRole("button", { name: "‹ Back to Family" }).click();
+  await viewerPage
+    .getByRole("button", { name: "‹ Back to my Spartacus" })
+    .click();
 
   // Owner revokes access; the viewer can no longer see it.
   await page.getByRole("button", { name: "Remove" }).click();

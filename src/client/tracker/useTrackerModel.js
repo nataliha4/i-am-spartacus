@@ -40,6 +40,11 @@ export default () => {
     if (dateSchema.safeParse(date).success) updateCurrentDate(date);
   };
   const [activeTab, setActiveTab] = useState("dashboard");
+  // Someone else's shared Timeline currently being viewed on the Family
+  // tab — { userId, email, role } | null. Lifted here (not local to
+  // Family) so Tracker can collapse its own date nav and tabs while it's
+  // set, since those controls belong to this account, not the one shown.
+  const [viewing, setViewing] = useState(null);
   const [formData, setFormData] = useState({
     fastingStart: "",
     fastingEnd: "",
@@ -1272,6 +1277,8 @@ export default () => {
     setCurrentDate,
     activeTab,
     setActiveTab,
+    viewing,
+    setViewing,
     formData,
     setFormData,
     dateKey,

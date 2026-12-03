@@ -18,7 +18,8 @@ const ENTRY_CATEGORIES = [
 ];
 
 export default function Family({ model }) {
-  const { styles, parseLocalDate, formatDateLocal } = model;
+  const { styles, parseLocalDate, formatDateLocal, viewing, setViewing } =
+    model;
   const [shares, setShares] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [email, setEmail] = useState("");
@@ -26,7 +27,6 @@ export default function Family({ model }) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [addError, setAddError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [viewing, setViewing] = useState(null); // { userId, email, role } | null
 
   const loadShares = () =>
     api("/shares")
@@ -606,7 +606,7 @@ function SharedTimeline({
         style={{ ...styles.cancelButton, marginBottom: "1rem" }}
         onClick={onBack}
       >
-        ‹ Back to Family
+        ‹ Back to my Spartacus
       </button>
       {error && <p role="alert">{error}</p>}
       {state && (
