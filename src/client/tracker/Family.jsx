@@ -5,14 +5,24 @@ import { localDate } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
 import NoteLine from "./NoteLine";
 
+const ENTRY_CATEGORIES = [
+  { category: "symptoms", icon: "🤒", label: "Symptom" },
+  { category: "food", icon: "🍎", label: "Food" },
+  { category: "supplements", icon: "💊", label: "Supplement" },
+  { category: "gym", icon: "🏋️‍♀️", label: "Gym" },
+  { category: "medical", icon: "⛑️", label: "Medical" },
+  { category: "weight", icon: "🎯", label: "Weight" },
+];
+
 export default function Family({ model }) {
   const { styles, parseLocalDate, formatDateLocal } = model;
   const [shares, setShares] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [email, setEmail] = useState("");
+  const [canEdit, setCanEdit] = useState(false);
   const [addError, setAddError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [viewing, setViewing] = useState(null); // { userId, email } | null
+  const [viewing, setViewing] = useState(null); // { userId, email, role } | null
 
   const loadShares = () =>
     api("/shares")
@@ -45,8 +55,9 @@ export default function Family({ model }) {
           style={{ fontSize: "13px", color: "#666", marginBottom: "1.5rem" }}
         >
           Anyone you add can see your Day Timeline (meds, meals, symptoms,
-          fasting) in read-only form — they can't edit anything or see your
-          Settings.
+          fasting) in read-only form. Give someone editor access and they can
+          also add, edit and delete entries there — they still can't start or
+          stop a fast, or see your Settings.
         </div>
         {shares?.sharedByMe.length > 0 && (
           <div style={{ marginBottom: "1.5rem" }}>
@@ -62,27 +73,62 @@ export default function Family({ model }) {
                   border: "2px solid #e0e0e0",
                   borderRadius: "8px",
                   marginBottom: "0.5rem",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
                 }}
               >
                 <span style={{ overflowWrap: "anywhere" }}>{viewer.email}</span>
-                <button
-                  style={styles.deleteButton}
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      setShares(
-                        await api("/shares/remove", {
-                          viewerUserId: viewer.userId,
-                        }),
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    alignItems: "center",
                   }}
                 >
-                  Remove
-                </button>
+                  <span style={{ fontSize: "13px", color: "#666" }}>
+                    {viewer.role === "editor" ? "Can add entries" : "Can view"}
+                  </span>
+                  <button
+                    style={styles.cancelButton}
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        setShares(
+                          await api("/shares", {
+                            email: viewer.email,
+                            role:
+                              viewer.role === "editor" ? "viewer" : "editor",
+                          }),
+                        );
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    {viewer.role === "editor"
+                      ? "Make view-only"
+                      : "Allow adding entries"}
+                  </button>
+                  <button
+                    style={styles.deleteButton}
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        setShares(
+                          await api("/shares/remove", {
+                            viewerUserId: viewer.userId,
+                          }),
+                        );
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Remove
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -103,6 +149,24 @@ export default function Family({ model }) {
             style={styles.input}
           />
         </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            marginBottom: "1rem",
+          }}
+        >
+          <input
+            id="family-share-editor"
+            type="checkbox"
+            checked={canEdit}
+            onChange={(e) => setCanEdit(e.target.checked)}
+          />
+          <label htmlFor="family-share-editor" style={{ fontSize: "14px" }}>
+            Also let them add entries to your Timeline
+          </label>
+        </div>
         {addError && (
           <p role="alert" style={{ color: "#e74c3c" }}>
             {addError}
@@ -115,8 +179,14 @@ export default function Family({ model }) {
             setBusy(true);
             setAddError("");
             try {
-              setShares(await api("/shares", { email }));
+              setShares(
+                await api("/shares", {
+                  email,
+                  role: canEdit ? "editor" : "viewer",
+                }),
+              );
               setEmail("");
+              setCanEdit(false);
             } catch (error) {
               setAddError(
                 error instanceof ApiError
@@ -157,9 +227,207 @@ export default function Family({ model }) {
             }}
           >
             <span style={{ overflowWrap: "anywhere" }}>{owner.email}</span>
-            <span style={{ color: "#666" }}>View Timeline ›</span>
+            <span style={{ color: "#666" }}>
+              {owner.role === "editor"
+                ? "Can add entries ›"
+                : "View Timeline ›"}
+            </span>
           </div>
         ))}
+      </div>
+    </div>
+  );
+}
+
+const CATEGORY_FIELDS = {
+  symptoms: {
+    main: "symptom",
+    mainLabel: "Symptom",
+    placeholder: "e.g., Headache",
+    hasLevel: true,
+    hasNotes: true,
+  },
+  food: {
+    main: "note",
+    mainLabel: "Food",
+    placeholder: "e.g., Grilled chicken, rice, and broccoli",
+    hasNotes: true,
+  },
+  supplements: {
+    main: "name",
+    mainLabel: "Supplement",
+    placeholder: "e.g., Magnesium",
+    hasNotes: true,
+  },
+  gym: {
+    main: "activity",
+    mainLabel: "Activity",
+    placeholder: "e.g., Planet Fitness — Leg Day",
+    hasNotes: true,
+  },
+  medical: {
+    main: "event",
+    mainLabel: "Event",
+    placeholder: "e.g., Doctor visit",
+    hasNotes: true,
+  },
+  weight: {
+    main: "weight",
+    mainLabel: "Weight (kg)",
+    isNumber: true,
+    hasTarget: true,
+  },
+};
+
+function EntryForm({
+  styles,
+  category,
+  initial,
+  busy,
+  onCancel,
+  onSubmit,
+  onDelete,
+}) {
+  const config = CATEGORY_FIELDS[category];
+  const [main, setMain] = useState(
+    initial ? String(initial[config.main] ?? "") : "",
+  );
+  const [level, setLevel] = useState(initial?.level ?? 3);
+  const [target, setTarget] = useState(
+    initial?.target != null ? String(initial.target) : "",
+  );
+  const [time, setTime] = useState(initial?.time || "");
+  const [notes, setNotes] = useState(initial?.notes || "");
+  const [formError, setFormError] = useState("");
+
+  return (
+    <div
+      style={{
+        padding: "1rem 1.25rem",
+        backgroundColor: "#fff",
+        border: "2px solid #333",
+        borderRadius: "8px",
+        marginBottom: "0.75rem",
+      }}
+    >
+      <div style={styles.formGroup}>
+        <label style={styles.label}>{config.mainLabel}</label>
+        <input
+          type={config.isNumber ? "number" : "text"}
+          step={config.isNumber ? "0.1" : undefined}
+          value={main}
+          placeholder={config.placeholder}
+          onChange={(e) => setMain(e.target.value)}
+          style={styles.editInput}
+        />
+      </div>
+      {config.hasLevel && (
+        <div style={styles.formGroup}>
+          <label style={styles.label}>Severity (1-5)</label>
+          <input
+            type="range"
+            min="1"
+            max="5"
+            value={level}
+            onChange={(e) => setLevel(parseInt(e.target.value))}
+            style={{ width: "100%" }}
+          />
+          <div style={{ textAlign: "center", fontSize: "13px", color: "#666" }}>
+            Level: {level} / 5
+          </div>
+        </div>
+      )}
+      {config.hasTarget && (
+        <div style={styles.formGroup}>
+          <label style={styles.label}>Target (kg, optional)</label>
+          <input
+            type="number"
+            step="0.1"
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
+      )}
+      <div style={styles.formGroup}>
+        <label style={styles.label}>Time</label>
+        <input
+          type="time"
+          value={time}
+          onChange={(e) => setTime(e.target.value)}
+          style={styles.editInput}
+        />
+      </div>
+      {config.hasNotes && (
+        <div style={styles.formGroup}>
+          <label style={styles.label}>Notes</label>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
+      )}
+      {formError && (
+        <p role="alert" style={{ color: "#e74c3c" }}>
+          {formError}
+        </p>
+      )}
+      <div
+        style={{
+          display: "flex",
+          gap: "0.5rem",
+          marginTop: "0.5rem",
+          flexWrap: "wrap",
+        }}
+      >
+        <button
+          style={styles.saveButton}
+          disabled={busy}
+          onClick={() => {
+            const data = { time: time || "" };
+            if (category === "weight") {
+              const weightNum = Number(main);
+              if (!Number.isFinite(weightNum) || weightNum <= 0) {
+                setFormError("Enter a valid weight");
+                return;
+              }
+              data.weight = weightNum;
+              if (target) {
+                const targetNum = Number(target);
+                if (!Number.isFinite(targetNum) || targetNum <= 0) {
+                  setFormError("Enter a valid target");
+                  return;
+                }
+                data.target = targetNum;
+              }
+            } else {
+              if (!main.trim()) {
+                setFormError("This field is required");
+                return;
+              }
+              data[config.main] = main;
+              if (config.hasLevel) data.level = level;
+              if (config.hasNotes && notes) data.notes = notes;
+            }
+            setFormError("");
+            onSubmit(data);
+          }}
+        >
+          Save
+        </button>
+        <button style={styles.cancelButton} onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        {onDelete && (
+          <button
+            style={styles.deleteButton}
+            onClick={onDelete}
+            disabled={busy}
+          >
+            Delete
+          </button>
+        )}
       </div>
     </div>
   );
@@ -175,6 +443,18 @@ function SharedTimeline({
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
   const [date, setDate] = useState(null);
+  const [adding, setAdding] = useState(null); // category string | null
+  const [editingId, setEditingId] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const isEditor = owner.role === "editor";
+
+  const refetch = () =>
+    api(`/shared/${owner.userId}/state`).then(({ rows }) =>
+      setState((previous) =>
+        project(rows, previous ? previous.appSettings.timezone : "UTC"),
+      ),
+    );
 
   useEffect(() => {
     api(`/shared/${owner.userId}/state`)
@@ -194,6 +474,73 @@ function SharedTimeline({
 
   const items =
     state && date ? historyItems(state.entries[date] || {}, []) : [];
+
+  async function saveEntry(category, data, existing) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const row = existing
+        ? {
+            id: existing.id,
+            kind: "entry",
+            date,
+            category,
+            revision: existing.revision,
+            data,
+          }
+        : {
+            id: crypto.randomUUID(),
+            kind: "entry",
+            date,
+            category,
+            revision: 0,
+            data,
+          };
+      await api(
+        `/shared/${owner.userId}/commit`,
+        { operations: [{ action: "put", row }] },
+        crypto.randomUUID(),
+      );
+      await refetch();
+      setAdding(null);
+      setEditingId(null);
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteEntry(item) {
+    setBusy(true);
+    setActionError("");
+    try {
+      await api(
+        `/shared/${owner.userId}/commit`,
+        {
+          operations: [
+            {
+              action: "delete",
+              kind: "entry",
+              id: item.id,
+              revision: item.revision,
+            },
+          ],
+        },
+        crypto.randomUUID(),
+      );
+      await refetch();
+      setEditingId(null);
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to delete",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <div style={styles.content}>
@@ -244,35 +591,104 @@ function SharedTimeline({
               ›
             </button>
           </div>
+          {actionError && (
+            <p role="alert" style={{ color: "#e74c3c" }}>
+              {actionError}
+            </p>
+          )}
           <div style={styles.card}>
-            {items.length === 0 && (
+            {items.length === 0 && !adding && (
               <div style={styles.emptyState}>Nothing logged this day.</div>
             )}
-            {items.map((item, i) => (
-              <div key={i} style={styles.entry}>
+            {items.map((item) => {
+              const editable = isEditor && item.category !== "fasting";
+              if (editingId === item.id)
+                return (
+                  <EntryForm
+                    key={item.id}
+                    styles={styles}
+                    category={item.category}
+                    initial={item.entry}
+                    busy={busy}
+                    onCancel={() => setEditingId(null)}
+                    onSubmit={(data) => saveEntry(item.category, data, item)}
+                    onDelete={() => deleteEntry(item)}
+                  />
+                );
+              return (
                 <div
+                  key={item.id}
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: "0.75rem",
+                    ...styles.entry,
+                    cursor: editable ? "pointer" : "default",
                   }}
+                  onClick={editable ? () => setEditingId(item.id) : undefined}
                 >
-                  <strong>
-                    {item.icon} {item.label}
-                  </strong>
-                  <span style={styles.entryMeta}>{item.time || ""}</span>
-                </div>
-                {item.detail && (
-                  <div style={{ marginTop: "0.3rem", color: "#666" }}>
-                    {item.detail.split("\n").map((line, j) => (
-                      <div key={j} style={{ whiteSpace: "pre-line" }}>
-                        <NoteLine line={line} collapsible />
-                      </div>
-                    ))}
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: "0.75rem",
+                    }}
+                  >
+                    <strong>
+                      {item.icon} {item.label}
+                    </strong>
+                    <span style={styles.entryMeta}>{item.time || ""}</span>
                   </div>
-                )}
+                  {item.detail && (
+                    <div style={{ marginTop: "0.3rem", color: "#666" }}>
+                      {item.detail.split("\n").map((line, j) => (
+                        <div key={j} style={{ whiteSpace: "pre-line" }}>
+                          <NoteLine line={line} collapsible />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {item.addedByEmail && (
+                    <div
+                      style={{
+                        marginTop: "0.3rem",
+                        fontSize: "12px",
+                        color: "#999",
+                      }}
+                    >
+                      Added by {item.addedByEmail}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {isEditor && adding && (
+              <EntryForm
+                styles={styles}
+                category={adding}
+                initial={null}
+                busy={busy}
+                onCancel={() => setAdding(null)}
+                onSubmit={(data) => saveEntry(adding, data, null)}
+              />
+            )}
+            {isEditor && !adding && editingId === null && (
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                  marginTop: "1rem",
+                }}
+              >
+                {ENTRY_CATEGORIES.map((opt) => (
+                  <button
+                    key={opt.category}
+                    style={styles.button}
+                    onClick={() => setAdding(opt.category)}
+                  >
+                    {opt.icon} {opt.label}
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
         </>
       )}

@@ -1043,6 +1043,7 @@ export default () => {
         detail: entry.notes || "",
         category: "supplements",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     (todayData.medical || []).forEach((entry) => {
@@ -1054,6 +1055,7 @@ export default () => {
         detail: entry.notes || "",
         category: "medical",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     (todayData.weight || []).forEach((entry) => {
@@ -1065,6 +1067,7 @@ export default () => {
         detail: entry.target ? `Target: ${entry.target} kg` : "",
         category: "weight",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     (todayData.symptoms || []).forEach((entry) => {
@@ -1076,6 +1079,7 @@ export default () => {
         detail: entry.notes || "",
         category: "symptoms",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     (todayData.food || []).forEach((entry) => {
@@ -1087,6 +1091,7 @@ export default () => {
         detail: entry.notes || "",
         category: "food",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     (todayData.gym || []).forEach((entry) => {
@@ -1098,6 +1103,7 @@ export default () => {
         detail: entry.notes || "",
         category: "gym",
         entry: entry,
+        addedBy: entry.addedByEmail || null,
       });
     });
     // Auto-logged when the account's timezone changes (e.g. while

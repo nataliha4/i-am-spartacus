@@ -117,3 +117,83 @@ test("sharing rejects an unregistered email with a clear error", async ({
     page.getByText("No account found with that email address"),
   ).toBeVisible();
 });
+
+test("editor-role sharing: add, edit, delete an entry, attributed on both sides", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(
+    page.getByText("Can add entries", { exact: true }),
+  ).toBeVisible();
+
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("editor").digest()[0]}.${createHash("sha256").update("editor").digest()[1]}`,
+    },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+
+  // Editor adds a supplement entry on the owner's behalf.
+  await editorPage.getByRole("button", { name: "💊 Supplement" }).click();
+  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("Magnesium")).toBeVisible();
+  await expect(editorPage.getByText(`Added by ${editorEmail}`)).toBeVisible();
+
+  // The owner sees it too, attributed to the editor, on their own Dashboard.
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page.locator("#day-timeline-card").getByText("Magnesium"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#day-timeline-card").getByText(`Added by ${editorEmail}`),
+  ).toBeVisible();
+
+  // Editor edits the entry they added.
+  await editorPage.getByText("Magnesium").click();
+  await editorPage
+    .getByPlaceholder("e.g., Magnesium")
+    .fill("Magnesium, edited");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("Magnesium, edited")).toBeVisible();
+
+  // Editor deletes it; it disappears for both the editor and the owner.
+  await editorPage.getByText("Magnesium, edited").click();
+  await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(editorPage.getByText("Magnesium, edited")).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText("Magnesium, edited")).toHaveCount(0);
+
+  // Demoting back to viewer removes the add-entry affordance.
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Make view-only" }).click();
+  await editorPage.reload();
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await expect(
+    editorPage.getByRole("button", { name: "💊 Supplement" }),
+  ).toHaveCount(0);
+
+  await editorContext.close();
+});

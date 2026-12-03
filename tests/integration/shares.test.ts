@@ -199,3 +199,124 @@ describe("family read-only sharing", () => {
     expect(res.status).toBe(401);
   });
 });
+describe("editor-role sharing", () => {
+  test("sharing with role editor is reflected on both sides", async () => {
+    const addRes = await request("/shares", ownerCookie, {
+      email: viewerEmail,
+      role: "editor",
+    });
+    expect(addRes.status).toBe(200);
+    const added = (await addRes.json()) as {
+      sharedByMe: { userId: string; role: string }[];
+    };
+    expect(added.sharedByMe).toEqual([
+      expect.objectContaining({ userId: viewerId, role: "editor" }),
+    ]);
+    const viewerList = (await (
+      await request("/shares", viewerCookie)
+    ).json()) as { sharedWithMe: { userId: string; role: string }[] };
+    expect(viewerList.sharedWithMe).toEqual([
+      expect.objectContaining({ userId: ownerId, role: "editor" }),
+    ]);
+  });
+  test("a viewer-role share cannot write to the shared commit route", async () => {
+    await request("/shares", ownerCookie, {
+      email: viewerEmail,
+      role: "viewer",
+    });
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: food() }],
+    });
+    expect(res.status).toBe(403);
+    // Restore editor role for the rest of this block.
+    await request("/shares", ownerCookie, {
+      email: viewerEmail,
+      role: "editor",
+    });
+  });
+  test("an editor can add an entry, attributed to them on the owner's own state", async () => {
+    const entry = food();
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: entry }],
+    });
+    expect(res.status).toBe(200);
+    const ownerState = (await (
+      await request("/state", ownerCookie)
+    ).json()) as { rows: Row[] };
+    const added = ownerState.rows.find((r) => r.id === entry.id);
+    expect(added?.createdByEmail).toBe(viewerEmail);
+    // The owner's own entries are never attributed to themselves.
+    const ownEntry = ownerState.rows.find(
+      (r) => r.kind === "entry" && r.category === "food" && r.id !== entry.id,
+    );
+    expect(ownEntry?.createdByEmail).toBeFalsy();
+    // The editor also sees their own attribution on the shared view.
+    const sharedState = (await (
+      await request(`/shared/${ownerId}/state`, viewerCookie)
+    ).json()) as { rows: Row[] };
+    expect(
+      sharedState.rows.find((r) => r.id === entry.id)?.createdByEmail,
+    ).toBe(viewerEmail);
+  });
+  test("an editor can edit and delete the entry they added", async () => {
+    const entry = food();
+    await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: entry }],
+    });
+    const edited = {
+      ...entry,
+      revision: 1,
+      data: { ...entry.data, note: "Lunch, edited" },
+    };
+    const editRes = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: edited }],
+    });
+    expect(editRes.status).toBe(200);
+    const deleteRes = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [
+        { action: "delete", kind: "entry", id: entry.id, revision: 2 },
+      ],
+    });
+    expect(deleteRes.status).toBe(200);
+    const ownerState = (await (
+      await request("/state", ownerCookie)
+    ).json()) as { rows: Row[] };
+    expect(ownerState.rows.some((r) => r.id === entry.id)).toBe(false);
+  });
+  test("the shared commit route rejects anything other than entries", async () => {
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "fast",
+            date: null,
+            category: null,
+            revision: 0,
+            data: {
+              startTimestampMs: Date.now(),
+              endTimestampMs: null,
+              timezone: "UTC",
+            },
+          },
+        },
+      ],
+    });
+    expect(res.status).toBe(400);
+  });
+  test("demoting back to viewer revokes write access", async () => {
+    await request("/shares", ownerCookie, {
+      email: viewerEmail,
+      role: "viewer",
+    });
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: food() }],
+    });
+    expect(res.status).toBe(403);
+    // Still readable as a plain viewer.
+    expect(
+      (await request(`/shared/${ownerId}/state`, viewerCookie)).status,
+    ).toBe(200);
+  });
+});

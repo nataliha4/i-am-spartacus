@@ -8,6 +8,8 @@ export const kinds = [
   "settings",
   "fast",
 ] as const;
+export const shareRoles = ["viewer", "editor"] as const;
+export type ShareRole = (typeof shareRoles)[number];
 export const categories = [
   "supplements",
   "symptoms",
@@ -188,6 +190,11 @@ export const rowSchema = z
     category: z.string().max(32).nullable(),
     data: z.record(z.string(), z.unknown()),
     revision: z.number().int().nonnegative(),
+    // Read-only: the email of whoever added this on the owner's behalf via
+    // editor-role sharing, present only on rows returned by the server.
+    // Never read from a client-submitted operation — the server always
+    // stamps attribution itself from the authenticated session.
+    createdByEmail: z.string().nullable().optional(),
   })
   .strict();
 export type Row = z.infer<typeof rowSchema>;

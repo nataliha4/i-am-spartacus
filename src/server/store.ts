@@ -6,6 +6,7 @@ import {
   type Kind,
   type Operation,
   type Row,
+  type ShareRole,
 } from "../shared/model";
 import type { Database } from "../db/connection";
 
@@ -47,7 +48,9 @@ export async function readRows(
         predicate = sql`${predicate} AND category=${filter.category}`;
     }
     const found =
-      await sql`SELECT id, date::text, category, data, revision FROM ${sql(tables[kind])} WHERE user_id=${userId} AND ${predicate} ORDER BY created_at, id`;
+      await sql`SELECT t.id, t.date::text, t.category, t.data, t.revision, cb.email AS "createdByEmail"
+        FROM ${sql(tables[kind])} t LEFT JOIN auth_user cb ON cb.id = t.created_by_user_id
+        WHERE t.user_id=${userId} AND ${predicate} ORDER BY t.created_at, t.id`;
     rows.push(...found.map((row) => ({ ...row, kind }) as Row));
   }
   return rows;
@@ -67,7 +70,13 @@ export async function applyOperations(
   sql: postgres.TransactionSql,
   userId: string,
   operations: Operation[],
+  // Who is actually performing this write — an editor acting on userId's
+  // tracker via editor-role sharing, or undefined/userId for a self-write.
+  // Only stamped on newly inserted rows; edits never change who "added" one.
+  authorUserId?: string,
 ) {
+  const createdBy =
+    authorUserId && authorUserId !== userId ? authorUserId : null;
   // The same lock serializes commits, imports and account deletion across pods.
   await sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId},0))`;
   try {
@@ -82,12 +91,14 @@ export async function applyOperations(
           date: row.date,
           category: row.category,
           data: JSON.stringify(row.data),
+          created_by_user_id: createdBy,
         })),
         "id",
         "user_id",
         "date",
         "category",
         "data",
+        "created_by_user_id",
       )}`;
       pending = [];
     }
@@ -153,18 +164,23 @@ export async function applyOperations(
   // Checklist references are namespaced by this user, just like row IDs.
   // Missing references are allowed because markers outlive deleted records.
 }
-export type Share = { userId: string; email: string; createdAt: Date };
+export type Share = {
+  userId: string;
+  email: string;
+  role: ShareRole;
+  createdAt: Date;
+};
 export async function listShares(
   database: Database,
   userId: string,
 ): Promise<{ sharedByMe: Share[]; sharedWithMe: Share[] }> {
   const [sharedByMe, sharedWithMe] = await Promise.all([
     database.client`
-      SELECT viewer_user_id AS "userId", u.email, s.created_at AS "createdAt"
+      SELECT viewer_user_id AS "userId", u.email, s.role, s.created_at AS "createdAt"
       FROM tracking_shares s JOIN auth_user u ON u.id = s.viewer_user_id
       WHERE s.owner_user_id=${userId} ORDER BY s.created_at`,
     database.client`
-      SELECT owner_user_id AS "userId", u.email, s.created_at AS "createdAt"
+      SELECT owner_user_id AS "userId", u.email, s.role, s.created_at AS "createdAt"
       FROM tracking_shares s JOIN auth_user u ON u.id = s.owner_user_id
       WHERE s.viewer_user_id=${userId} ORDER BY s.created_at`,
   ]);
@@ -177,6 +193,7 @@ export async function addShare(
   database: Database,
   ownerUserId: string,
   viewerEmail: string,
+  role: ShareRole = "viewer",
 ) {
   const [viewer] =
     await database.client`SELECT id FROM auth_user WHERE email=${viewerEmail.toLowerCase()}`;
@@ -192,10 +209,12 @@ export async function addShare(
       "VALIDATION",
       "You can't share your tracker with yourself",
     );
+  // Upsert so re-sharing an existing viewer with a different role (promote
+  // to editor, demote back to viewer) just changes their role in place.
   await database.client`
-    INSERT INTO tracking_shares (owner_user_id, viewer_user_id)
-    VALUES (${ownerUserId}, ${viewer.id})
-    ON CONFLICT (owner_user_id, viewer_user_id) DO NOTHING`;
+    INSERT INTO tracking_shares (owner_user_id, viewer_user_id, role)
+    VALUES (${ownerUserId}, ${viewer.id}, ${role})
+    ON CONFLICT (owner_user_id, viewer_user_id) DO UPDATE SET role=${role}`;
 }
 export async function removeShare(
   database: Database,
@@ -206,18 +225,41 @@ export async function removeShare(
     DELETE FROM tracking_shares
     WHERE owner_user_id=${ownerUserId} AND viewer_user_id=${viewerUserId}`;
 }
+async function findShare(
+  database: Database,
+  ownerUserId: string,
+  viewerUserId: string,
+): Promise<{ role: ShareRole } | undefined> {
+  const [share] = await database.client`
+      SELECT role FROM tracking_shares
+      WHERE owner_user_id=${ownerUserId} AND viewer_user_id=${viewerUserId}`;
+  return share as { role: ShareRole } | undefined;
+}
+// Granted by editor-role sharing: add, edit and delete entries only — never
+// settings or an active fast, both of which stay owner-only.
+export async function requireEditorShare(
+  database: Database,
+  ownerUserId: string,
+  viewerUserId: string,
+) {
+  const share = await findShare(database, ownerUserId, viewerUserId);
+  if (share?.role !== "editor")
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "You don't have permission to add entries to this Timeline",
+    );
+}
 // Only the categories a read-only Timeline needs: entries/fasts for the
 // days themselves, settings for the timezone and fasting goal they were
 // logged against. Never schedules or checklists — those aren't shown here.
-const SHARED_KINDS: Kind[] = ["entry", "fast", "settings"];
+export const SHARED_KINDS: Kind[] = ["entry", "fast", "settings"];
 export async function readSharedRows(
   database: Database,
   ownerUserId: string,
   viewerUserId: string,
 ): Promise<Row[]> {
-  const [share] = await database.client`
-      SELECT 1 FROM tracking_shares
-      WHERE owner_user_id=${ownerUserId} AND viewer_user_id=${viewerUserId}`;
+  const share = await findShare(database, ownerUserId, viewerUserId);
   if (!share)
     throw new AppError(
       403,
@@ -230,7 +272,9 @@ export async function readSharedRows(
       const rows: Row[] = [];
       for (const kind of SHARED_KINDS) {
         const found =
-          await sql`SELECT id, date::text, category, data, revision FROM ${sql(tables[kind])} WHERE user_id=${ownerUserId} ORDER BY created_at, id`;
+          await sql`SELECT t.id, t.date::text, t.category, t.data, t.revision, cb.email AS "createdByEmail"
+            FROM ${sql(tables[kind])} t LEFT JOIN auth_user cb ON cb.id = t.created_by_user_id
+            WHERE t.user_id=${ownerUserId} ORDER BY t.created_at, t.id`;
         rows.push(...found.map((row) => ({ ...row, kind }) as Row));
       }
       return rows;

@@ -144,6 +144,12 @@ const fields = () => ({
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  // Set only when an editor (someone other than userId, granted editor-role
+  // sharing) wrote this row on the owner's behalf — null for self-authored
+  // and pre-existing rows, so reads can tell "added by" apart from "yours".
+  createdByUserId: text("created_by_user_id").references(() => user.id, {
+    onDelete: "set null",
+  }),
 });
 export const entries = pgTable("tracking_entries", fields(), (t) => [
   primaryKey({ columns: [t.userId, t.id] }),
@@ -190,8 +196,10 @@ export const receipts = pgTable(
     index("mutation_receipts_created_idx").on(t.createdAt),
   ],
 );
-// A row means ownerUserId has given viewerUserId read-only access to their
-// Timeline. Membership alone grants access — no separate approval step.
+// A row means ownerUserId has given viewerUserId access to their Timeline:
+// always readable, and writable too (adding/editing/deleting entries, never
+// settings or an active fast) when role is "editor". Membership alone
+// grants access — no separate approval step.
 export const shares = pgTable(
   "tracking_shares",
   {
@@ -201,6 +209,7 @@ export const shares = pgTable(
     viewerUserId: text("viewer_user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    role: text().notNull().default("viewer"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -212,6 +221,7 @@ export const shares = pgTable(
       "tracking_shares_no_self_share",
       sql`${t.ownerUserId} <> ${t.viewerUserId}`,
     ),
+    check("tracking_shares_role_valid", sql`${t.role} IN ('viewer','editor')`),
   ],
 );
 export const imports = pgTable("data_imports", {

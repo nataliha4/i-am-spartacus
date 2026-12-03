@@ -41,6 +41,7 @@ export function project(rows: Row[], timezone = "UTC"): LegacyState {
         ...row.data,
         id: row.id,
         _revision: row.revision,
+        addedByEmail: row.createdByEmail ?? null,
       } as never);
     }
     if (row.kind === "checklist") {
@@ -108,7 +109,7 @@ export function diffState(
   for (const [date, day] of Object.entries(after.entries)) {
     for (const category of categories)
       for (const entry of (day[category] ?? []) as LegacyEntry[]) {
-        const { id, _revision, ...data } = entry;
+        const { id, _revision, addedByEmail: _addedByEmail, ...data } = entry;
         put("entry", id, date, category, data, _revision);
       }
     for (const entry of (day.fasting ?? []) as LegacyEntry[]) {

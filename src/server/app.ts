@@ -20,16 +20,19 @@ import {
   defaults,
   formatIssues,
   settingsSchema,
+  shareRoles,
   validateRow,
 } from "../shared/model";
 import { prepareImport } from "../shared/import";
 import {
   AppError,
+  SHARED_KINDS,
   addShare,
   applyOperations,
   fingerprint,
   listShares,
   readRows,
+  requireEditorShare,
   readSharedRows,
   readSnapshot,
   removeShare,
@@ -309,10 +312,10 @@ export function createApp(database: Database) {
   );
   app.post("/api/v1/shares", async (c) => {
     const body = z
-      .object({ email: z.email() })
+      .object({ email: z.email(), role: z.enum(shareRoles).optional() })
       .strict()
       .parse(await c.req.json());
-    await addShare(database, c.get("userId"), body.email);
+    await addShare(database, c.get("userId"), body.email, body.role);
     return c.json(await listShares(database, c.get("userId")));
   });
   app.post("/api/v1/shares/remove", async (c) => {
@@ -332,6 +335,35 @@ export function createApp(database: Database) {
       ),
     }),
   );
+  app.post("/api/v1/shared/:ownerUserId/commit", async (c) => {
+    const ownerUserId = c.req.param("ownerUserId");
+    const viewerUserId = c.get("userId");
+    await requireEditorShare(database, ownerUserId, viewerUserId);
+    const body = commitSchema.parse(await c.req.json());
+    if (
+      body.operations.some(
+        (operation) =>
+          (operation.action === "put" ? operation.row.kind : operation.kind) !==
+          "entry",
+      )
+    )
+      throw new AppError(
+        400,
+        "VALIDATION",
+        "Only entries can be added to a shared Timeline",
+      );
+    const key = z.uuid().parse(c.req.header("idempotency-key"));
+    const { rows } = await writeOnce(
+      database,
+      ownerUserId,
+      key,
+      { route: "shared-commit", viewerUserId, body },
+      (sql) => applyOperations(sql, ownerUserId, body.operations, viewerUserId),
+    );
+    return c.json({
+      rows: rows.filter((row) => SHARED_KINDS.includes(row.kind)),
+    });
+  });
   app.get("/api/v1/history", async (c) => {
     const query = z
       .object({

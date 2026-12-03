@@ -7,6 +7,10 @@ type HistoryItem = {
   label: string;
   time: string | null;
   detail: string;
+  id: string;
+  revision: number;
+  addedByEmail: string | null;
+  entry: LegacyEntry;
 };
 const timed = (entry: LegacyEntry) =>
   typeof entry.time === "string" && /^\d{2}:\d{2}$/.test(entry.time);
@@ -33,6 +37,10 @@ export function historyItems(day: Day, filters: string[]): HistoryItem[] {
         label,
         detail,
         time: timed(entry) ? String(entry.time) : null,
+        id: entry.id,
+        revision: Number(entry._revision ?? 0),
+        addedByEmail: (entry.addedByEmail as string | null) ?? null,
+        entry,
       });
   };
   for (const [category, icon, field] of [
