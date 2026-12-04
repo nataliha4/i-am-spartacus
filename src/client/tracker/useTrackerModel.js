@@ -450,7 +450,7 @@ export default () => {
         scales: {
           y: {
             ticks: {
-              callback: (v) => `${v} ${weightUnit}`,
+              callback: (v) => `${Math.round(v * 10) / 10} ${weightUnit}`,
             },
           },
           x: {

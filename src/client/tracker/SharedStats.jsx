@@ -98,7 +98,11 @@ export default function SharedStats({
         maintainAspectRatio: false,
         plugins: { legend: { display: target !== null, position: "bottom" } },
         scales: {
-          y: { ticks: { callback: (v) => `${v} ${weightUnit}` } },
+          y: {
+            ticks: {
+              callback: (v) => `${Math.round(v * 10) / 10} ${weightUnit}`,
+            },
+          },
           x: {
             ticks: {
               autoSkip: true,
