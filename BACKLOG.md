@@ -52,3 +52,16 @@ see the ongoing conversation for what's actively being worked on.
    account's name/email somewhere persistent across every screen — distinct
    from the shared-Timeline header, which already shows the _viewed_
    owner's email, not the logged-in account's.
+
+## Shared Timeline
+
+10. **Let an editor mark a shared Timeline's Upcoming pill/activity as
+    done.** On someone else's shared Timeline (e.g. Dad's), the "🔔
+    Upcoming" card is read-only — its items aren't clickable at all, and
+    checklist completion data is synced to viewers/editors read-only, never
+    writable, through the shared commit route. For an account like Dad's,
+    where he won't mark his own pills done himself, there's currently no
+    way to complete it for him except logging into his account directly —
+    which defeats the point of Family Sharing for this. Needs a way for an
+    editor to mark a shared Timeline's upcoming item done (or skipped) from
+    that Timeline itself.

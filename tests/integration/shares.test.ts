@@ -317,11 +317,26 @@ describe("editor-role sharing", () => {
     });
     expect(res.status).toBe(400);
   });
-  test("checklists are readable but never writable through the shared commit route", async () => {
+  test("an editor can write checklist state (mark an upcoming item done or skipped)", async () => {
+    const supp = recurringSupp();
+    expect(
+      (
+        await request("/commit", ownerCookie, {
+          operations: [{ action: "put", row: supp }],
+        })
+      ).status,
+    ).toBe(200);
+    const checklistRow = checklistEntry(supp.id);
     const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
-      operations: [{ action: "put", row: checklistEntry(crypto.randomUUID()) }],
+      operations: [{ action: "put", row: checklistRow }],
     });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    const { rows: ownerRows } = (await (
+      await request("/state", ownerCookie)
+    ).json()) as { rows: Row[] };
+    expect(ownerRows.find((r) => r.id === checklistRow.id)?.data).toMatchObject(
+      { key: `recurring-${supp.id}`, done: true, failed: false },
+    );
   });
   test("an editor can add, edit and delete a recurring schedule for the owner", async () => {
     const schedule = recurringSupp();

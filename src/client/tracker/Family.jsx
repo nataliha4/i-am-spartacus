@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
-import { localDate, scheduledOn } from "../../shared/model";
+import { localDate, localTime, scheduledOn } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
 import { toKg, weightInputValue } from "../../shared/units";
 import NoteLine from "./NoteLine";
@@ -696,6 +696,9 @@ function SharedTimeline({
   const [editingId, setEditingId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [confirmingUpcomingId, setConfirmingUpcomingId] = useState(null);
+  const [confirmTime, setConfirmTime] = useState("");
+  const [confirmNotes, setConfirmNotes] = useState("");
   // Which of the three sub-tabs is shown on this shared Timeline.
   const [sharedView, setSharedView] = useState("timeline");
   const isEditor = owner.role === "editor";
@@ -810,6 +813,91 @@ function SharedTimeline({
     } catch (error) {
       setActionError(
         error instanceof ApiError ? error.message : "Unable to delete",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmUpcomingDone(item, type, time, notes) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const isSupp = type === "supplement";
+      const entryRow = {
+        id: crypto.randomUUID(),
+        kind: "entry",
+        date: today,
+        category: isSupp ? "supplements" : "gym",
+        revision: 0,
+        data: {
+          [isSupp ? "name" : "activity"]: item.name,
+          time,
+          notes: notes || "",
+        },
+      };
+      const checklistRow = {
+        id: crypto.randomUUID(),
+        kind: "checklist",
+        date: today,
+        category: null,
+        revision: 0,
+        data: {
+          key: isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`,
+          done: true,
+          failed: false,
+        },
+      };
+      await api(
+        `/shared/${owner.userId}/commit`,
+        {
+          operations: [
+            { action: "put", row: entryRow },
+            { action: "put", row: checklistRow },
+          ],
+        },
+        crypto.randomUUID(),
+      );
+      await refetch();
+      setConfirmingUpcomingId(null);
+      setConfirmNotes("");
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function markUpcomingSkipped(item, type) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const isSupp = type === "supplement";
+      const checklistRow = {
+        id: crypto.randomUUID(),
+        kind: "checklist",
+        date: today,
+        category: null,
+        revision: 0,
+        data: {
+          key: isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`,
+          done: false,
+          failed: true,
+        },
+      };
+      await api(
+        `/shared/${owner.userId}/commit`,
+        { operations: [{ action: "put", row: checklistRow }] },
+        crypto.randomUUID(),
+      );
+      await refetch();
+      setConfirmingUpcomingId(null);
+      setConfirmNotes("");
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
       );
     } finally {
       setBusy(false);
@@ -953,7 +1041,7 @@ function SharedTimeline({
                 ({ item }) => item.time === nearestTime,
               );
               return (
-                <div style={styles.card}>
+                <div id="shared-upcoming-card" style={styles.card}>
                   <div style={styles.cardTitle}>🔔 Upcoming</div>
                   {upcomingItems.map(({ item, type }) => {
                     const typeIcon = type === "supplement" ? "💊" : "🏋️‍♀️";
@@ -974,9 +1062,115 @@ function SharedTimeline({
                       urgencyColor = "#c0392b";
                       urgencyBg = "#fdecea";
                     }
+                    if (isEditor && confirmingUpcomingId === item.id) {
+                      return (
+                        <div
+                          key={item.id}
+                          style={{
+                            padding: "1rem 1.25rem",
+                            backgroundColor: "#fff",
+                            border: "2px solid #333",
+                            borderRadius: "8px",
+                            marginBottom: "0.75rem",
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontWeight: "600",
+                              fontSize: "17px",
+                              marginBottom: "0.75rem",
+                            }}
+                          >
+                            {typeIcon} {item.name}
+                          </div>
+                          <label style={{ fontSize: "13px", color: "#666" }}>
+                            Time
+                          </label>
+                          <input
+                            type="time"
+                            value={confirmTime}
+                            onChange={(e) => setConfirmTime(e.target.value)}
+                            style={styles.editInput}
+                          />
+                          <label style={{ fontSize: "13px", color: "#666" }}>
+                            Notes (optional)
+                          </label>
+                          <textarea
+                            placeholder="e.g., dosage, duration..."
+                            value={confirmNotes}
+                            onChange={(e) => setConfirmNotes(e.target.value)}
+                            style={{
+                              ...styles.editInput,
+                              minHeight: "60px",
+                            }}
+                          />
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "0.5rem",
+                              marginTop: "0.5rem",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                            }}
+                          >
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                confirmUpcomingDone(
+                                  item,
+                                  type,
+                                  confirmTime,
+                                  confirmNotes,
+                                )
+                              }
+                              style={styles.saveButton}
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              disabled={busy}
+                              onClick={() => {
+                                setConfirmingUpcomingId(null);
+                                setConfirmNotes("");
+                              }}
+                              style={styles.cancelButton}
+                            >
+                              Cancel
+                            </button>
+                            <span
+                              onClick={() =>
+                                !busy && markUpcomingSkipped(item, type)
+                              }
+                              style={{
+                                color: "#e74c3c",
+                                fontWeight: "700",
+                                fontSize: "15px",
+                                cursor: "pointer",
+                                marginLeft: "auto",
+                              }}
+                            >
+                              Mark as Skipped
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    }
                     return (
                       <div
                         key={item.id}
+                        onClick={
+                          isEditor
+                            ? () => {
+                                setConfirmingUpcomingId(item.id);
+                                setConfirmTime(
+                                  localTime(
+                                    Date.now(),
+                                    state.appSettings.timezone,
+                                  ),
+                                );
+                              }
+                            : undefined
+                        }
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -986,6 +1180,7 @@ function SharedTimeline({
                           border: `2px solid ${urgencyColor}`,
                           borderRadius: "8px",
                           marginBottom: "0.75rem",
+                          cursor: isEditor ? "pointer" : "default",
                         }}
                       >
                         <div style={{ fontSize: "18px" }}>{typeIcon}</div>

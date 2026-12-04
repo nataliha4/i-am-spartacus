@@ -340,7 +340,7 @@ export function createApp(database: Database) {
     const viewerUserId = c.get("userId");
     await requireEditorShare(database, ownerUserId, viewerUserId);
     const body = commitSchema.parse(await c.req.json());
-    const writableSharedKinds = new Set(["entry", "schedule"]);
+    const writableSharedKinds = new Set(["entry", "schedule", "checklist"]);
     if (
       body.operations.some(
         (operation) =>
@@ -352,7 +352,7 @@ export function createApp(database: Database) {
       throw new AppError(
         400,
         "VALIDATION",
-        "Only entries and recurring schedules can be added to a shared Timeline",
+        "Only entries, recurring schedules, and checklist state can be added to a shared Timeline",
       );
     const key = z.uuid().parse(c.req.header("idempotency-key"));
     const { rows } = await writeOnce(
