@@ -262,13 +262,15 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // Editor also logs a sleep reading for the owner, with an optional
   // deep/REM breakdown.
   await editorPage.getByRole("button", { name: "😴 Sleep" }).click();
-  await editorPage.getByPlaceholder("e.g., 7.5").fill("7.5");
+  await editorPage.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
+  await editorPage.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
   await editorPage.getByPlaceholder("e.g., 1.2").fill("1.2");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editorPage.getByText("Sleep: 7.5h · Deep 1.2h")).toBeVisible();
 
   await editorPage.getByText("Sleep: 7.5h · Deep 1.2h").click();
-  await editorPage.getByPlaceholder("e.g., 7.5").fill("8");
+  await editorPage.getByPlaceholder("e.g., 7", { exact: true }).fill("8");
+  await editorPage.getByPlaceholder("e.g., 30", { exact: true }).fill("0");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editorPage.getByText("Sleep: 8h · Deep 1.2h")).toBeVisible();
 

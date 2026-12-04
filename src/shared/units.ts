@@ -19,3 +19,17 @@ export function weightInputValue(kg: number, unit: WeightUnit): number {
   const value = unit === "lbs" ? kg / KG_PER_LB : kg;
   return Math.round(value * 10) / 10;
 }
+
+/** Combines hours/minutes typed separately into decimal hours for storage. */
+export function hoursMinutesToDecimal(hours: number, minutes: number): number {
+  return Math.round((hours || 0) * 60 + (minutes || 0)) / 60;
+}
+
+/** Splits stored decimal hours back into whole hours and minutes for editing. */
+export function decimalToHoursMinutes(decimal: number): {
+  hours: number;
+  minutes: number;
+} {
+  const totalMinutes = Math.round((decimal || 0) * 60);
+  return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
+}

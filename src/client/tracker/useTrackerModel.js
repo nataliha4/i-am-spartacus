@@ -18,7 +18,14 @@ import {
   dateSchema,
   WEIGHT_CHECKLIST_KEY,
 } from "../../shared/model";
-import { formatWeight, toKg, weightInputValue } from "../../shared/units";
+import {
+  formatWeight,
+  toKg,
+  weightInputValue,
+  hoursMinutesToDecimal,
+  decimalToHoursMinutes,
+} from "../../shared/units";
+const round1 = (value) => Math.round(value * 10) / 10;
 export default () => {
   const {
     state: { entries, recurringSupps, recurringGym, appSettings, activeFast },
@@ -66,7 +73,8 @@ export default () => {
     vitalsPulse: "",
     vitalsNotes: "",
     vitalsTime: "",
-    sleepTotalHours: "",
+    sleepHours: "",
+    sleepMinutes: "",
     sleepDeepHours: "",
     sleepRemHours: "",
     sleepNotes: "",
@@ -307,7 +315,8 @@ export default () => {
       vitalsPulse: "",
       vitalsNotes: "",
       vitalsTime: "",
-      sleepTotalHours: "",
+      sleepHours: "",
+      sleepMinutes: "",
       sleepDeepHours: "",
       sleepRemHours: "",
       sleepNotes: "",
@@ -991,6 +1000,18 @@ export default () => {
               : entry.target,
           }
         : {}),
+      // Total sleep is stored as decimal hours but edited as hours/minutes.
+      ...(category === "sleep"
+        ? (() => {
+            const { hours, minutes } = decimalToHoursMinutes(
+              Number(entry.totalHours),
+            );
+            return {
+              totalHoursH: String(hours),
+              totalHoursM: String(minutes),
+            };
+          })()
+        : {}),
     });
   };
   const cancelEdit = () => {
@@ -1049,7 +1070,19 @@ export default () => {
                   : editData.target,
               }
             : {}),
+          ...(category === "sleep"
+            ? {
+                totalHours: hoursMinutesToDecimal(
+                  Number(editData.totalHoursH) || 0,
+                  Number(editData.totalHoursM) || 0,
+                ),
+              }
+            : {}),
         };
+        if (category === "sleep") {
+          delete updated.totalHoursH;
+          delete updated.totalHoursM;
+        }
         if (targetDate === editSourceDate)
           return {
             ...prev,
@@ -1359,7 +1392,7 @@ export default () => {
         id: "sleep-" + entry.id,
         time: entry.time && entry.time !== "No time set" ? entry.time : null,
         icon: "😴",
-        label: `Sleep: ${entry.totalHours}h${entry.deepHours ? ` · Deep ${entry.deepHours}h` : ""}${entry.remHours ? ` · REM ${entry.remHours}h` : ""}`,
+        label: `Sleep: ${round1(Number(entry.totalHours))}h${entry.deepHours ? ` · Deep ${round1(Number(entry.deepHours))}h` : ""}${entry.remHours ? ` · REM ${round1(Number(entry.remHours))}h` : ""}`,
         detail: entry.notes || "",
         category: "sleep",
         entry: entry,

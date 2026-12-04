@@ -890,26 +890,50 @@ export default function Timeline({ model }) {
                     )}
                     {item.category === "sleep" && (
                       <>
-                        <label
-                          style={{
-                            fontSize: "13px",
-                            color: "#666",
-                          }}
-                        >
-                          Total sleep (hours)
-                        </label>
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={editData.totalHours}
-                          onChange={(e) =>
-                            setEditData({
-                              ...editData,
-                              totalHours: e.target.value,
-                            })
-                          }
-                          style={styles.editInput}
-                        />
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Total sleep — hours
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.totalHoursH}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  totalHoursH: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Minutes
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.totalHoursM}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  totalHoursM: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
                         <div style={styles.twoColumnForm}>
                           <div>
                             <label

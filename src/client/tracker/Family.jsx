@@ -3,7 +3,12 @@ import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
 import { localDate, localTime, scheduledOn } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
-import { toKg, weightInputValue } from "../../shared/units";
+import {
+  toKg,
+  weightInputValue,
+  hoursMinutesToDecimal,
+  decimalToHoursMinutes,
+} from "../../shared/units";
 import NoteLine from "./NoteLine";
 import SharedStats from "./SharedStats";
 import SharedPlan from "./SharedPlan";
@@ -394,8 +399,15 @@ function EntryForm({
   const [pulse, setPulse] = useState(
     initial?.pulse != null ? String(initial.pulse) : "",
   );
-  const [totalHours, setTotalHours] = useState(
-    initial?.totalHours != null ? String(initial.totalHours) : "",
+  const initialSleep =
+    initial?.totalHours != null
+      ? decimalToHoursMinutes(Number(initial.totalHours))
+      : null;
+  const [totalHoursH, setTotalHoursH] = useState(
+    initialSleep ? String(initialSleep.hours) : "",
+  );
+  const [totalHoursM, setTotalHoursM] = useState(
+    initialSleep ? String(initialSleep.minutes) : "",
   );
   const [deepHours, setDeepHours] = useState(
     initial?.deepHours != null ? String(initial.deepHours) : "",
@@ -455,16 +467,27 @@ function EntryForm({
         </>
       ) : isSleep ? (
         <>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Total sleep (hours)</label>
-            <input
-              type="number"
-              step="0.1"
-              value={totalHours}
-              placeholder="e.g., 7.5"
-              onChange={(e) => setTotalHours(e.target.value)}
-              style={styles.editInput}
-            />
+          <div style={styles.twoColumnForm}>
+            <div>
+              <label style={styles.label}>Total sleep — hours</label>
+              <input
+                type="number"
+                value={totalHoursH}
+                placeholder="e.g., 7"
+                onChange={(e) => setTotalHoursH(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Minutes</label>
+              <input
+                type="number"
+                value={totalHoursM}
+                placeholder="e.g., 30"
+                onChange={(e) => setTotalHoursM(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
           </div>
           <div style={styles.twoColumnForm}>
             <div>
@@ -607,8 +630,11 @@ function EntryForm({
               }
               if (notes) data.notes = notes;
             } else if (isSleep) {
-              const totalHoursNum = Number(totalHours);
-              if (!Number.isFinite(totalHoursNum) || totalHoursNum <= 0) {
+              const totalHoursNum = hoursMinutesToDecimal(
+                Number(totalHoursH) || 0,
+                Number(totalHoursM) || 0,
+              );
+              if (totalHoursNum <= 0) {
                 setFormError("Enter a valid total sleep time");
                 return;
               }

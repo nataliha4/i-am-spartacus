@@ -478,7 +478,8 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: /Sleep/ }).click();
-  await page.getByPlaceholder("e.g., 7.5").fill("7.5");
+  await page.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
+  await page.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
   await page.getByPlaceholder("e.g., 1.2").fill("1.2");
   await page.getByPlaceholder("e.g., 1.6").fill("1.6");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
@@ -490,7 +491,8 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   // A nap with no deep/REM breakdown is also valid, and multiple sleep
   // readings in one day (a nap alongside the night's sleep) both show up.
   await page.getByRole("button", { name: /Sleep/ }).click();
-  await page.getByPlaceholder("e.g., 7.5").fill("1.2");
+  await page.getByPlaceholder("e.g., 7", { exact: true }).fill("1");
+  await page.getByPlaceholder("e.g., 30", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
   await expect(
     timeline.getByText("Sleep: 1.2h", { exact: true }),
@@ -507,7 +509,8 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
   await timeline.getByText("Sleep: 1.2h", { exact: true }).click();
-  await timeline.locator('input[type="number"]').first().fill("1.5");
+  await timeline.locator('input[type="number"]').nth(0).fill("1");
+  await timeline.locator('input[type="number"]').nth(1).fill("30");
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     timeline.getByText("Sleep: 1.5h", { exact: true }),

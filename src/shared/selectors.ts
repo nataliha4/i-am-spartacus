@@ -2,6 +2,8 @@ import { instant } from "./model";
 import { formatWeight, type WeightUnit } from "./units";
 import type { Day, LegacyEntry, LegacyState } from "./legacy";
 
+const round1 = (value: number) => Math.round(value * 10) / 10;
+
 type HistoryItem = {
   category: string;
   icon: string;
@@ -81,7 +83,7 @@ export function historyItems(
       "sleep",
       "😴",
       entry,
-      `Sleep: ${entry.totalHours}h${entry.deepHours ? ` · Deep ${entry.deepHours}h` : ""}${entry.remHours ? ` · REM ${entry.remHours}h` : ""}`,
+      `Sleep: ${round1(Number(entry.totalHours))}h${entry.deepHours ? ` · Deep ${round1(Number(entry.deepHours))}h` : ""}${entry.remHours ? ` · REM ${round1(Number(entry.remHours))}h` : ""}`,
     );
   for (const entry of (day.fasting ?? []) as LegacyEntry[])
     push(

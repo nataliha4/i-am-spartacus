@@ -1,4 +1,5 @@
 import NoteLine from "./NoteLine";
+import { hoursMinutesToDecimal } from "../../shared/units";
 export default function AddEntryCard({ model }) {
   const {
     currentDate,
@@ -727,21 +728,37 @@ export default function AddEntryCard({ model }) {
           )}
           {addEntryType === "sleep" && (
             <>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Total sleep (hours)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  placeholder="e.g., 7.5"
-                  value={formData.sleepTotalHours}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      sleepTotalHours: e.target.value,
-                    })
-                  }
-                  style={styles.input}
-                />
+              <div style={styles.twoColumnForm}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Total sleep — hours</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 7"
+                    value={formData.sleepHours}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepHours: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Minutes</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 30"
+                    value={formData.sleepMinutes}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepMinutes: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
               </div>
               <div style={styles.twoColumnForm}>
                 <div style={styles.formGroup}>
@@ -816,8 +833,10 @@ export default function AddEntryCard({ model }) {
               >
                 <button
                   onClick={async () => {
-                    const totalHours = Number(formData.sleepTotalHours);
-                    if (Number.isFinite(totalHours) && totalHours > 0) {
+                    const hours = Number(formData.sleepHours) || 0;
+                    const minutes = Number(formData.sleepMinutes) || 0;
+                    const totalHours = hoursMinutesToDecimal(hours, minutes);
+                    if (totalHours > 0) {
                       const deepHours = Number(formData.sleepDeepHours);
                       const remHours = Number(formData.sleepRemHours);
                       if (
