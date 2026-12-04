@@ -327,3 +327,62 @@ test("Stats hides the Fasting chart when the owner has hidden their Fasting card
 
   await viewerContext.close();
 });
+
+test("shared Timeline shows the owner's Upcoming recurring items, color-coded by urgency", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const viewerEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  const now = new Date();
+  const dueTime = `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes(),
+  ).padStart(2, "0")}`;
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  // The Add Recurring Pills form is already open since there's nothing yet.
+  const addPillsCard = page.locator("#add-recurring-pills-card");
+  await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
+  await addPillsCard.locator('input[type="time"]').fill(dueTime);
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await expect(page.getByText("Levadopa")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(viewerEmail);
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(viewerEmail, { exact: true })).toBeVisible();
+
+  const viewerContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("upcoming").digest()[0]}.${createHash("sha256").update("upcoming").digest()[1]}`,
+    },
+  });
+  const viewerPage = await viewerContext.newPage();
+  await login(viewerPage, viewerEmail);
+  await viewerPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await viewerPage.getByText(ownerEmail, { exact: true }).click();
+  await expect(viewerPage.getByText("🔔 Upcoming")).toBeVisible();
+  await expect(viewerPage.getByText("Levadopa")).toBeVisible();
+  await expect(viewerPage.getByText(/Due now/)).toBeVisible();
+
+  // Once the owner marks it done, it drops off the shared Upcoming card too.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByText("Levadopa").click();
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  await viewerPage.reload();
+  await viewerPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await viewerPage.getByText(ownerEmail, { exact: true }).click();
+  await expect(viewerPage.getByText("🔔 Upcoming")).toHaveCount(0);
+
+  await viewerContext.close();
+});

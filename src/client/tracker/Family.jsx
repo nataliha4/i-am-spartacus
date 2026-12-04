@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
-import { localDate } from "../../shared/model";
+import { localDate, scheduledOn } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
 import { toKg, weightInputValue } from "../../shared/units";
 import NoteLine from "./NoteLine";
@@ -737,6 +737,109 @@ function SharedTimeline({
               {actionError}
             </p>
           )}
+
+          {sharedView === "timeline" &&
+            (() => {
+              const today = localDate(Date.now(), state.appSettings.timezone);
+              const todayData = state.entries[today] || {};
+              const isDone = (key) =>
+                (todayData.dueDismissed || []).includes(key);
+              const isFailed = (key) =>
+                (todayData.failedRecurring || []).includes(key);
+              const now = new Date();
+              const nowTotalMin = now.getHours() * 60 + now.getMinutes();
+              const allPendingItems = [
+                ...Object.values(state.recurringSupps)
+                  .filter((s) => scheduledOn(s, today))
+                  .map((s) => ({ item: s, type: "supplement" })),
+                ...Object.values(state.recurringGym)
+                  .filter((g) => scheduledOn(g, today))
+                  .map((g) => ({ item: g, type: "gym" })),
+              ]
+                .filter(({ item, type }) => {
+                  const key =
+                    type === "supplement"
+                      ? `recurring-${item.id}`
+                      : `recurring-gym-${item.id}`;
+                  if (isDone(key) || isFailed(key)) return false;
+                  if (!item.time) return false;
+                  return true;
+                })
+                .sort((a, b) =>
+                  (a.item.time || "").localeCompare(b.item.time || ""),
+                );
+              if (allPendingItems.length === 0) return null;
+              const nearestTime = allPendingItems[0].item.time;
+              const upcomingItems = allPendingItems.filter(
+                ({ item }) => item.time === nearestTime,
+              );
+              return (
+                <div style={styles.card}>
+                  <div style={styles.cardTitle}>🔔 Upcoming</div>
+                  {upcomingItems.map(({ item, type }) => {
+                    const typeIcon = type === "supplement" ? "💊" : "🏋️‍♀️";
+                    const [h, m] = item.time.split(":").map(Number);
+                    const scheduledMin = h * 60 + m;
+                    const diffMin = scheduledMin - nowTotalMin;
+                    let urgencyColor, urgencyBg;
+                    if (diffMin > 60) {
+                      urgencyColor = "#999";
+                      urgencyBg = "#f5f5f5";
+                    } else if (diffMin > 0) {
+                      urgencyColor = "#27ae60";
+                      urgencyBg = "#eafaf1";
+                    } else if (diffMin > -60) {
+                      urgencyColor = "#856404";
+                      urgencyBg = "#fff3cd";
+                    } else {
+                      urgencyColor = "#c0392b";
+                      urgencyBg = "#fdecea";
+                    }
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.75rem",
+                          padding: "1rem 1.25rem",
+                          backgroundColor: urgencyBg,
+                          border: `2px solid ${urgencyColor}`,
+                          borderRadius: "8px",
+                          marginBottom: "0.75rem",
+                        }}
+                      >
+                        <div style={{ fontSize: "18px" }}>{typeIcon}</div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontWeight: "600",
+                              fontSize: "17px",
+                              color: "#333",
+                            }}
+                          >
+                            {item.name}
+                          </div>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "14px",
+                            color: urgencyColor,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {diffMin <= -60
+                            ? `Overdue · ${formatTime12h(item.time)}`
+                            : diffMin <= 0
+                              ? `Due now · ${formatTime12h(item.time)}`
+                              : formatTime12h(item.time)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
 
           {sharedView === "stats" && (
             <SharedStats

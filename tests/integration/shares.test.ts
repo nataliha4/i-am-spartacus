@@ -94,6 +94,16 @@ function recurringSupp(): Row {
     data: { name: "Vitamin D", time: "08:00", frequency: "daily" },
   };
 }
+function checklistEntry(suppId: string): Row {
+  return {
+    id: crypto.randomUUID(),
+    kind: "checklist",
+    date: "2026-09-12",
+    category: null,
+    revision: 0,
+    data: { key: `recurring-${suppId}`, done: true, failed: false },
+  };
+}
 beforeAll(async () => {
   await migrateDatabase(url);
   const owner = await account();
@@ -105,12 +115,14 @@ beforeAll(async () => {
   viewerCookie = viewer.cookie;
   viewerId = viewer.id;
   strangerCookie = (await account()).cookie;
+  const supp = recurringSupp();
   expect(
     (
       await request("/commit", ownerCookie, {
         operations: [
           { action: "put", row: food() },
-          { action: "put", row: recurringSupp() },
+          { action: "put", row: supp },
+          { action: "put", row: checklistEntry(supp.id) },
         ],
       })
     ).status,
@@ -164,7 +176,7 @@ describe("family read-only sharing", () => {
     const body = (await res.json()) as { sharedByMe: unknown[] };
     expect(body.sharedByMe.length).toBe(1);
   });
-  test("the viewer can now read the owner's entries, fasts and recurring schedules, but not their checklists", async () => {
+  test("the viewer can now read the owner's entries, fasts, recurring schedules and checklists", async () => {
     const res = await request(`/shared/${ownerId}/state`, viewerCookie);
     expect(res.status).toBe(200);
     const { rows } = (await res.json()) as { rows: Row[] };
@@ -172,7 +184,7 @@ describe("family read-only sharing", () => {
       true,
     );
     expect(rows.some((r) => r.kind === "schedule")).toBe(true);
-    expect(rows.some((r) => r.kind === "checklist")).toBe(false);
+    expect(rows.some((r) => r.kind === "checklist")).toBe(true);
   });
   test("an unrelated account still gets 403 even though someone else has access", async () => {
     const res = await request(`/shared/${ownerId}/state`, strangerCookie);
@@ -302,6 +314,12 @@ describe("editor-role sharing", () => {
           },
         },
       ],
+    });
+    expect(res.status).toBe(400);
+  });
+  test("checklists are readable but never writable through the shared commit route", async () => {
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [{ action: "put", row: checklistEntry(crypto.randomUUID()) }],
     });
     expect(res.status).toBe(400);
   });

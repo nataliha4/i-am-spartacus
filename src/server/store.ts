@@ -252,10 +252,17 @@ export async function requireEditorShare(
     );
 }
 // Entries/fasts for the days themselves, settings for the timezone and
-// fasting goal they were logged against, and schedules so a shared
-// Timeline can show — and an editor can manage — the owner's recurring
-// pills/activities. Never checklists: plan-completion isn't shown here yet.
-export const SHARED_KINDS: Kind[] = ["entry", "fast", "settings", "schedule"];
+// fasting goal they were logged against, schedules so a shared Timeline
+// can show — and an editor can manage — the owner's recurring
+// pills/activities, and checklists so it can show which of those are
+// already done or skipped today (the Upcoming card's done/failed state).
+export const SHARED_KINDS: Kind[] = [
+  "entry",
+  "fast",
+  "settings",
+  "schedule",
+  "checklist",
+];
 export async function readSharedRows(
   database: Database,
   ownerUserId: string,

@@ -466,7 +466,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
       )}
 
       {(showAddRecurringSupp || Object.keys(recurringSupps).length === 0) && (
-        <div style={styles.card}>
+        <div id="add-recurring-pills-card" style={styles.card}>
           <div style={styles.cardTitle}>🔁 Add Recurring Pills</div>
           <div style={styles.formGroup}>
             <label style={styles.label}>Pill name</label>
