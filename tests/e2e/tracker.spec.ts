@@ -401,6 +401,77 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("blood pressure readings save with an optional pulse, chart, edit, move dates and delete", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Blood Pressure/ }).click();
+  await page.getByPlaceholder("e.g., 120").fill("134");
+  await page.getByPlaceholder("e.g., 80").fill("81");
+  await page.getByPlaceholder("e.g., 72").fill("74");
+  await page
+    .getByRole("button", { name: "Log Blood Pressure", exact: true })
+    .click();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(
+    timeline.getByText("BP: 134/81 · Pulse 74", { exact: true }),
+  ).toBeVisible();
+
+  // A reading without a pulse is also valid and omits the "Pulse" suffix.
+  await page.getByRole("button", { name: /Blood Pressure/ }).click();
+  await page.getByPlaceholder("e.g., 120").fill("120");
+  await page.getByPlaceholder("e.g., 80").fill("80");
+  await page
+    .getByRole("button", { name: "Log Blood Pressure", exact: true })
+    .click();
+  await expect(timeline.getByText("BP: 120/80", { exact: true })).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Charts/ }).click();
+  await expect(
+    page.getByText("🩺 Blood Pressure Trend", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+  await timeline.getByText("BP: 120/80", { exact: true }).click();
+  await timeline.locator('input[type="number"]').nth(1).fill("82");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(timeline.getByText("BP: 120/82", { exact: true })).toBeVisible();
+
+  // The Date field moves a blood pressure entry to a different day too.
+  await timeline.getByText("BP: 120/82", { exact: true }).click();
+  await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await expect(timeline.getByText("BP: 120/82", { exact: true })).toBeVisible();
+
+  await timeline.getByText("BP: 120/82", { exact: true }).click();
+  await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(timeline.getByText("BP: 120/82", { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.reload();
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const vitals = snapshot.rows.filter(
+    (row: { category: string }) => row.category === "vitals",
+  );
+  expect(vitals).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({
+        systolic: 134,
+        diastolic: 81,
+        pulse: 74,
+      }),
+    }),
+  ]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("adding an entry while viewing a non-today date shows a clear warning", async ({
   page,
 }) => {

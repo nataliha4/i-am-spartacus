@@ -15,7 +15,7 @@ type HistoryItem = {
 };
 const timed = (entry: LegacyEntry) =>
   typeof entry.time === "string" && /^\d{2}:\d{2}$/.test(entry.time);
-export function latestWeight(entries: LegacyEntry[]): LegacyEntry | undefined {
+export function latestByTime(entries: LegacyEntry[]): LegacyEntry | undefined {
   return entries.reduce<LegacyEntry | undefined>((latest, entry) => {
     const time = timed(entry) ? String(entry.time) : "";
     const latestTime = latest && timed(latest) ? String(latest.time) : "";
@@ -68,6 +68,13 @@ export function historyItems(
       entry.target
         ? `Target: ${formatWeight(Number(entry.target), weightUnit)}`
         : "",
+    );
+  for (const entry of (day.vitals ?? []) as LegacyEntry[])
+    push(
+      "vitals",
+      "🩺",
+      entry,
+      `BP: ${entry.systolic}/${entry.diastolic}${entry.pulse ? ` · Pulse ${entry.pulse}` : ""}`,
     );
   for (const entry of (day.fasting ?? []) as LegacyEntry[])
     push(

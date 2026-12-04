@@ -8,10 +8,16 @@ test("history is chronological with untimed entries last and filtering applied",
       { id: "2", note: "Untimed" },
     ],
     symptoms: [{ id: "3", symptom: "Headache", level: 3, time: "09:00" }],
+    vitals: [
+      { id: "4", systolic: 120, diastolic: 80, pulse: 65, time: "08:00" },
+      { id: "5", systolic: 134, diastolic: 81, time: "22:00" },
+    ],
   };
   expect(historyItems(day, []).map((item) => item.label)).toEqual([
+    "BP: 120/80 · Pulse 65",
     "Headache — Level 3/5",
     "Lunch",
+    "BP: 134/81",
     "Untimed",
   ]);
   expect(historyItems(day, ["food"])).toHaveLength(2);

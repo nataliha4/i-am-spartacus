@@ -96,6 +96,7 @@ test("family read-only sharing: add, view, and revoke", async ({
   // Stats and Plan are visible read-only too, with no add/edit affordances.
   await viewerPage.getByRole("button", { name: "📊 Stats" }).click();
   await expect(viewerPage.getByText("⚖️ Weight Trend")).toBeVisible();
+  await expect(viewerPage.getByText("🩺 Blood Pressure Trend")).toBeVisible();
   await viewerPage.getByRole("button", { name: "🎯 Plan" }).click();
   await expect(viewerPage.getByText("🏋️ Recurring Activities")).toBeVisible();
   await expect(viewerPage.getByText("+ Add Recurring Activities")).toHaveCount(
@@ -236,6 +237,24 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage.getByText("Magnesium, edited").click();
   await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(editorPage.getByText("Magnesium, edited")).toHaveCount(0);
+
+  // Editor also logs a blood pressure reading for the owner, using the
+  // two-field Systolic/Diastolic layout with an optional Pulse.
+  await editorPage.getByRole("button", { name: "🩺 Blood Pressure" }).click();
+  await editorPage.getByPlaceholder("e.g., 120").fill("134");
+  await editorPage.getByPlaceholder("e.g., 80").fill("81");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("BP: 134/81")).toBeVisible();
+
+  await editorPage.getByText("BP: 134/81").click();
+  await editorPage.getByPlaceholder("e.g., 80").fill("82");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("BP: 134/82")).toBeVisible();
+
+  await editorPage.getByText("BP: 134/82").click();
+  await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(editorPage.getByText("BP: 134/82")).toHaveCount(0);
+
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.getByText("Magnesium, edited")).toHaveCount(0);
@@ -243,6 +262,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // Stats tab shows the owner's charts.
   await editorPage.getByRole("button", { name: "📊 Stats" }).click();
   await expect(editorPage.getByText("⚖️ Weight Trend")).toBeVisible();
+  await expect(editorPage.getByText("🩺 Blood Pressure Trend")).toBeVisible();
 
   // Plan tab: editor can add, edit and delete a recurring pill for the owner.
   await editorPage.getByRole("button", { name: "🎯 Plan" }).click();

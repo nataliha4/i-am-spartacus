@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
 import { weightInputValue } from "../../shared/units";
-import { latestWeight } from "../../shared/selectors";
+import { latestByTime } from "../../shared/selectors";
 
 export default function SharedStats({
   state,
@@ -32,6 +32,8 @@ export default function SharedStats({
   }, [Chart]);
   const weightChartRef = useRef(null);
   const weightChartInstanceRef = useRef(null);
+  const bpChartRef = useRef(null);
+  const bpChartInstanceRef = useRef(null);
   const fastingChartRef = useRef(null);
   const fastingChartInstanceRef = useRef(null);
 
@@ -46,7 +48,7 @@ export default function SharedStats({
     dates.forEach((d) => {
       const dayWeights = entries[d] && entries[d].weight;
       if (dayWeights && dayWeights.length > 0) {
-        const latest = latestWeight(dayWeights);
+        const latest = latestByTime(dayWeights);
         labels.push(
           parseLocalDate(d).toLocaleDateString("en-US", {
             month: "short",
@@ -115,6 +117,82 @@ export default function SharedStats({
       }
     };
   }, [Chart, entries, dateFrom, dateTo, appSettings.targetWeight, weightUnit]);
+
+  useEffect(() => {
+    if (!Chart || !bpChartRef.current) return;
+    const dates = Object.keys(entries).filter(inRange).sort();
+    const labels = [];
+    const systolicPoints = [];
+    const diastolicPoints = [];
+    dates.forEach((d) => {
+      const dayVitals = entries[d] && entries[d].vitals;
+      if (dayVitals && dayVitals.length > 0) {
+        const latest = latestByTime(dayVitals);
+        labels.push(
+          parseLocalDate(d).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          }),
+        );
+        systolicPoints.push(Number(latest.systolic));
+        diastolicPoints.push(Number(latest.diastolic));
+      }
+    });
+    if (bpChartInstanceRef.current) {
+      bpChartInstanceRef.current.destroy();
+      bpChartInstanceRef.current = null;
+    }
+    if (systolicPoints.length === 0) return;
+    bpChartInstanceRef.current = new Chart(bpChartRef.current, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Systolic",
+            data: systolicPoints,
+            borderColor: "#c0392b",
+            backgroundColor: "rgba(192, 57, 43, 0.1)",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#c0392b",
+            fill: true,
+          },
+          {
+            label: "Diastolic",
+            data: diastolicPoints,
+            borderColor: "#2980b9",
+            backgroundColor: "rgba(41, 128, 185, 0.1)",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#2980b9",
+            fill: true,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: "bottom" } },
+        scales: {
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 10,
+              maxRotation: 45,
+              minRotation: 0,
+            },
+          },
+        },
+      },
+    });
+    return () => {
+      if (bpChartInstanceRef.current) {
+        bpChartInstanceRef.current.destroy();
+        bpChartInstanceRef.current = null;
+      }
+    };
+  }, [Chart, entries, dateFrom, dateTo]);
 
   useEffect(() => {
     if (appSettings.hideFastingCard) return;
@@ -206,6 +284,11 @@ export default function SharedStats({
     const w = entries[d] && entries[d].weight;
     return w && w.length > 0;
   });
+  const hasBpData = Object.keys(entries).some((d) => {
+    if (!inRange(d)) return false;
+    const v = entries[d] && entries[d].vitals;
+    return v && v.length > 0;
+  });
   const hasFastingData = Object.keys(entries).some((d) => {
     if (!inRange(d)) return false;
     const f = entries[d] && entries[d].fasting;
@@ -255,6 +338,19 @@ export default function SharedStats({
         ) : (
           <div style={styles.emptyState}>
             No weight entries in this date range yet.
+          </div>
+        )}
+      </div>
+
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>🩺 Blood Pressure Trend</div>
+        {hasBpData ? (
+          <div style={{ position: "relative", height: "280px" }}>
+            <canvas ref={bpChartRef}></canvas>
+          </div>
+        ) : (
+          <div style={styles.emptyState}>
+            No blood pressure entries in this date range yet.
           </div>
         )}
       </div>

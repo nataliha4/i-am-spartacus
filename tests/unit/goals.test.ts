@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { fastGoal, fastReminder } from "../../src/shared/goals";
 import { instant } from "../../src/shared/model";
-import { latestWeight } from "../../src/shared/selectors";
+import { latestByTime } from "../../src/shared/selectors";
 
 test("fasting goals use elapsed hours through both daylight-saving transitions", () => {
   const timezone = "America/New_York";
@@ -58,10 +58,10 @@ test("weight goal and charts choose the latest timed reading regardless of row o
   const early = { id: "early", time: "08:00", weight: 70 };
   const late = { id: "late", time: "20:00", weight: 69 };
   const untimed = { id: "untimed", weight: 72 };
-  expect(latestWeight([late, early, untimed])).toEqual(late);
-  expect(latestWeight([untimed, early, late])).toEqual(late);
-  expect(latestWeight([untimed])).toEqual(untimed);
-  expect(latestWeight([])).toBeUndefined();
+  expect(latestByTime([late, early, untimed])).toEqual(late);
+  expect(latestByTime([untimed, early, late])).toEqual(late);
+  expect(latestByTime([untimed])).toEqual(untimed);
+  expect(latestByTime([])).toBeUndefined();
 });
 
 test("daily fasting reminders count elapsed time across DST and respect the tracker timezone", () => {

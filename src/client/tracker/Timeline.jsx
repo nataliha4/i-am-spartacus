@@ -759,6 +759,135 @@ export default function Timeline({ model }) {
                         </div>
                       </>
                     )}
+                    {item.category === "vitals" && (
+                      <>
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Systolic
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.systolic}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  systolic: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Diastolic
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.diastolic}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  diastolic: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Pulse (optional)
+                        </label>
+                        <input
+                          type="number"
+                          value={editData.pulse || ""}
+                          onChange={(e) =>
+                            setEditData({
+                              ...editData,
+                              pulse: e.target.value,
+                            })
+                          }
+                          style={styles.editInput}
+                        />
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Date
+                            </label>
+                            <input
+                              type="date"
+                              value={model.editDate}
+                              onChange={(e) =>
+                                model.setEditDate(e.target.value)
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Time
+                            </label>
+                            <input
+                              type="time"
+                              value={editData.time || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  time: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Notes
+                        </label>
+                        <textarea
+                          value={editData.notes || ""}
+                          onChange={(e) =>
+                            setEditData({
+                              ...editData,
+                              notes: e.target.value,
+                            })
+                          }
+                          style={{
+                            ...styles.editInput,
+                            minHeight: "60px",
+                          }}
+                        />
+                      </>
+                    )}
                     <div
                       style={{
                         display: "flex",

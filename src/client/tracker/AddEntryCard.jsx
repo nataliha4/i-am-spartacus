@@ -84,6 +84,11 @@ export default function AddEntryCard({ model }) {
               icon: "⛑️",
               label: "Visits",
             },
+            {
+              type: "vitals",
+              icon: "🩺",
+              label: "Blood Pressure",
+            },
           ].map((opt) => (
             <button
               key={opt.type}
@@ -579,6 +584,132 @@ export default function AddEntryCard({ model }) {
                   style={styles.button}
                 >
                   Log Visit
+                </button>
+                <button
+                  onClick={() => setAddEntryType(null)}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {addEntryType === "vitals" && (
+            <>
+              <div style={styles.twoColumnForm}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Systolic</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 120"
+                    value={formData.vitalsSystolic}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        vitalsSystolic: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Diastolic</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 80"
+                    value={formData.vitalsDiastolic}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        vitalsDiastolic: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Pulse (optional)</label>
+                <input
+                  type="number"
+                  placeholder="e.g., 72"
+                  value={formData.vitalsPulse}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      vitalsPulse: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
+              {!isViewingToday && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Time</label>
+                  <input
+                    type="time"
+                    value={formData.vitalsTime}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        vitalsTime: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Notes (optional)</label>
+                <textarea
+                  placeholder="e.g., Taken while resting"
+                  value={formData.vitalsNotes}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      vitalsNotes: e.target.value,
+                    })
+                  }
+                  style={styles.textarea}
+                />
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  onClick={async () => {
+                    const systolic = Number(formData.vitalsSystolic);
+                    const diastolic = Number(formData.vitalsDiastolic);
+                    if (
+                      Number.isFinite(systolic) &&
+                      systolic > 0 &&
+                      Number.isFinite(diastolic) &&
+                      diastolic > 0
+                    ) {
+                      const pulse = Number(formData.vitalsPulse);
+                      if (
+                        !(await addEntry("vitals", {
+                          systolic,
+                          diastolic,
+                          pulse:
+                            Number.isFinite(pulse) && pulse > 0
+                              ? pulse
+                              : undefined,
+                          notes: formData.vitalsNotes,
+                          time: formData.vitalsTime || getCurrentTimeHHMM(),
+                        }))
+                      )
+                        return false;
+                      setAddEntryType(null);
+                    }
+                  }}
+                  style={styles.button}
+                >
+                  Log Blood Pressure
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}

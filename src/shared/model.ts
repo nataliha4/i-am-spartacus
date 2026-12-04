@@ -18,6 +18,7 @@ export const categories = [
   "gym",
   "medical",
   "weight",
+  "vitals",
   "timezone",
 ] as const;
 /** Checklist key marking that today's weigh-in was skipped. */
@@ -135,6 +136,17 @@ const entrySchemas = {
       weight: positive,
       target: z.union([positive, z.literal("")]).optional(),
       time: optionalTime,
+      timestamp: text.optional(),
+      timezone: entryTimezone,
+    })
+    .strict(),
+  vitals: z
+    .object({
+      systolic: positive,
+      diastolic: positive,
+      pulse: z.union([positive, z.literal("")]).optional(),
+      time: optionalTime,
+      notes: text.optional(),
       timestamp: text.optional(),
       timezone: entryTimezone,
     })

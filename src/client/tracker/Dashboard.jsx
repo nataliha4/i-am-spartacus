@@ -1,4 +1,4 @@
-import { latestWeight } from "../../shared/selectors";
+import { latestByTime } from "../../shared/selectors";
 import { formatWeight, toKg, weightInputValue } from "../../shared/units";
 import Timeline from "./Timeline";
 export default function Dashboard({ model }) {
@@ -587,7 +587,7 @@ export default function Dashboard({ model }) {
             ? parseFloat(appSettings.targetWeight)
             : null;
           if (hasWeightToday) {
-            const latest = latestWeight(todayData.weight);
+            const latest = latestByTime(todayData.weight);
             const current = parseFloat(latest.weight);
             const diff = target !== null ? current - target : null;
             // Thresholds stay in kg regardless of display unit — only the

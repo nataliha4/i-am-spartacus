@@ -19,6 +19,7 @@ export default function History({ model }) {
     setActiveTab,
     formatTime12h,
     weightChartRef,
+    bpChartRef,
     fastingChartRef,
     planCompletionChartRef,
     recurringSupps,
@@ -140,6 +141,11 @@ export default function History({ model }) {
                   type: "weight",
                   icon: "⚖️",
                   label: "Weight",
+                },
+                {
+                  type: "vitals",
+                  icon: "🩺",
+                  label: "BP",
                 },
                 {
                   type: "fasting",
@@ -409,6 +415,37 @@ export default function History({ model }) {
                 }}
               >
                 <canvas ref={weightChartRef}></canvas>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {historyView === "charts" && (
+        <div style={styles.card}>
+          <div style={styles.cardTitle}>🩺 Blood Pressure Trend</div>
+          {(() => {
+            const hasData = Object.keys(entries).some((d) => {
+              if (historyDateFrom && d < historyDateFrom) return false;
+              if (historyDateTo && d > historyDateTo) return false;
+              const v = entries[d] && entries[d].vitals;
+              return v && v.length > 0;
+            });
+            if (!hasData) {
+              return (
+                <div style={styles.emptyState}>
+                  No blood pressure entries in this date range yet.
+                </div>
+              );
+            }
+            return (
+              <div
+                style={{
+                  position: "relative",
+                  height: "280px",
+                }}
+              >
+                <canvas ref={bpChartRef}></canvas>
               </div>
             );
           })()}

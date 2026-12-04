@@ -2,7 +2,7 @@ import { completeChecklist } from "../../shared/checklist";
 import {
   historyItems,
   symptomFoodContext,
-  latestWeight,
+  latestByTime,
 } from "../../shared/selectors";
 import { fastGoal, fastReminder } from "../../shared/goals";
 import { useState, useEffect, useRef } from "react";
@@ -61,6 +61,11 @@ export default () => {
     foodNote: "",
     foodTime: "",
     foodNotes: "",
+    vitalsSystolic: "",
+    vitalsDiastolic: "",
+    vitalsPulse: "",
+    vitalsNotes: "",
+    vitalsTime: "",
     medicalEvent: "",
     medicalNotes: "",
     medicalTime: "",
@@ -179,7 +184,7 @@ export default () => {
       const dayWeights = entries[d] && entries[d].weight;
       if (dayWeights && dayWeights.length > 0) {
         return {
-          entry: latestWeight(dayWeights),
+          entry: latestByTime(dayWeights),
           date: d,
         };
       }
@@ -292,6 +297,11 @@ export default () => {
       foodNote: "",
       foodTime: "",
       foodNotes: "",
+      vitalsSystolic: "",
+      vitalsDiastolic: "",
+      vitalsPulse: "",
+      vitalsNotes: "",
+      vitalsTime: "",
       medicalEvent: "",
       medicalNotes: "",
       medicalTime: "",
@@ -358,6 +368,8 @@ export default () => {
   }, [activeTab, historyView, Chart]);
   const weightChartRef = useRef(null);
   const weightChartInstanceRef = useRef(null);
+  const bpChartRef = useRef(null);
+  const bpChartInstanceRef = useRef(null);
   const fastingChartRef = useRef(null);
   const fastingChartInstanceRef = useRef(null);
   const planCompletionChartRef = useRef(null);
@@ -378,7 +390,7 @@ export default () => {
     dates.forEach((d) => {
       const dayWeights = entries[d] && entries[d].weight;
       if (dayWeights && dayWeights.length > 0) {
-        const latest = latestWeight(dayWeights);
+        const latest = latestByTime(dayWeights);
         labels.push(
           parseLocalDate(d).toLocaleDateString("en-US", {
             month: "short",
@@ -467,6 +479,93 @@ export default () => {
     historyDateTo,
     appSettings.targetWeight,
   ]);
+  useEffect(() => {
+    if (!Chart || activeTab !== "history" || historyView !== "charts") return;
+    if (!bpChartRef.current) return;
+    const dates = Object.keys(entries)
+      .filter(
+        (d) =>
+          (!historyDateFrom || d >= historyDateFrom) &&
+          (!historyDateTo || d <= historyDateTo),
+      )
+      .sort();
+    const labels = [];
+    const systolicPoints = [];
+    const diastolicPoints = [];
+    dates.forEach((d) => {
+      const dayVitals = entries[d] && entries[d].vitals;
+      if (dayVitals && dayVitals.length > 0) {
+        const latest = latestByTime(dayVitals);
+        labels.push(
+          parseLocalDate(d).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          }),
+        );
+        systolicPoints.push(Number(latest.systolic));
+        diastolicPoints.push(Number(latest.diastolic));
+      }
+    });
+    if (bpChartInstanceRef.current) {
+      bpChartInstanceRef.current.destroy();
+      bpChartInstanceRef.current = null;
+    }
+    if (systolicPoints.length === 0) return;
+    bpChartInstanceRef.current = new Chart(bpChartRef.current, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          {
+            label: "Systolic",
+            data: systolicPoints,
+            borderColor: "#c0392b",
+            backgroundColor: "rgba(192, 57, 43, 0.1)",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#c0392b",
+            fill: true,
+          },
+          {
+            label: "Diastolic",
+            data: diastolicPoints,
+            borderColor: "#2980b9",
+            backgroundColor: "rgba(41, 128, 185, 0.1)",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#2980b9",
+            fill: true,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: true,
+            position: "bottom",
+          },
+        },
+        scales: {
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 10,
+              maxRotation: 45,
+              minRotation: 0,
+            },
+          },
+        },
+      },
+    });
+    return () => {
+      if (bpChartInstanceRef.current) {
+        bpChartInstanceRef.current.destroy();
+        bpChartInstanceRef.current = null;
+      }
+    };
+  }, [Chart, activeTab, historyView, entries, historyDateFrom, historyDateTo]);
   useEffect(() => {
     if (!Chart || activeTab !== "history" || historyView !== "charts") return;
     if (!fastingChartRef.current) return;
@@ -1103,6 +1202,18 @@ export default () => {
         addedBy: entry.addedByEmail || null,
       });
     });
+    (todayData.vitals || []).forEach((entry) => {
+      items.push({
+        id: "vitals-" + entry.id,
+        time: entry.time && entry.time !== "No time set" ? entry.time : null,
+        icon: "🩺",
+        label: `BP: ${entry.systolic}/${entry.diastolic}${entry.pulse ? ` · Pulse ${entry.pulse}` : ""}`,
+        detail: entry.notes || "",
+        category: "vitals",
+        entry: entry,
+        addedBy: entry.addedByEmail || null,
+      });
+    });
     (todayData.symptoms || []).forEach((entry) => {
       items.push({
         id: "symp-" + entry.id,
@@ -1332,6 +1443,8 @@ export default () => {
     setMinSeverityFilter,
     weightChartRef,
     weightChartInstanceRef,
+    bpChartRef,
+    bpChartInstanceRef,
     fastingChartRef,
     fastingChartInstanceRef,
     planCompletionChartRef,

@@ -17,6 +17,7 @@ const ENTRY_CATEGORIES = [
   { category: "gym", icon: "🏋️‍♀️", label: "Gym" },
   { category: "medical", icon: "⛑️", label: "Visits" },
   { category: "weight", icon: "🎯", label: "Weight" },
+  { category: "vitals", icon: "🩺", label: "Blood Pressure" },
 ];
 
 export default function Family({ model }) {
@@ -341,6 +342,10 @@ const CATEGORY_FIELDS = {
     isNumber: true,
     hasTarget: true,
   },
+  vitals: {
+    mainLabel: "Blood Pressure",
+    hasNotes: true,
+  },
 };
 
 function EntryForm({
@@ -356,8 +361,9 @@ function EntryForm({
 }) {
   const config = CATEGORY_FIELDS[category];
   const isWeight = category === "weight";
+  const isVitals = category === "vitals";
   const [main, setMain] = useState(
-    initial
+    initial && !isVitals
       ? isWeight
         ? String(weightInputValue(Number(initial.weight), weightUnit))
         : String(initial[config.main] ?? "")
@@ -372,6 +378,15 @@ function EntryForm({
             : initial.target,
         )
       : "",
+  );
+  const [systolic, setSystolic] = useState(
+    initial?.systolic != null ? String(initial.systolic) : "",
+  );
+  const [diastolic, setDiastolic] = useState(
+    initial?.diastolic != null ? String(initial.diastolic) : "",
+  );
+  const [pulse, setPulse] = useState(
+    initial?.pulse != null ? String(initial.pulse) : "",
   );
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initial?.time || "");
@@ -388,19 +403,58 @@ function EntryForm({
         marginBottom: "0.75rem",
       }}
     >
-      <div style={styles.formGroup}>
-        <label style={styles.label}>
-          {isWeight ? `${config.mainLabel} (${weightUnit})` : config.mainLabel}
-        </label>
-        <input
-          type={config.isNumber ? "number" : "text"}
-          step={config.isNumber ? "0.1" : undefined}
-          value={main}
-          placeholder={config.placeholder}
-          onChange={(e) => setMain(e.target.value)}
-          style={styles.editInput}
-        />
-      </div>
+      {isVitals ? (
+        <>
+          <div style={styles.twoColumnForm}>
+            <div>
+              <label style={styles.label}>Systolic</label>
+              <input
+                type="number"
+                value={systolic}
+                placeholder="e.g., 120"
+                onChange={(e) => setSystolic(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Diastolic</label>
+              <input
+                type="number"
+                value={diastolic}
+                placeholder="e.g., 80"
+                onChange={(e) => setDiastolic(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+          </div>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Pulse (optional)</label>
+            <input
+              type="number"
+              value={pulse}
+              placeholder="e.g., 72"
+              onChange={(e) => setPulse(e.target.value)}
+              style={styles.editInput}
+            />
+          </div>
+        </>
+      ) : (
+        <div style={styles.formGroup}>
+          <label style={styles.label}>
+            {isWeight
+              ? `${config.mainLabel} (${weightUnit})`
+              : config.mainLabel}
+          </label>
+          <input
+            type={config.isNumber ? "number" : "text"}
+            step={config.isNumber ? "0.1" : undefined}
+            value={main}
+            placeholder={config.placeholder}
+            onChange={(e) => setMain(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
+      )}
       {config.hasLevel && (
         <div style={styles.formGroup}>
           <label style={styles.label}>Severity (1-5)</label>
@@ -477,7 +531,29 @@ function EntryForm({
           disabled={busy}
           onClick={() => {
             const data = { time: time || "" };
-            if (isWeight) {
+            if (isVitals) {
+              const systolicNum = Number(systolic);
+              const diastolicNum = Number(diastolic);
+              if (!Number.isFinite(systolicNum) || systolicNum <= 0) {
+                setFormError("Enter a valid systolic reading");
+                return;
+              }
+              if (!Number.isFinite(diastolicNum) || diastolicNum <= 0) {
+                setFormError("Enter a valid diastolic reading");
+                return;
+              }
+              data.systolic = systolicNum;
+              data.diastolic = diastolicNum;
+              if (pulse) {
+                const pulseNum = Number(pulse);
+                if (!Number.isFinite(pulseNum) || pulseNum <= 0) {
+                  setFormError("Enter a valid pulse");
+                  return;
+                }
+                data.pulse = pulseNum;
+              }
+              if (notes) data.notes = notes;
+            } else if (isWeight) {
               const weightNum = Number(main);
               if (!Number.isFinite(weightNum) || weightNum <= 0) {
                 setFormError("Enter a valid weight");

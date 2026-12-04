@@ -112,6 +112,49 @@ describe("calendar and tracking behavior", () => {
         data: { symptom: "Headache", level: 9 },
       }),
     ).toThrow();
+    expect(() =>
+      validateRow({
+        id: crypto.randomUUID(),
+        kind: "entry",
+        date: "2026-09-12",
+        category: "vitals",
+        revision: 0,
+        data: { systolic: 120 },
+      }),
+    ).toThrow();
+  });
+  test("blood pressure readings coerce string inputs and accept an optional, possibly blank, pulse", () => {
+    const withPulse = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "vitals",
+      revision: 0,
+      data: { systolic: "134", diastolic: "81", pulse: "74", time: "22:00" },
+    });
+    expect(withPulse.data).toMatchObject({
+      systolic: 134,
+      diastolic: 81,
+      pulse: 74,
+    });
+    const blankPulse = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "vitals",
+      revision: 0,
+      data: { systolic: "120", diastolic: "80", pulse: "" },
+    });
+    expect(blankPulse.data).toMatchObject({ systolic: 120, diastolic: 80 });
+    const noPulse = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "vitals",
+      revision: 0,
+      data: { systolic: "120", diastolic: "80" },
+    });
+    expect(noPulse.data.pulse).toBeUndefined();
   });
   test("a projection roundtrip does not write unchanged rows", () => {
     const rows = [
