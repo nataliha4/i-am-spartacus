@@ -489,22 +489,33 @@ export default () => {
           (!historyDateTo || d <= historyDateTo),
       )
       .sort();
+    // Every reading is its own point, not just the day's latest, since
+    // multiple readings in one day (e.g. before/after a meal) are the point.
     const labels = [];
     const systolicPoints = [];
     const diastolicPoints = [];
     dates.forEach((d) => {
       const dayVitals = entries[d] && entries[d].vitals;
-      if (dayVitals && dayVitals.length > 0) {
-        const latest = latestByTime(dayVitals);
-        labels.push(
-          parseLocalDate(d).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          }),
-        );
-        systolicPoints.push(Number(latest.systolic));
-        diastolicPoints.push(Number(latest.diastolic));
-      }
+      if (!dayVitals || dayVitals.length === 0) return;
+      const dateLabel = parseLocalDate(d).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      });
+      [...dayVitals]
+        .sort((a, b) =>
+          (a.time && a.time !== "No time set" ? a.time : "24:00").localeCompare(
+            b.time && b.time !== "No time set" ? b.time : "24:00",
+          ),
+        )
+        .forEach((entry) => {
+          const timeLabel =
+            entry.time && entry.time !== "No time set"
+              ? formatTime12h(entry.time)
+              : null;
+          labels.push(timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel);
+          systolicPoints.push(Number(entry.systolic));
+          diastolicPoints.push(Number(entry.diastolic));
+        });
     });
     if (bpChartInstanceRef.current) {
       bpChartInstanceRef.current.destroy();

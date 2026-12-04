@@ -923,6 +923,7 @@ function SharedTimeline({
               styles={styles}
               parseLocalDate={parseLocalDate}
               formatDateLocal={formatDateLocal}
+              formatTime12h={formatTime12h}
             />
           )}
 
