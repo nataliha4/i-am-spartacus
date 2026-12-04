@@ -89,6 +89,11 @@ export default function AddEntryCard({ model }) {
               icon: "🩺",
               label: "Blood Pressure",
             },
+            {
+              type: "sleep",
+              icon: "😴",
+              label: "Sleep",
+            },
           ].map((opt) => (
             <button
               key={opt.type}
@@ -710,6 +715,133 @@ export default function AddEntryCard({ model }) {
                   style={styles.button}
                 >
                   Log Blood Pressure
+                </button>
+                <button
+                  onClick={() => setAddEntryType(null)}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {addEntryType === "sleep" && (
+            <>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Total sleep (hours)</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g., 7.5"
+                  value={formData.sleepTotalHours}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      sleepTotalHours: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
+              <div style={styles.twoColumnForm}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Deep sleep (optional)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="e.g., 1.2"
+                    value={formData.sleepDeepHours}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepDeepHours: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>REM sleep (optional)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="e.g., 1.6"
+                    value={formData.sleepRemHours}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepRemHours: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              {!isViewingToday && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Time</label>
+                  <input
+                    type="time"
+                    value={formData.sleepTime}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepTime: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Notes (optional)</label>
+                <textarea
+                  placeholder="e.g., Nap after lunch"
+                  value={formData.sleepNotes}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      sleepNotes: e.target.value,
+                    })
+                  }
+                  style={styles.textarea}
+                />
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  onClick={async () => {
+                    const totalHours = Number(formData.sleepTotalHours);
+                    if (Number.isFinite(totalHours) && totalHours > 0) {
+                      const deepHours = Number(formData.sleepDeepHours);
+                      const remHours = Number(formData.sleepRemHours);
+                      if (
+                        !(await addEntry("sleep", {
+                          totalHours,
+                          deepHours:
+                            Number.isFinite(deepHours) && deepHours > 0
+                              ? deepHours
+                              : undefined,
+                          remHours:
+                            Number.isFinite(remHours) && remHours > 0
+                              ? remHours
+                              : undefined,
+                          notes: formData.sleepNotes,
+                          time: formData.sleepTime || getCurrentTimeHHMM(),
+                        }))
+                      )
+                        return false;
+                      setAddEntryType(null);
+                    }
+                  }}
+                  style={styles.button}
+                >
+                  Log Sleep
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}

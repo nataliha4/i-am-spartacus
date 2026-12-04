@@ -19,6 +19,7 @@ export const categories = [
   "medical",
   "weight",
   "vitals",
+  "sleep",
   "timezone",
 ] as const;
 /** Checklist key marking that today's weigh-in was skipped. */
@@ -145,6 +146,17 @@ const entrySchemas = {
       systolic: positive,
       diastolic: positive,
       pulse: z.union([positive, z.literal("")]).optional(),
+      time: optionalTime,
+      notes: text.optional(),
+      timestamp: text.optional(),
+      timezone: entryTimezone,
+    })
+    .strict(),
+  sleep: z
+    .object({
+      totalHours: positive,
+      deepHours: z.union([positive, z.literal("")]).optional(),
+      remHours: z.union([positive, z.literal("")]).optional(),
       time: optionalTime,
       notes: text.optional(),
       timestamp: text.optional(),

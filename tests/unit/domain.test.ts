@@ -122,6 +122,16 @@ describe("calendar and tracking behavior", () => {
         data: { systolic: 120 },
       }),
     ).toThrow();
+    expect(() =>
+      validateRow({
+        id: crypto.randomUUID(),
+        kind: "entry",
+        date: "2026-09-12",
+        category: "sleep",
+        revision: 0,
+        data: { deepHours: 1.5 },
+      }),
+    ).toThrow();
   });
   test("blood pressure readings coerce string inputs and accept an optional, possibly blank, pulse", () => {
     const withPulse = validateRow({
@@ -155,6 +165,40 @@ describe("calendar and tracking behavior", () => {
       data: { systolic: "120", diastolic: "80" },
     });
     expect(noPulse.data.pulse).toBeUndefined();
+  });
+  test("sleep readings coerce string hours and accept optional, possibly blank, deep/REM breakdowns", () => {
+    const withBreakdown = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "sleep",
+      revision: 0,
+      data: { totalHours: "7.5", deepHours: "1.2", remHours: "1.6" },
+    });
+    expect(withBreakdown.data).toMatchObject({
+      totalHours: 7.5,
+      deepHours: 1.2,
+      remHours: 1.6,
+    });
+    const blankBreakdown = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "sleep",
+      revision: 0,
+      data: { totalHours: "7.5", deepHours: "", remHours: "" },
+    });
+    expect(blankBreakdown.data).toMatchObject({ totalHours: 7.5 });
+    const noBreakdown = validateRow({
+      id: crypto.randomUUID(),
+      kind: "entry",
+      date: "2026-09-12",
+      category: "sleep",
+      revision: 0,
+      data: { totalHours: "7.5" },
+    });
+    expect(noBreakdown.data.deepHours).toBeUndefined();
+    expect(noBreakdown.data.remHours).toBeUndefined();
   });
   test("a projection roundtrip does not write unchanged rows", () => {
     const rows = [

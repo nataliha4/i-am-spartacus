@@ -76,6 +76,13 @@ export function historyItems(
       entry,
       `BP: ${entry.systolic}/${entry.diastolic}${entry.pulse ? ` · Pulse ${entry.pulse}` : ""}`,
     );
+  for (const entry of (day.sleep ?? []) as LegacyEntry[])
+    push(
+      "sleep",
+      "😴",
+      entry,
+      `Sleep: ${entry.totalHours}h${entry.deepHours ? ` · Deep ${entry.deepHours}h` : ""}${entry.remHours ? ` · REM ${entry.remHours}h` : ""}`,
+    );
   for (const entry of (day.fasting ?? []) as LegacyEntry[])
     push(
       "fasting",

@@ -66,6 +66,11 @@ export default () => {
     vitalsPulse: "",
     vitalsNotes: "",
     vitalsTime: "",
+    sleepTotalHours: "",
+    sleepDeepHours: "",
+    sleepRemHours: "",
+    sleepNotes: "",
+    sleepTime: "",
     medicalEvent: "",
     medicalNotes: "",
     medicalTime: "",
@@ -302,6 +307,11 @@ export default () => {
       vitalsPulse: "",
       vitalsNotes: "",
       vitalsTime: "",
+      sleepTotalHours: "",
+      sleepDeepHours: "",
+      sleepRemHours: "",
+      sleepNotes: "",
+      sleepTime: "",
       medicalEvent: "",
       medicalNotes: "",
       medicalTime: "",
@@ -370,6 +380,8 @@ export default () => {
   const weightChartInstanceRef = useRef(null);
   const bpChartRef = useRef(null);
   const bpChartInstanceRef = useRef(null);
+  const sleepChartRef = useRef(null);
+  const sleepChartInstanceRef = useRef(null);
   const fastingChartRef = useRef(null);
   const fastingChartInstanceRef = useRef(null);
   const planCompletionChartRef = useRef(null);
@@ -574,6 +586,123 @@ export default () => {
       if (bpChartInstanceRef.current) {
         bpChartInstanceRef.current.destroy();
         bpChartInstanceRef.current = null;
+      }
+    };
+  }, [Chart, activeTab, historyView, entries, historyDateFrom, historyDateTo]);
+  useEffect(() => {
+    if (!Chart || activeTab !== "history" || historyView !== "charts") return;
+    if (!sleepChartRef.current) return;
+    const dates = Object.keys(entries)
+      .filter(
+        (d) =>
+          (!historyDateFrom || d >= historyDateFrom) &&
+          (!historyDateTo || d <= historyDateTo),
+      )
+      .sort();
+    // Every reading is its own bar, not just the day's latest, so a nap
+    // shows up alongside that night's sleep instead of being collapsed.
+    const labels = [];
+    const totalPoints = [];
+    const deepPoints = [];
+    const remPoints = [];
+    dates.forEach((d) => {
+      const daySleep = entries[d] && entries[d].sleep;
+      if (!daySleep || daySleep.length === 0) return;
+      const dateLabel = parseLocalDate(d).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      });
+      [...daySleep]
+        .sort((a, b) =>
+          (a.time && a.time !== "No time set" ? a.time : "24:00").localeCompare(
+            b.time && b.time !== "No time set" ? b.time : "24:00",
+          ),
+        )
+        .forEach((entry) => {
+          const timeLabel =
+            entry.time && entry.time !== "No time set"
+              ? formatTime12h(entry.time)
+              : null;
+          labels.push(timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel);
+          totalPoints.push(Number(entry.totalHours));
+          deepPoints.push(entry.deepHours ? Number(entry.deepHours) : null);
+          remPoints.push(entry.remHours ? Number(entry.remHours) : null);
+        });
+    });
+    if (sleepChartInstanceRef.current) {
+      sleepChartInstanceRef.current.destroy();
+      sleepChartInstanceRef.current = null;
+    }
+    if (totalPoints.length === 0) return;
+    sleepChartInstanceRef.current = new Chart(sleepChartRef.current, {
+      data: {
+        labels,
+        datasets: [
+          {
+            type: "bar",
+            label: "Total Sleep",
+            data: totalPoints,
+            backgroundColor: "#5b6fa8",
+            // Drawn behind the Deep/REM points, which otherwise sit under
+            // the bar's opaque fill and vanish (lower order draws on top).
+            order: 2,
+          },
+          {
+            type: "line",
+            label: "Deep Sleep",
+            data: deepPoints,
+            borderColor: "#6c3483",
+            backgroundColor: "#6c3483",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#6c3483",
+            fill: false,
+            order: 1,
+          },
+          {
+            type: "line",
+            label: "REM Sleep",
+            data: remPoints,
+            borderColor: "#16a085",
+            backgroundColor: "#16a085",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#16a085",
+            fill: false,
+            order: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: true,
+            position: "bottom",
+          },
+        },
+        scales: {
+          y: {
+            ticks: {
+              callback: (v) => `${v}h`,
+            },
+          },
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 10,
+              maxRotation: 45,
+              minRotation: 0,
+            },
+          },
+        },
+      },
+    });
+    return () => {
+      if (sleepChartInstanceRef.current) {
+        sleepChartInstanceRef.current.destroy();
+        sleepChartInstanceRef.current = null;
       }
     };
   }, [Chart, activeTab, historyView, entries, historyDateFrom, historyDateTo]);
@@ -1225,6 +1354,18 @@ export default () => {
         addedBy: entry.addedByEmail || null,
       });
     });
+    (todayData.sleep || []).forEach((entry) => {
+      items.push({
+        id: "sleep-" + entry.id,
+        time: entry.time && entry.time !== "No time set" ? entry.time : null,
+        icon: "😴",
+        label: `Sleep: ${entry.totalHours}h${entry.deepHours ? ` · Deep ${entry.deepHours}h` : ""}${entry.remHours ? ` · REM ${entry.remHours}h` : ""}`,
+        detail: entry.notes || "",
+        category: "sleep",
+        entry: entry,
+        addedBy: entry.addedByEmail || null,
+      });
+    });
     (todayData.symptoms || []).forEach((entry) => {
       items.push({
         id: "symp-" + entry.id,
@@ -1456,6 +1597,8 @@ export default () => {
     weightChartInstanceRef,
     bpChartRef,
     bpChartInstanceRef,
+    sleepChartRef,
+    sleepChartInstanceRef,
     fastingChartRef,
     fastingChartInstanceRef,
     planCompletionChartRef,

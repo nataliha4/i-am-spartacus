@@ -472,6 +472,79 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("sleep readings save with optional deep/REM, chart, edit, move dates and delete", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Sleep/ }).click();
+  await page.getByPlaceholder("e.g., 7.5").fill("7.5");
+  await page.getByPlaceholder("e.g., 1.2").fill("1.2");
+  await page.getByPlaceholder("e.g., 1.6").fill("1.6");
+  await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(
+    timeline.getByText("Sleep: 7.5h · Deep 1.2h · REM 1.6h", { exact: true }),
+  ).toBeVisible();
+
+  // A nap with no deep/REM breakdown is also valid, and multiple sleep
+  // readings in one day (a nap alongside the night's sleep) both show up.
+  await page.getByRole("button", { name: /Sleep/ }).click();
+  await page.getByPlaceholder("e.g., 7.5").fill("1.2");
+  await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
+  await expect(
+    timeline.getByText("Sleep: 1.2h", { exact: true }),
+  ).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Charts/ }).click();
+  await expect(
+    page.getByText("😴 Sleep Duration", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+  await timeline.getByText("Sleep: 1.2h", { exact: true }).click();
+  await timeline.locator('input[type="number"]').first().fill("1.5");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    timeline.getByText("Sleep: 1.5h", { exact: true }),
+  ).toBeVisible();
+
+  // The Date field moves a sleep entry to a different day too.
+  await timeline.getByText("Sleep: 1.5h", { exact: true }).click();
+  await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await expect(
+    timeline.getByText("Sleep: 1.5h", { exact: true }),
+  ).toBeVisible();
+
+  await timeline.getByText("Sleep: 1.5h", { exact: true }).click();
+  await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(timeline.getByText("Sleep: 1.5h", { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.reload();
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const sleep = snapshot.rows.filter(
+    (row: { category: string }) => row.category === "sleep",
+  );
+  expect(sleep).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({
+        totalHours: 7.5,
+        deepHours: 1.2,
+        remHours: 1.6,
+      }),
+    }),
+  ]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("adding an entry while viewing a non-today date shows a clear warning", async ({
   page,
 }) => {

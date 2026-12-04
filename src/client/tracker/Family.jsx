@@ -18,6 +18,7 @@ const ENTRY_CATEGORIES = [
   { category: "medical", icon: "⛑️", label: "Visits" },
   { category: "weight", icon: "🎯", label: "Weight" },
   { category: "vitals", icon: "🩺", label: "Blood Pressure" },
+  { category: "sleep", icon: "😴", label: "Sleep" },
 ];
 
 export default function Family({ model }) {
@@ -346,6 +347,10 @@ const CATEGORY_FIELDS = {
     mainLabel: "Blood Pressure",
     hasNotes: true,
   },
+  sleep: {
+    mainLabel: "Sleep",
+    hasNotes: true,
+  },
 };
 
 function EntryForm({
@@ -362,8 +367,9 @@ function EntryForm({
   const config = CATEGORY_FIELDS[category];
   const isWeight = category === "weight";
   const isVitals = category === "vitals";
+  const isSleep = category === "sleep";
   const [main, setMain] = useState(
-    initial && !isVitals
+    initial && !isVitals && !isSleep
       ? isWeight
         ? String(weightInputValue(Number(initial.weight), weightUnit))
         : String(initial[config.main] ?? "")
@@ -387,6 +393,15 @@ function EntryForm({
   );
   const [pulse, setPulse] = useState(
     initial?.pulse != null ? String(initial.pulse) : "",
+  );
+  const [totalHours, setTotalHours] = useState(
+    initial?.totalHours != null ? String(initial.totalHours) : "",
+  );
+  const [deepHours, setDeepHours] = useState(
+    initial?.deepHours != null ? String(initial.deepHours) : "",
+  );
+  const [remHours, setRemHours] = useState(
+    initial?.remHours != null ? String(initial.remHours) : "",
   );
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initial?.time || "");
@@ -436,6 +451,44 @@ function EntryForm({
               onChange={(e) => setPulse(e.target.value)}
               style={styles.editInput}
             />
+          </div>
+        </>
+      ) : isSleep ? (
+        <>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Total sleep (hours)</label>
+            <input
+              type="number"
+              step="0.1"
+              value={totalHours}
+              placeholder="e.g., 7.5"
+              onChange={(e) => setTotalHours(e.target.value)}
+              style={styles.editInput}
+            />
+          </div>
+          <div style={styles.twoColumnForm}>
+            <div>
+              <label style={styles.label}>Deep sleep (optional)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={deepHours}
+                placeholder="e.g., 1.2"
+                onChange={(e) => setDeepHours(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+            <div>
+              <label style={styles.label}>REM sleep (optional)</label>
+              <input
+                type="number"
+                step="0.1"
+                value={remHours}
+                placeholder="e.g., 1.6"
+                onChange={(e) => setRemHours(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
           </div>
         </>
       ) : (
@@ -551,6 +604,30 @@ function EntryForm({
                   return;
                 }
                 data.pulse = pulseNum;
+              }
+              if (notes) data.notes = notes;
+            } else if (isSleep) {
+              const totalHoursNum = Number(totalHours);
+              if (!Number.isFinite(totalHoursNum) || totalHoursNum <= 0) {
+                setFormError("Enter a valid total sleep time");
+                return;
+              }
+              data.totalHours = totalHoursNum;
+              if (deepHours) {
+                const deepHoursNum = Number(deepHours);
+                if (!Number.isFinite(deepHoursNum) || deepHoursNum <= 0) {
+                  setFormError("Enter a valid deep sleep time");
+                  return;
+                }
+                data.deepHours = deepHoursNum;
+              }
+              if (remHours) {
+                const remHoursNum = Number(remHours);
+                if (!Number.isFinite(remHoursNum) || remHoursNum <= 0) {
+                  setFormError("Enter a valid REM sleep time");
+                  return;
+                }
+                data.remHours = remHoursNum;
               }
               if (notes) data.notes = notes;
             } else if (isWeight) {

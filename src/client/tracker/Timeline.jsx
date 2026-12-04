@@ -888,6 +888,138 @@ export default function Timeline({ model }) {
                         />
                       </>
                     )}
+                    {item.category === "sleep" && (
+                      <>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Total sleep (hours)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.1"
+                          value={editData.totalHours}
+                          onChange={(e) =>
+                            setEditData({
+                              ...editData,
+                              totalHours: e.target.value,
+                            })
+                          }
+                          style={styles.editInput}
+                        />
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Deep sleep (optional)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={editData.deepHours || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  deepHours: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              REM sleep (optional)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={editData.remHours || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  remHours: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Date
+                            </label>
+                            <input
+                              type="date"
+                              value={model.editDate}
+                              onChange={(e) =>
+                                model.setEditDate(e.target.value)
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Time
+                            </label>
+                            <input
+                              type="time"
+                              value={editData.time || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  time: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Notes
+                        </label>
+                        <textarea
+                          value={editData.notes || ""}
+                          onChange={(e) =>
+                            setEditData({
+                              ...editData,
+                              notes: e.target.value,
+                            })
+                          }
+                          style={{
+                            ...styles.editInput,
+                            minHeight: "60px",
+                          }}
+                        />
+                      </>
+                    )}
                     <div
                       style={{
                         display: "flex",

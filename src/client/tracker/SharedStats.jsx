@@ -35,6 +35,8 @@ export default function SharedStats({
   const weightChartInstanceRef = useRef(null);
   const bpChartRef = useRef(null);
   const bpChartInstanceRef = useRef(null);
+  const sleepChartRef = useRef(null);
+  const sleepChartInstanceRef = useRef(null);
   const fastingChartRef = useRef(null);
   const fastingChartInstanceRef = useRef(null);
 
@@ -211,6 +213,108 @@ export default function SharedStats({
   }, [Chart, entries, dateFrom, dateTo]);
 
   useEffect(() => {
+    if (!Chart || !sleepChartRef.current) return;
+    const dates = Object.keys(entries).filter(inRange).sort();
+    // Every reading is its own bar, not just the day's latest, so a nap
+    // shows up alongside that night's sleep instead of being collapsed.
+    const labels = [];
+    const totalPoints = [];
+    const deepPoints = [];
+    const remPoints = [];
+    dates.forEach((d) => {
+      const daySleep = entries[d] && entries[d].sleep;
+      if (!daySleep || daySleep.length === 0) return;
+      const dateLabel = parseLocalDate(d).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+      });
+      [...daySleep]
+        .sort((a, b) =>
+          (a.time && a.time !== "No time set" ? a.time : "24:00").localeCompare(
+            b.time && b.time !== "No time set" ? b.time : "24:00",
+          ),
+        )
+        .forEach((entry) => {
+          const timeLabel =
+            entry.time && entry.time !== "No time set"
+              ? formatTime12h(entry.time)
+              : null;
+          labels.push(timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel);
+          totalPoints.push(Number(entry.totalHours));
+          deepPoints.push(entry.deepHours ? Number(entry.deepHours) : null);
+          remPoints.push(entry.remHours ? Number(entry.remHours) : null);
+        });
+    });
+    if (sleepChartInstanceRef.current) {
+      sleepChartInstanceRef.current.destroy();
+      sleepChartInstanceRef.current = null;
+    }
+    if (totalPoints.length === 0) return;
+    sleepChartInstanceRef.current = new Chart(sleepChartRef.current, {
+      data: {
+        labels,
+        datasets: [
+          {
+            type: "bar",
+            label: "Total Sleep",
+            data: totalPoints,
+            backgroundColor: "#5b6fa8",
+            // Drawn behind the Deep/REM points, which otherwise sit under
+            // the bar's opaque fill and vanish (lower order draws on top).
+            order: 2,
+          },
+          {
+            type: "line",
+            label: "Deep Sleep",
+            data: deepPoints,
+            borderColor: "#6c3483",
+            backgroundColor: "#6c3483",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#6c3483",
+            fill: false,
+            order: 1,
+          },
+          {
+            type: "line",
+            label: "REM Sleep",
+            data: remPoints,
+            borderColor: "#16a085",
+            backgroundColor: "#16a085",
+            tension: 0.3,
+            pointRadius: 4,
+            pointBackgroundColor: "#16a085",
+            fill: false,
+            order: 1,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: "bottom" } },
+        scales: {
+          y: { ticks: { callback: (v) => `${v}h` } },
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 10,
+              maxRotation: 45,
+              minRotation: 0,
+            },
+          },
+        },
+      },
+    });
+    return () => {
+      if (sleepChartInstanceRef.current) {
+        sleepChartInstanceRef.current.destroy();
+        sleepChartInstanceRef.current = null;
+      }
+    };
+  }, [Chart, entries, dateFrom, dateTo]);
+
+  useEffect(() => {
     if (appSettings.hideFastingCard) return;
     if (!Chart || !fastingChartRef.current) return;
     const dates = Object.keys(entries).filter(inRange).sort();
@@ -305,6 +409,11 @@ export default function SharedStats({
     const v = entries[d] && entries[d].vitals;
     return v && v.length > 0;
   });
+  const hasSleepData = Object.keys(entries).some((d) => {
+    if (!inRange(d)) return false;
+    const s = entries[d] && entries[d].sleep;
+    return s && s.length > 0;
+  });
   const hasFastingData = Object.keys(entries).some((d) => {
     if (!inRange(d)) return false;
     const f = entries[d] && entries[d].fasting;
@@ -367,6 +476,19 @@ export default function SharedStats({
         ) : (
           <div style={styles.emptyState}>
             No blood pressure entries in this date range yet.
+          </div>
+        )}
+      </div>
+
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>😴 Sleep Duration</div>
+        {hasSleepData ? (
+          <div style={{ position: "relative", height: "280px" }}>
+            <canvas ref={sleepChartRef}></canvas>
+          </div>
+        ) : (
+          <div style={styles.emptyState}>
+            No sleep entries in this date range yet.
           </div>
         )}
       </div>

@@ -12,11 +12,23 @@ test("history is chronological with untimed entries last and filtering applied",
       { id: "4", systolic: 120, diastolic: 80, pulse: 65, time: "08:00" },
       { id: "5", systolic: 134, diastolic: 81, time: "22:00" },
     ],
+    sleep: [
+      {
+        id: "6",
+        totalHours: 7.5,
+        deepHours: 1.2,
+        remHours: 1.6,
+        time: "06:30",
+      },
+      { id: "7", totalHours: 1.2, time: "14:00" },
+    ],
   };
   expect(historyItems(day, []).map((item) => item.label)).toEqual([
+    "Sleep: 7.5h · Deep 1.2h · REM 1.6h",
     "BP: 120/80 · Pulse 65",
     "Headache — Level 3/5",
     "Lunch",
+    "Sleep: 1.2h",
     "BP: 134/81",
     "Untimed",
   ]);
