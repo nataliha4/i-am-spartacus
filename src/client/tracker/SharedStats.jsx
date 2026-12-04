@@ -454,18 +454,20 @@ export default function SharedStats({
         </div>
       </div>
 
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>⚖️ Weight Trend</div>
-        {hasWeightData ? (
-          <div style={{ position: "relative", height: "280px" }}>
-            <canvas ref={weightChartRef}></canvas>
-          </div>
-        ) : (
-          <div style={styles.emptyState}>
-            No weight entries in this date range yet.
-          </div>
-        )}
-      </div>
+      {!appSettings.hideWeightCard && (
+        <div style={styles.card}>
+          <div style={styles.cardTitle}>⚖️ Weight Trend</div>
+          {hasWeightData ? (
+            <div style={{ position: "relative", height: "280px" }}>
+              <canvas ref={weightChartRef}></canvas>
+            </div>
+          ) : (
+            <div style={styles.emptyState}>
+              No weight entries in this date range yet.
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={styles.card}>
         <div style={styles.cardTitle}>🩺 Blood Pressure Trend</div>

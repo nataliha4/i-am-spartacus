@@ -608,34 +608,68 @@ test("switching to lbs converts target and logged weight for storage and back fo
   ).toBeVisible();
 });
 
-test("hiding the Fasting card removes it from the Dashboard until re-shown", async ({
-  page,
-}) => {
-  await login(page, await createAccount());
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByText("⏳ Fasting", { exact: true })).toBeVisible();
+for (const target of [
+  {
+    cardId: "#fasting-goal-card",
+    dashboardText: "⏳ Fasting",
+    historyFilterName: /Fasting/,
+    chartTitle: "⏳ Fasting Duration",
+  },
+  {
+    cardId: "#target-weight-card",
+    dashboardText: "⚖️ Weight",
+    historyFilterName: /Weight/,
+    chartTitle: "⚖️ Weight Trend",
+  },
+]) {
+  test(`"Do not track" removes ${target.dashboardText} from the Dashboard, History filter and chart until re-shown`, async ({
+    page,
+  }) => {
+    await login(page, await createAccount());
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await expect(
+      page.getByText(target.dashboardText, { exact: true }),
+    ).toBeVisible();
 
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Hide the Fasting card on my Dashboard").check();
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
-    .click();
-  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.locator(target.cardId).getByLabel("Do not track").check();
+    await page
+      .getByRole("button", { name: "Save weight and fasting settings" })
+      .click();
+    await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByText("⏳ Fasting", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await expect(
+      page.getByText(target.dashboardText, { exact: true }),
+    ).toHaveCount(0);
 
-  await page.reload();
-  await expect(page.getByText("⏳ Fasting", { exact: true })).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Stats and History", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: target.historyFilterName }),
+    ).toHaveCount(0);
+    await page.getByRole("button", { name: /Charts/ }).click();
+    await expect(
+      page.getByText(target.chartTitle, { exact: true }),
+    ).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Hide the Fasting card on my Dashboard").uncheck();
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
-    .click();
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByText("⏳ Fasting", { exact: true })).toBeVisible();
-});
+    await page.reload();
+    await expect(
+      page.getByText(target.dashboardText, { exact: true }),
+    ).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.locator(target.cardId).getByLabel("Do not track").uncheck();
+    await page
+      .getByRole("button", { name: "Save weight and fasting settings" })
+      .click();
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await expect(
+      page.getByText(target.dashboardText, { exact: true }),
+    ).toBeVisible();
+  });
+}
 
 for (const schedule of [
   {

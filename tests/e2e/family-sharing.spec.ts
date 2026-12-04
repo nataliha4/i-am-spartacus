@@ -329,7 +329,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorContext.close();
 });
 
-test("Stats hides the Fasting chart when the owner has hidden their Fasting card", async ({
+test('Stats hides the Weight/Fasting charts when the owner has set them to "Do not track"', async ({
   page,
   context,
 }) => {
@@ -338,7 +338,8 @@ test("Stats hides the Fasting chart when the owner has hidden their Fasting card
 
   await login(page, ownerEmail);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByLabel("Hide the Fasting card on my Dashboard").check();
+  await page.locator("#fasting-goal-card").getByLabel("Do not track").check();
+  await page.locator("#target-weight-card").getByLabel("Do not track").check();
   await page
     .getByRole("button", { name: "Save weight and fasting settings" })
     .click();
@@ -364,7 +365,7 @@ test("Stats hides the Fasting chart when the owner has hidden their Fasting card
     .click();
   await viewerPage.getByText(ownerEmail, { exact: true }).click();
   await viewerPage.getByRole("button", { name: "📊 Stats" }).click();
-  await expect(viewerPage.getByText("⚖️ Weight Trend")).toBeVisible();
+  await expect(viewerPage.getByText("⚖️ Weight Trend")).toHaveCount(0);
   await expect(viewerPage.getByText("⏳ Fasting Duration")).toHaveCount(0);
 
   await viewerContext.close();

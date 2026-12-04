@@ -75,7 +75,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   };
   return (
     <div style={styles.content}>
-      <div style={styles.card}>
+      <div id="target-weight-card" style={styles.card}>
         <div style={styles.cardTitle}>⚖️ Target Weight</div>
         <div style={styles.twoColumnForm}>
           <div style={styles.formGroup}>
@@ -125,6 +125,36 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             </select>
           </div>
         </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            marginTop: "0.75rem",
+            marginBottom: "0.75rem",
+          }}
+        >
+          <input
+            id="settings-hide-weight-card"
+            type="checkbox"
+            checked={!!appSettings.hideWeightCard}
+            onChange={async (e) => {
+              if (
+                !(await setAppSettings({
+                  ...appSettings,
+                  hideWeightCard: e.target.checked,
+                }))
+              )
+                return false;
+            }}
+          />
+          <label
+            htmlFor="settings-hide-weight-card"
+            style={{ fontSize: "14px" }}
+          >
+            Do not track
+          </label>
+        </div>
         {settingsSavedFlash === "targetWeight" && (
           <div
             style={{
@@ -148,7 +178,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         </div>
       </div>
 
-      <div style={styles.card}>
+      <div id="fasting-goal-card" style={styles.card}>
         <div style={styles.cardTitle}>⏳ Fasting Goal</div>
         <div style={styles.twoColumnForm}>
           <div style={styles.formGroup}>
@@ -214,17 +244,8 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             htmlFor="settings-hide-fasting-card"
             style={{ fontSize: "14px" }}
           >
-            Hide the Fasting card on my Dashboard
+            Do not track
           </label>
-        </div>
-        <div
-          style={{
-            fontSize: "13px",
-            color: "#666",
-          }}
-        >
-          Goal hours sets when "✅ Goal met" shows. Daily start time drives the
-          "Next fast starts at..." prediction on the Dashboard.
         </div>
       </div>
 

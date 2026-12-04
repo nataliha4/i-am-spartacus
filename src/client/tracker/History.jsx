@@ -138,7 +138,7 @@ export default function History({ model }) {
                   icon: "⛑️",
                   label: "Visits",
                 },
-                {
+                !appSettings.hideWeightCard && {
                   type: "weight",
                   icon: "⚖️",
                   label: "Weight",
@@ -153,65 +153,67 @@ export default function History({ model }) {
                   icon: "😴",
                   label: "Sleep",
                 },
-                {
+                !appSettings.hideFastingCard && {
                   type: "fasting",
                   icon: "⏳",
                   label: "Fasting",
                 },
-              ].map((opt) => {
-                const selected = historyTypeFilters.includes(opt.type);
-                return (
-                  <button
-                    key={opt.type}
-                    onClick={() => {
-                      setHistoryTypeFilters((prev) =>
-                        selected
-                          ? prev.filter((t) => t !== opt.type)
-                          : [...prev, opt.type],
-                      );
-                    }}
-                    style={{
-                      border: 0,
-                      padding: 0,
-                      background: "transparent",
-                      textAlign: "inherit",
-                      ...{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        gap: "0.3rem",
-                        padding: "0.75rem 0.4rem",
-                        border: selected
-                          ? "2px solid #333"
-                          : "2px solid #e0e0e0",
-                        backgroundColor: selected ? "#333" : "#fff",
-                        borderRadius: "8px",
-                        cursor: "pointer",
-                        minWidth: "68px",
-                        flex: "1 1 68px",
-                      },
-                    }}
-                    type="button"
-                  >
-                    <div
-                      style={{
-                        fontSize: "22px",
+              ]
+                .filter(Boolean)
+                .map((opt) => {
+                  const selected = historyTypeFilters.includes(opt.type);
+                  return (
+                    <button
+                      key={opt.type}
+                      onClick={() => {
+                        setHistoryTypeFilters((prev) =>
+                          selected
+                            ? prev.filter((t) => t !== opt.type)
+                            : [...prev, opt.type],
+                        );
                       }}
-                    >
-                      {opt.icon}
-                    </div>
-                    <div
                       style={{
-                        fontSize: "11px",
-                        fontWeight: "600",
-                        color: selected ? "#fff" : "#333",
+                        border: 0,
+                        padding: 0,
+                        background: "transparent",
+                        textAlign: "inherit",
+                        ...{
+                          display: "flex",
+                          flexDirection: "column",
+                          alignItems: "center",
+                          gap: "0.3rem",
+                          padding: "0.75rem 0.4rem",
+                          border: selected
+                            ? "2px solid #333"
+                            : "2px solid #e0e0e0",
+                          backgroundColor: selected ? "#333" : "#fff",
+                          borderRadius: "8px",
+                          cursor: "pointer",
+                          minWidth: "68px",
+                          flex: "1 1 68px",
+                        },
                       }}
+                      type="button"
                     >
-                      {opt.label}
-                    </div>
-                  </button>
-                );
-              })}
+                      <div
+                        style={{
+                          fontSize: "22px",
+                        }}
+                      >
+                        {opt.icon}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "11px",
+                          fontWeight: "600",
+                          color: selected ? "#fff" : "#333",
+                        }}
+                      >
+                        {opt.label}
+                      </div>
+                    </button>
+                  );
+                })}
             </div>
           </div>
         )}
@@ -396,7 +398,7 @@ export default function History({ model }) {
           );
         })()}
 
-      {historyView === "charts" && (
+      {historyView === "charts" && !appSettings.hideWeightCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>⚖️ Weight Trend</div>
           {(() => {
@@ -489,7 +491,7 @@ export default function History({ model }) {
         </div>
       )}
 
-      {historyView === "charts" && (
+      {historyView === "charts" && !appSettings.hideFastingCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>⏳ Fasting Duration</div>
           {(() => {
