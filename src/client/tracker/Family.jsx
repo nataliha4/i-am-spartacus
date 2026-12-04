@@ -732,8 +732,21 @@ function SharedTimeline({
           state.appSettings.weightUnit || "kg",
         )
       : [];
-  const isOwnerToday =
-    state && date && date === localDate(Date.now(), state.appSettings.timezone);
+  const today = state
+    ? localDate(Date.now(), state.appSettings.timezone)
+    : null;
+  const isOwnerToday = Boolean(state && date && date === today);
+  const relativeDayLabel = (() => {
+    if (!date || !today || isOwnerToday) return null;
+    const [dy, dm, dd] = date.split("-").map(Number);
+    const [ty, tm, td] = today.split("-").map(Number);
+    const diff = Math.round(
+      (Date.UTC(dy, dm - 1, dd) - Date.UTC(ty, tm - 1, td)) / 86400000,
+    );
+    if (diff === -1) return "Yesterday";
+    if (diff === 1) return "Tomorrow";
+    return diff < 0 ? `${Math.abs(diff)} days ago` : `${diff} days from now`;
+  })();
 
   async function saveEntry(category, data, existing, entryDate = date) {
     setBusy(true);
@@ -853,7 +866,7 @@ function SharedTimeline({
                 alignItems: "center",
                 justifyContent: "center",
                 gap: "0.5rem",
-                marginBottom: "1.5rem",
+                marginBottom: relativeDayLabel ? "0.4rem" : "1.5rem",
               }}
             >
               <button
@@ -885,6 +898,19 @@ function SharedTimeline({
               </button>
             </div>
           )}
+          {sharedView === "timeline" && relativeDayLabel && (
+            <div
+              style={{
+                textAlign: "center",
+                color: "#856404",
+                fontSize: "13px",
+                fontWeight: "600",
+                marginBottom: "1.25rem",
+              }}
+            >
+              {relativeDayLabel}
+            </div>
+          )}
           {actionError && sharedView === "timeline" && (
             <p role="alert" style={{ color: "#e74c3c" }}>
               {actionError}
@@ -892,8 +918,8 @@ function SharedTimeline({
           )}
 
           {sharedView === "timeline" &&
+            isOwnerToday &&
             (() => {
-              const today = localDate(Date.now(), state.appSettings.timezone);
               const todayData = state.entries[today] || {};
               const isDone = (key) =>
                 (todayData.dueDismissed || []).includes(key);

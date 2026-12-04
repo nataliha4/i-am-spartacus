@@ -224,7 +224,10 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await expect(
     editorPage.getByText("This will be added to Jan 2, 2020, not today."),
   ).toBeVisible();
+  // A relative-day label makes it obvious at a glance this isn't today.
+  await expect(editorPage.getByText(/days ago/)).toBeVisible();
   await editorPage.getByLabel("Viewed date").fill(ownerToday);
+  await expect(editorPage.getByText(/days ago/)).toHaveCount(0);
 
   // Editor edits the entry they added.
   await editorPage.getByText("Magnesium").click();
@@ -411,6 +414,16 @@ test("shared Timeline shows the owner's Upcoming recurring items, color-coded by
   await expect(viewerPage.getByText("🔔 Upcoming")).toBeVisible();
   await expect(viewerPage.getByText("Levadopa")).toBeVisible();
   await expect(viewerPage.getByText(/Due now/)).toBeVisible();
+
+  // The Upcoming card only makes sense for today; it's gone on a past date.
+  await viewerPage.locator('input[type="date"]').fill("2020-01-02");
+  await expect(viewerPage.getByText("🔔 Upcoming")).toHaveCount(0);
+  // Restore today before the rest of the test continues.
+  await viewerPage.reload();
+  await viewerPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await viewerPage.getByText(ownerEmail, { exact: true }).click();
 
   // Once the owner marks it done, it drops off the shared Upcoming card too.
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
