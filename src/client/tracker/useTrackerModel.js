@@ -75,8 +75,10 @@ export default () => {
     vitalsTime: "",
     sleepHours: "",
     sleepMinutes: "",
-    sleepDeepHours: "",
-    sleepRemHours: "",
+    sleepDeepHoursH: "",
+    sleepDeepHoursM: "",
+    sleepRemHoursH: "",
+    sleepRemHoursM: "",
     sleepNotes: "",
     sleepTime: "",
     medicalEvent: "",
@@ -317,8 +319,10 @@ export default () => {
       vitalsTime: "",
       sleepHours: "",
       sleepMinutes: "",
-      sleepDeepHours: "",
-      sleepRemHours: "",
+      sleepDeepHoursH: "",
+      sleepDeepHoursM: "",
+      sleepRemHoursH: "",
+      sleepRemHoursM: "",
       sleepNotes: "",
       sleepTime: "",
       medicalEvent: "",
@@ -1000,15 +1004,20 @@ export default () => {
               : entry.target,
           }
         : {}),
-      // Total sleep is stored as decimal hours but edited as hours/minutes.
+      // Sleep durations are stored as decimal hours but edited as
+      // hours/minutes.
       ...(category === "sleep"
         ? (() => {
-            const { hours, minutes } = decimalToHoursMinutes(
-              Number(entry.totalHours),
-            );
+            const total = decimalToHoursMinutes(Number(entry.totalHours));
+            const deep = decimalToHoursMinutes(Number(entry.deepHours) || 0);
+            const rem = decimalToHoursMinutes(Number(entry.remHours) || 0);
             return {
-              totalHoursH: String(hours),
-              totalHoursM: String(minutes),
+              totalHoursH: String(total.hours),
+              totalHoursM: String(total.minutes),
+              deepHoursH: entry.deepHours ? String(deep.hours) : "",
+              deepHoursM: entry.deepHours ? String(deep.minutes) : "",
+              remHoursH: entry.remHours ? String(rem.hours) : "",
+              remHoursM: entry.remHours ? String(rem.minutes) : "",
             };
           })()
         : {}),
@@ -1071,17 +1080,33 @@ export default () => {
               }
             : {}),
           ...(category === "sleep"
-            ? {
-                totalHours: hoursMinutesToDecimal(
-                  Number(editData.totalHoursH) || 0,
-                  Number(editData.totalHoursM) || 0,
-                ),
-              }
+            ? (() => {
+                const deepHours = hoursMinutesToDecimal(
+                  Number(editData.deepHoursH) || 0,
+                  Number(editData.deepHoursM) || 0,
+                );
+                const remHours = hoursMinutesToDecimal(
+                  Number(editData.remHoursH) || 0,
+                  Number(editData.remHoursM) || 0,
+                );
+                return {
+                  totalHours: hoursMinutesToDecimal(
+                    Number(editData.totalHoursH) || 0,
+                    Number(editData.totalHoursM) || 0,
+                  ),
+                  deepHours: deepHours > 0 ? deepHours : undefined,
+                  remHours: remHours > 0 ? remHours : undefined,
+                };
+              })()
             : {}),
         };
         if (category === "sleep") {
           delete updated.totalHoursH;
           delete updated.totalHoursM;
+          delete updated.deepHoursH;
+          delete updated.deepHoursM;
+          delete updated.remHoursH;
+          delete updated.remHoursM;
         }
         if (targetDate === editSourceDate)
           return {

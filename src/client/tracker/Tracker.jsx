@@ -31,7 +31,12 @@ export default function Tracker({ email, onLogout, onDeleted }) {
         style={
           viewing
             ? { ...styles.header, padding: "0.6rem", marginBottom: "1rem" }
-            : styles.header
+            : {
+                ...styles.header,
+                paddingTop: "1.1rem",
+                paddingBottom: "1.1rem",
+                marginBottom: "1.5rem",
+              }
         }
       >
         {viewing ? (
@@ -43,10 +48,10 @@ export default function Tracker({ email, onLogout, onDeleted }) {
               cursor: "pointer",
             }}
           >
-            <h1 style={styles.title}>💪 I AM SPARTACUS 💪</h1>
-            <p style={styles.subtitle}>
-              My Daily Tracker for Health and Activity
-            </p>
+            <h1 style={{ ...styles.title, fontSize: "22px" }}>
+              💪 I AM SPARTACUS 💪
+            </h1>
+            <p style={styles.subtitle}>Logged in as: {email}</p>
           </div>
         )}
       </div>

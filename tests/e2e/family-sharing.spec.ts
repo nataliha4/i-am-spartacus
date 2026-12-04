@@ -264,7 +264,8 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage.getByRole("button", { name: "😴 Sleep" }).click();
   await editorPage.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
   await editorPage.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
-  await editorPage.getByPlaceholder("e.g., 1.2").fill("1.2");
+  await editorPage.getByPlaceholder("e.g., 0", { exact: true }).fill("1");
+  await editorPage.getByPlaceholder("e.g., 56", { exact: true }).fill("12");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editorPage.getByText("Sleep: 7.5h · Deep 1.2h")).toBeVisible();
 
@@ -340,10 +341,14 @@ test('Stats hides the Weight/Fasting charts when the owner has set them to "Do n
 
   await login(page, ownerEmail);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.locator("#fasting-goal-card").getByLabel("Do not track").check();
-  await page.locator("#target-weight-card").getByLabel("Do not track").check();
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  const fastingGoalCard = page.locator("#fasting-goal-card");
+  const targetWeightCard = page.locator("#target-weight-card");
+  await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
+  await fastingGoalCard.getByLabel("Do not track").check();
+  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
+  await targetWeightCard.getByLabel("Do not track").check();
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
 
@@ -386,7 +391,7 @@ test("shared Timeline shows the owner's Upcoming recurring items, color-coded by
     now.getMinutes(),
   ).padStart(2, "0")}`;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  // The Add Recurring Pills form is already open since there's nothing yet.
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
   await addPillsCard.locator('input[type="time"]').fill(dueTime);
@@ -455,6 +460,7 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
     now.getMinutes(),
   ).padStart(2, "0")}`;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
   await addPillsCard.locator('input[type="time"]').fill(dueTime);

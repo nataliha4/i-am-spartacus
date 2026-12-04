@@ -409,11 +409,25 @@ function EntryForm({
   const [totalHoursM, setTotalHoursM] = useState(
     initialSleep ? String(initialSleep.minutes) : "",
   );
-  const [deepHours, setDeepHours] = useState(
-    initial?.deepHours != null ? String(initial.deepHours) : "",
+  const initialDeep =
+    initial?.deepHours != null
+      ? decimalToHoursMinutes(Number(initial.deepHours))
+      : null;
+  const [deepHoursH, setDeepHoursH] = useState(
+    initialDeep ? String(initialDeep.hours) : "",
   );
-  const [remHours, setRemHours] = useState(
-    initial?.remHours != null ? String(initial.remHours) : "",
+  const [deepHoursM, setDeepHoursM] = useState(
+    initialDeep ? String(initialDeep.minutes) : "",
+  );
+  const initialRem =
+    initial?.remHours != null
+      ? decimalToHoursMinutes(Number(initial.remHours))
+      : null;
+  const [remHoursH, setRemHoursH] = useState(
+    initialRem ? String(initialRem.hours) : "",
+  );
+  const [remHoursM, setRemHoursM] = useState(
+    initialRem ? String(initialRem.minutes) : "",
   );
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initial?.time || "");
@@ -491,24 +505,44 @@ function EntryForm({
           </div>
           <div style={styles.twoColumnForm}>
             <div>
-              <label style={styles.label}>Deep sleep (optional)</label>
+              <label style={styles.label}>Deep sleep — hours (optional)</label>
               <input
                 type="number"
-                step="0.1"
-                value={deepHours}
-                placeholder="e.g., 1.2"
-                onChange={(e) => setDeepHours(e.target.value)}
+                value={deepHoursH}
+                placeholder="e.g., 0"
+                onChange={(e) => setDeepHoursH(e.target.value)}
                 style={styles.editInput}
               />
             </div>
             <div>
-              <label style={styles.label}>REM sleep (optional)</label>
+              <label style={styles.label}>Minutes</label>
               <input
                 type="number"
-                step="0.1"
-                value={remHours}
-                placeholder="e.g., 1.6"
-                onChange={(e) => setRemHours(e.target.value)}
+                value={deepHoursM}
+                placeholder="e.g., 56"
+                onChange={(e) => setDeepHoursM(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+          </div>
+          <div style={styles.twoColumnForm}>
+            <div>
+              <label style={styles.label}>REM sleep — hours (optional)</label>
+              <input
+                type="number"
+                value={remHoursH}
+                placeholder="e.g., 1"
+                onChange={(e) => setRemHoursH(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+            <div>
+              <label style={styles.label}>Minutes</label>
+              <input
+                type="number"
+                value={remHoursM}
+                placeholder="e.g., 9"
+                onChange={(e) => setRemHoursM(e.target.value)}
                 style={styles.editInput}
               />
             </div>
@@ -639,22 +673,16 @@ function EntryForm({
                 return;
               }
               data.totalHours = totalHoursNum;
-              if (deepHours) {
-                const deepHoursNum = Number(deepHours);
-                if (!Number.isFinite(deepHoursNum) || deepHoursNum <= 0) {
-                  setFormError("Enter a valid deep sleep time");
-                  return;
-                }
-                data.deepHours = deepHoursNum;
-              }
-              if (remHours) {
-                const remHoursNum = Number(remHours);
-                if (!Number.isFinite(remHoursNum) || remHoursNum <= 0) {
-                  setFormError("Enter a valid REM sleep time");
-                  return;
-                }
-                data.remHours = remHoursNum;
-              }
+              const deepHoursNum = hoursMinutesToDecimal(
+                Number(deepHoursH) || 0,
+                Number(deepHoursM) || 0,
+              );
+              if (deepHoursNum > 0) data.deepHours = deepHoursNum;
+              const remHoursNum = hoursMinutesToDecimal(
+                Number(remHoursH) || 0,
+                Number(remHoursM) || 0,
+              );
+              if (remHoursNum > 0) data.remHours = remHoursNum;
               if (notes) data.notes = notes;
             } else if (isWeight) {
               const weightNum = Number(main);

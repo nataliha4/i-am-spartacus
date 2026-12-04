@@ -51,7 +51,6 @@ export default function Plan({ model }) {
               type: "gym",
             })),
         ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
-        if (planItems.length === 0) return null;
         const isToday =
           currentDate === localDate(Date.now(), appSettings.timezone);
         const title = isToday
@@ -60,6 +59,11 @@ export default function Plan({ model }) {
         return (
           <div style={styles.card}>
             <div style={styles.cardTitle}>{title}</div>
+            {planItems.length === 0 && (
+              <div style={styles.emptyState}>
+                No recurring activities scheduled for today.
+              </div>
+            )}
             <div>
               {planItems.map(({ item, type }) => {
                 const isSupp = type === "supplement";

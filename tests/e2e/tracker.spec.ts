@@ -57,6 +57,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     page.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("👤 Account", { exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("America/New_York");
   await page.getByLabel("Choose export JSON").setInputFiles({
     name: "legacy.json",
@@ -91,14 +92,17 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await page.getByRole("button", { name: /Charts/ }).click();
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const targetWeightCard = page.locator("#target-weight-card");
+  await targetWeightCard.getByText("⚖️ Target Weight").click();
   await page.getByPlaceholder("e.g., 70").fill("69");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+  await targetWeightCard.getByText("Target: 69").click();
   await page.getByPlaceholder("e.g., 70").fill("68");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
@@ -145,6 +149,44 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     page.getByText("Offline — connect to save changes."),
   ).not.toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("a fresh account shows collapsed cards and empty states, not blank screens or auto-opened forms", async ({
+  page,
+}) => {
+  const email = await createAccount();
+  await login(page, email);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.getByText(`Logged in as: ${email}`)).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await expect(
+    page.getByText("No recurring activities scheduled for today."),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(
+    page.locator("#target-weight-card").getByText("Not set"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Used automatically when you log your weight, and shown on the Dashboard.",
+    ),
+  ).toHaveCount(0);
+
+  await expect(page.getByText("No recurring pills yet.")).toBeVisible();
+  await expect(page.locator("#add-recurring-pills-card")).toHaveCount(0);
+  await expect(page.getByText("No physical activities yet.")).toBeVisible();
+
+  // The Account card is collapsed behind its heading by default.
+  await expect(page.getByLabel("Tracker timezone")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toHaveCount(0);
+  await page.getByText("👤 Account", { exact: true }).click();
+  await expect(page.getByLabel("Tracker timezone")).toBeVisible();
 });
 
 test("symptoms save, edit, and move dates without duplicating date in their data", async ({
@@ -296,6 +338,7 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("👤 Account", { exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("UTC");
   await page
     .getByRole("button", { name: "Save timezone", exact: true })
@@ -308,11 +351,19 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   const todayKey = new Date().toISOString().slice(0, 10);
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const targetWeightCard = page.locator("#target-weight-card");
+  await targetWeightCard.getByText("⚖️ Target Weight").click();
   await page.getByPlaceholder("e.g., 70").fill("65");
-  await page.locator('input[type="number"]').nth(1).fill("14");
-  await page.locator('input[type="time"]').first().fill("18:30");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+  const fastingGoalCard = page.locator("#fasting-goal-card");
+  await fastingGoalCard.getByText("⏳ Fasting Goal").click();
+  await fastingGoalCard.locator('input[type="number"]').fill("14");
+  await fastingGoalCard.locator('input[type="time"]').fill("18:30");
+  await fastingGoalCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
@@ -480,8 +531,10 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await page.getByRole("button", { name: /Sleep/ }).click();
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
-  await page.getByPlaceholder("e.g., 1.2").fill("1.2");
-  await page.getByPlaceholder("e.g., 1.6").fill("1.6");
+  await page.getByPlaceholder("e.g., 0", { exact: true }).fill("1");
+  await page.getByPlaceholder("e.g., 56", { exact: true }).fill("12");
+  await page.getByPlaceholder("e.g., 1", { exact: true }).fill("1");
+  await page.getByPlaceholder("e.g., 9", { exact: true }).fill("36");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
   await expect(
@@ -569,10 +622,12 @@ test("switching to lbs converts target and logged weight for storage and back fo
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const targetWeightCard = page.locator("#target-weight-card");
+  await targetWeightCard.getByText("⚖️ Target Weight").click();
   await page.getByLabel("Unit").selectOption("lbs");
   await page.getByPlaceholder("e.g., 70").fill("150");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
 
@@ -601,9 +656,10 @@ test("switching to lbs converts target and logged weight for storage and back fo
 
   // Switching back to kg shows the same physical weight, converted.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await targetWeightCard.getByText("⚖️ Target Weight").click();
   await page.getByLabel("Unit").selectOption("kg");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(
@@ -614,12 +670,14 @@ test("switching to lbs converts target and logged weight for storage and back fo
 for (const target of [
   {
     cardId: "#fasting-goal-card",
+    cardHeading: "⏳ Fasting Goal",
     dashboardText: "⏳ Fasting",
     historyFilterName: /Fasting/,
     chartTitle: "⏳ Fasting Duration",
   },
   {
     cardId: "#target-weight-card",
+    cardHeading: "⚖️ Target Weight",
     dashboardText: "⚖️ Weight",
     historyFilterName: /Weight/,
     chartTitle: "⚖️ Weight Trend",
@@ -635,10 +693,10 @@ for (const target of [
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.locator(target.cardId).getByLabel("Do not track").check();
-    await page
-      .getByRole("button", { name: "Save weight and fasting settings" })
-      .click();
+    const card = page.locator(target.cardId);
+    await card.getByText(target.cardHeading, { exact: true }).click();
+    await card.getByLabel("Do not track").check();
+    await card.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
@@ -663,10 +721,9 @@ for (const target of [
     ).toHaveCount(0);
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await page.locator(target.cardId).getByLabel("Do not track").uncheck();
-    await page
-      .getByRole("button", { name: "Save weight and fasting settings" })
-      .click();
+    await card.getByText(target.cardHeading, { exact: true }).click();
+    await card.getByLabel("Do not track").uncheck();
+    await card.getByRole("button", { name: "Save", exact: true }).click();
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await expect(
       page.getByText(target.dashboardText, { exact: true }),
@@ -863,10 +920,14 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const targetWeightCard = page.locator("#target-weight-card");
+  const fastingGoalCard = page.locator("#fasting-goal-card");
+  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
   await page.getByPlaceholder("e.g., 70").fill("70");
-  await page.locator('input[type="number"]').nth(1).fill("18");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
+  await fastingGoalCard.locator('input[type="number"]').fill("18");
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.reload();
@@ -880,9 +941,10 @@ test("weight and fasting goals update accurately at completion, across DST, and 
       .getByText("-1.0", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.locator('input[type="number"]').nth(1).fill("0");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
+  await fastingGoalCard.locator('input[type="number"]').fill("0");
+  await fastingGoalCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByRole("alert")).toBeVisible();
   const snapshot = await (await page.request.get("/api/v1/state")).json();
@@ -891,10 +953,11 @@ test("weight and fasting goals update accurately at completion, across DST, and 
       .fastingGoalHours,
   ).toBe(18);
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
   await page.getByPlaceholder("e.g., 70").fill("");
-  await page.locator('input[type="number"]').nth(1).fill("18");
-  await page
-    .getByRole("button", { name: "Save weight and fasting settings" })
+  await fastingGoalCard.locator('input[type="number"]').fill("18");
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.reload();
@@ -1069,6 +1132,7 @@ test("public policies and permanent deletion return to Google login", async ({
     other.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("👤 Account", { exact: true }).click();
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   await page.getByText("Delete my account", { exact: true }).click();
   const remove = page.getByRole("button", {

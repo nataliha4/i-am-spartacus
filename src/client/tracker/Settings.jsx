@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AccountTools } from "../AccountTools";
-import { toKg, weightInputValue } from "../../shared/units";
+import { toKg, weightInputValue, formatWeight } from "../../shared/units";
 
 export default function Settings({ model, email, onLogout, onDeleted }) {
   const {
@@ -37,6 +37,8 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   } = model;
   const [appSettings, setDraftSettings] = useState(savedSettings);
   const [dirty, setDirty] = useState(false);
+  const [targetWeightExpanded, setTargetWeightExpanded] = useState(false);
+  const [fastingGoalExpanded, setFastingGoalExpanded] = useState(false);
   const weightUnit = appSettings.weightUnit || "kg";
   // Shown/typed in the current unit; converted to kg only when saved, so
   // the stored value never depends on which unit happened to be selected
@@ -76,84 +78,14 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   return (
     <div style={styles.content}>
       <div id="target-weight-card" style={styles.card}>
-        <div style={styles.cardTitle}>⚖️ Target Weight</div>
-        <div style={styles.twoColumnForm}>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Target weight ({weightUnit})</label>
-            <input
-              type="number"
-              step="0.1"
-              placeholder="e.g., 70"
-              value={targetWeightInput}
-              onChange={(e) => {
-                setTargetWeightInput(e.target.value);
-                setDirty(true);
-                setSettingsSavedFlash(null);
-              }}
-              style={styles.input}
-            />
-          </div>
-          <div style={styles.formGroup}>
-            <label style={styles.label} htmlFor="settings-weight-unit">
-              Unit
-            </label>
-            <select
-              id="settings-weight-unit"
-              value={weightUnit}
-              onChange={async (e) => {
-                const newUnit = e.target.value;
-                const currentKg = targetWeightInput
-                  ? toKg(parseFloat(targetWeightInput), weightUnit)
-                  : null;
-                if (
-                  !(await setAppSettings({
-                    ...appSettings,
-                    weightUnit: newUnit,
-                  }))
-                )
-                  return false;
-                setTargetWeightInput(
-                  currentKg !== null
-                    ? String(weightInputValue(currentKg, newUnit))
-                    : "",
-                );
-              }}
-              style={styles.select}
-            >
-              <option value="kg">kg</option>
-              <option value="lbs">lbs</option>
-            </select>
-          </div>
-        </div>
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            marginTop: "0.75rem",
-            marginBottom: "0.75rem",
-          }}
+          style={{ ...styles.cardTitle, cursor: "pointer" }}
+          onClick={() => setTargetWeightExpanded((v) => !v)}
         >
-          <input
-            id="settings-hide-weight-card"
-            type="checkbox"
-            checked={!!appSettings.hideWeightCard}
-            onChange={async (e) => {
-              if (
-                !(await setAppSettings({
-                  ...appSettings,
-                  hideWeightCard: e.target.checked,
-                }))
-              )
-                return false;
-            }}
-          />
-          <label
-            htmlFor="settings-hide-weight-card"
-            style={{ fontSize: "14px" }}
-          >
-            Do not track
-          </label>
+          <span>⚖️ Target Weight</span>
+          <span style={{ fontSize: "14px", color: "#666" }}>
+            {targetWeightExpanded ? "▲" : "▼"}
+          </span>
         </div>
         {settingsSavedFlash === "targetWeight" && (
           <div
@@ -161,332 +93,471 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
               fontSize: "13px",
               color: "#27ae60",
               fontWeight: "600",
-              marginTop: "0.4rem",
+              marginBottom: "0.4rem",
             }}
           >
             ✓ Saved
           </div>
         )}
-        <div
-          style={{
-            fontSize: "13px",
-            color: "#666",
-          }}
-        >
-          Used automatically when you log your weight, and shown on the
-          Dashboard.
-        </div>
+        {!targetWeightExpanded && (
+          <div
+            onClick={() => setTargetWeightExpanded(true)}
+            style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
+          >
+            {savedSettings.targetWeight
+              ? `Target: ${formatWeight(parseFloat(savedSettings.targetWeight), savedSettings.weightUnit || "kg")}`
+              : "Not set"}
+          </div>
+        )}
+        {targetWeightExpanded && (
+          <>
+            <div style={styles.twoColumnForm}>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Target weight ({weightUnit})</label>
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="e.g., 70"
+                  value={targetWeightInput}
+                  onChange={(e) => {
+                    setTargetWeightInput(e.target.value);
+                    setDirty(true);
+                    setSettingsSavedFlash(null);
+                  }}
+                  style={styles.input}
+                />
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.label} htmlFor="settings-weight-unit">
+                  Unit
+                </label>
+                <select
+                  id="settings-weight-unit"
+                  value={weightUnit}
+                  onChange={async (e) => {
+                    const newUnit = e.target.value;
+                    const currentKg = targetWeightInput
+                      ? toKg(parseFloat(targetWeightInput), weightUnit)
+                      : null;
+                    if (
+                      !(await setAppSettings({
+                        ...appSettings,
+                        weightUnit: newUnit,
+                      }))
+                    )
+                      return false;
+                    setTargetWeightInput(
+                      currentKg !== null
+                        ? String(weightInputValue(currentKg, newUnit))
+                        : "",
+                    );
+                  }}
+                  style={styles.select}
+                >
+                  <option value="kg">kg</option>
+                  <option value="lbs">lbs</option>
+                </select>
+              </div>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                marginTop: "0.75rem",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <input
+                id="settings-hide-weight-card"
+                type="checkbox"
+                checked={!!appSettings.hideWeightCard}
+                onChange={async (e) => {
+                  if (
+                    !(await setAppSettings({
+                      ...appSettings,
+                      hideWeightCard: e.target.checked,
+                    }))
+                  )
+                    return false;
+                }}
+              />
+              <label
+                htmlFor="settings-hide-weight-card"
+                style={{ fontSize: "14px" }}
+              >
+                Do not track
+              </label>
+            </div>
+            <button
+              style={styles.saveButton}
+              onClick={async () => {
+                const toSave = {
+                  ...appSettings,
+                  targetWeight: targetWeightInput
+                    ? toKg(parseFloat(targetWeightInput), weightUnit)
+                    : "",
+                };
+                if (await persistSettings(toSave)) {
+                  setDraftSettings(toSave);
+                  setDirty(false);
+                  setSettingsSavedFlash("targetWeight");
+                  setTargetWeightExpanded(false);
+                }
+              }}
+            >
+              Save
+            </button>
+          </>
+        )}
       </div>
 
       <div id="fasting-goal-card" style={styles.card}>
-        <div style={styles.cardTitle}>⏳ Fasting Goal</div>
-        <div style={styles.twoColumnForm}>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Goal hours</label>
-            <input
-              type="number"
-              step="0.5"
-              value={appSettings.fastingGoalHours}
-              onChange={async (e) => {
-                if (
-                  !(await setAppSettings({
-                    ...appSettings,
-                    fastingGoalHours: parseFloat(e.target.value) || 0,
-                  }))
-                )
-                  return false;
-              }}
-              style={styles.input}
-            />
-          </div>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Daily start time</label>
-            <input
-              type="time"
-              value={appSettings.fastingStartTime}
-              onChange={async (e) => {
-                if (
-                  !(await setAppSettings({
-                    ...appSettings,
-                    fastingStartTime: e.target.value,
-                  }))
-                )
-                  return false;
-              }}
-              style={styles.input}
-            />
-          </div>
-        </div>
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            marginTop: "0.75rem",
-            marginBottom: "0.75rem",
-          }}
+          style={{ ...styles.cardTitle, cursor: "pointer" }}
+          onClick={() => setFastingGoalExpanded((v) => !v)}
         >
-          <input
-            id="settings-hide-fasting-card"
-            type="checkbox"
-            checked={!!appSettings.hideFastingCard}
-            onChange={async (e) => {
-              if (
-                !(await setAppSettings({
-                  ...appSettings,
-                  hideFastingCard: e.target.checked,
-                }))
-              )
-                return false;
-            }}
-          />
-          <label
-            htmlFor="settings-hide-fasting-card"
-            style={{ fontSize: "14px" }}
-          >
-            Do not track
-          </label>
+          <span>⏳ Fasting Goal</span>
+          <span style={{ fontSize: "14px", color: "#666" }}>
+            {fastingGoalExpanded ? "▲" : "▼"}
+          </span>
         </div>
+        {settingsSavedFlash === "fastingGoal" && (
+          <div
+            style={{
+              fontSize: "13px",
+              color: "#27ae60",
+              fontWeight: "600",
+              marginBottom: "0.4rem",
+            }}
+          >
+            ✓ Saved
+          </div>
+        )}
+        {!fastingGoalExpanded && (
+          <div
+            onClick={() => setFastingGoalExpanded(true)}
+            style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
+          >
+            {`Goal: ${savedSettings.fastingGoalHours}h, starts at ${formatTime12h(savedSettings.fastingStartTime)}`}
+          </div>
+        )}
+        {fastingGoalExpanded && (
+          <>
+            <div style={styles.twoColumnForm}>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Goal hours</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={appSettings.fastingGoalHours}
+                  onChange={async (e) => {
+                    if (
+                      !(await setAppSettings({
+                        ...appSettings,
+                        fastingGoalHours: parseFloat(e.target.value) || 0,
+                      }))
+                    )
+                      return false;
+                  }}
+                  style={styles.input}
+                />
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Daily start time</label>
+                <input
+                  type="time"
+                  value={appSettings.fastingStartTime}
+                  onChange={async (e) => {
+                    if (
+                      !(await setAppSettings({
+                        ...appSettings,
+                        fastingStartTime: e.target.value,
+                      }))
+                    )
+                      return false;
+                  }}
+                  style={styles.input}
+                />
+              </div>
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                marginTop: "0.75rem",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <input
+                id="settings-hide-fasting-card"
+                type="checkbox"
+                checked={!!appSettings.hideFastingCard}
+                onChange={async (e) => {
+                  if (
+                    !(await setAppSettings({
+                      ...appSettings,
+                      hideFastingCard: e.target.checked,
+                    }))
+                  )
+                    return false;
+                }}
+              />
+              <label
+                htmlFor="settings-hide-fasting-card"
+                style={{ fontSize: "14px" }}
+              >
+                Do not track
+              </label>
+            </div>
+            <button
+              style={styles.saveButton}
+              onClick={async () => {
+                const toSave = {
+                  ...appSettings,
+                  targetWeight: targetWeightInput
+                    ? toKg(parseFloat(targetWeightInput), weightUnit)
+                    : "",
+                };
+                if (await persistSettings(toSave)) {
+                  setDraftSettings(toSave);
+                  setDirty(false);
+                  setSettingsSavedFlash("fastingGoal");
+                  setFastingGoalExpanded(false);
+                }
+              }}
+            >
+              Save
+            </button>
+          </>
+        )}
       </div>
-
-      <button
-        style={styles.button}
-        onClick={async () => {
-          const toSave = {
-            ...appSettings,
-            targetWeight: targetWeightInput
-              ? toKg(parseFloat(targetWeightInput), weightUnit)
-              : "",
-          };
-          if (await persistSettings(toSave)) {
-            setDraftSettings(toSave);
-            setDirty(false);
-            setSettingsSavedFlash("targetWeight");
-          }
-        }}
-      >
-        Save weight and fasting settings
-      </button>
-      {Object.keys(recurringSupps).length > 0 && (
-        <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Recurring Pills</div>
-          {Object.values(recurringSupps)
-            .slice()
-            .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
-            .map((supp) => {
-              const isEditingThis = editingRecurringId === supp.id;
-              if (isEditingThis) {
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>🔁 Recurring Pills</div>
+        {Object.keys(recurringSupps).length === 0 && !showAddRecurringSupp && (
+          <div style={styles.emptyState}>No recurring pills yet.</div>
+        )}
+        {Object.keys(recurringSupps).length > 0 && (
+          <>
+            {Object.values(recurringSupps)
+              .slice()
+              .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
+              .map((supp) => {
+                const isEditingThis = editingRecurringId === supp.id;
+                if (isEditingThis) {
+                  return (
+                    <div
+                      key={supp.id}
+                      style={{
+                        padding: "1rem 1.25rem",
+                        backgroundColor: "#fff",
+                        border: "2px solid #333",
+                        borderRadius: "8px",
+                        marginBottom: "0.75rem",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Pill name
+                      </label>
+                      <input
+                        type="text"
+                        value={editRecurringData.name}
+                        onChange={(e) =>
+                          setEditRecurringData({
+                            ...editRecurringData,
+                            name: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Frequency
+                      </label>
+                      <select
+                        value={editRecurringData.frequency || "daily"}
+                        onChange={(e) =>
+                          setEditRecurringData({
+                            ...editRecurringData,
+                            frequency: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      >
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                      </select>
+                      {editRecurringData.frequency === "weekly" && (
+                        <>
+                          <label
+                            style={{
+                              fontSize: "13px",
+                              color: "#666",
+                            }}
+                          >
+                            Day of week
+                          </label>
+                          <select
+                            value={editRecurringData.dayOfWeek ?? "1"}
+                            onChange={(e) =>
+                              setEditRecurringData({
+                                ...editRecurringData,
+                                dayOfWeek: e.target.value,
+                              })
+                            }
+                            style={styles.editInput}
+                          >
+                            {dayNames.map((day, idx) => (
+                              <option key={idx} value={idx}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Time to remind me
+                      </label>
+                      <input
+                        type="time"
+                        value={editRecurringData.time}
+                        onChange={(e) =>
+                          setEditRecurringData({
+                            ...editRecurringData,
+                            time: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Created on (leave blank if it's always applied)
+                      </label>
+                      <input
+                        type="date"
+                        value={editRecurringData.createdDate || ""}
+                        onChange={(e) =>
+                          setEditRecurringData({
+                            ...editRecurringData,
+                            createdDate: e.target.value || undefined,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "0.5rem",
+                          marginTop: "0.5rem",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <button
+                          onClick={saveEditRecurring}
+                          style={styles.saveButton}
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={cancelEditRecurring}
+                          style={styles.cancelButton}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={async () =>
+                            await deleteRecurring(supp.id, supp._revision)
+                          }
+                          style={styles.deleteButton}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
                 return (
                   <div
                     key={supp.id}
+                    onClick={() => startEditRecurring(supp)}
                     style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: "0.75rem",
                       padding: "1rem 1.25rem",
                       backgroundColor: "#fff",
-                      border: "2px solid #333",
+                      border: "2px solid #e0e0e0",
                       borderRadius: "8px",
                       marginBottom: "0.75rem",
+                      cursor: "pointer",
                     }}
                   >
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Pill name
-                    </label>
-                    <input
-                      type="text"
-                      value={editRecurringData.name}
-                      onChange={(e) =>
-                        setEditRecurringData({
-                          ...editRecurringData,
-                          name: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Frequency
-                    </label>
-                    <select
-                      value={editRecurringData.frequency || "daily"}
-                      onChange={(e) =>
-                        setEditRecurringData({
-                          ...editRecurringData,
-                          frequency: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    >
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                    </select>
-                    {editRecurringData.frequency === "weekly" && (
-                      <>
-                        <label
-                          style={{
-                            fontSize: "13px",
-                            color: "#666",
-                          }}
-                        >
-                          Day of week
-                        </label>
-                        <select
-                          value={editRecurringData.dayOfWeek ?? "1"}
-                          onChange={(e) =>
-                            setEditRecurringData({
-                              ...editRecurringData,
-                              dayOfWeek: e.target.value,
-                            })
-                          }
-                          style={styles.editInput}
-                        >
-                          {dayNames.map((day, idx) => (
-                            <option key={idx} value={idx}>
-                              {day}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Time to remind me
-                    </label>
-                    <input
-                      type="time"
-                      value={editRecurringData.time}
-                      onChange={(e) =>
-                        setEditRecurringData({
-                          ...editRecurringData,
-                          time: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Created on (leave blank if it's always applied)
-                    </label>
-                    <input
-                      type="date"
-                      value={editRecurringData.createdDate || ""}
-                      onChange={(e) =>
-                        setEditRecurringData({
-                          ...editRecurringData,
-                          createdDate: e.target.value || undefined,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
                     <div
                       style={{
-                        display: "flex",
-                        gap: "0.5rem",
-                        marginTop: "0.5rem",
-                        flexWrap: "wrap",
+                        flex: "1 1 10rem",
+                        minWidth: 0,
+                        fontWeight: "600",
+                        fontSize: "17px",
+                        color: "#333",
                       }}
                     >
-                      <button
-                        onClick={saveEditRecurring}
-                        style={styles.saveButton}
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={cancelEditRecurring}
-                        style={styles.cancelButton}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={async () =>
-                          await deleteRecurring(supp.id, supp._revision)
-                        }
-                        style={styles.deleteButton}
-                      >
-                        Delete
-                      </button>
+                      {supp.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "15px",
+                        color: "#666",
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      }}
+                    >
+                      {supp.frequency === "weekly"
+                        ? `Weekly (${dayNames[parseInt(supp.dayOfWeek, 10)]}) at ${formatTime12h(supp.time)}`
+                        : `Daily at ${formatTime12h(supp.time)}`}
                     </div>
                   </div>
                 );
-              }
-              return (
-                <div
-                  key={supp.id}
-                  onClick={() => startEditRecurring(supp)}
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                    padding: "1rem 1.25rem",
-                    backgroundColor: "#fff",
-                    border: "2px solid #e0e0e0",
-                    borderRadius: "8px",
-                    marginBottom: "0.75rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  <div
-                    style={{
-                      flex: "1 1 10rem",
-                      minWidth: 0,
-                      fontWeight: "600",
-                      fontSize: "17px",
-                      color: "#333",
-                    }}
-                  >
-                    {supp.name}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "15px",
-                      color: "#666",
-                      fontWeight: "600",
-                      flexShrink: 1,
-                    }}
-                  >
-                    {supp.frequency === "weekly"
-                      ? `Weekly (${dayNames[parseInt(supp.dayOfWeek, 10)]}) at ${formatTime12h(supp.time)}`
-                      : `Daily at ${formatTime12h(supp.time)}`}
-                  </div>
-                </div>
-              );
-            })}
-          {!showAddRecurringSupp && (
-            <div
-              onClick={() => setShowAddRecurringSupp(true)}
-              style={{
-                textAlign: "center",
-                color: "#666",
-                fontWeight: "600",
-                fontSize: "14px",
-                cursor: "pointer",
-                marginTop: "0.5rem",
-              }}
-            >
-              + Add Recurring Pills
-            </div>
-          )}
-        </div>
-      )}
+              })}
+          </>
+        )}
+        {!showAddRecurringSupp && (
+          <div
+            onClick={() => setShowAddRecurringSupp(true)}
+            style={{
+              textAlign: "center",
+              color: "#666",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer",
+              marginTop: "0.5rem",
+            }}
+          >
+            + Add Recurring Pills
+          </div>
+        )}
+      </div>
 
-      {(showAddRecurringSupp || Object.keys(recurringSupps).length === 0) && (
+      {showAddRecurringSupp && (
         <div id="add-recurring-pills-card" style={styles.card}>
           <div style={styles.cardTitle}>🔁 Add Recurring Pills</div>
           <div style={styles.formGroup}>
@@ -599,238 +670,241 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             >
               Add Recurring Pills
             </button>
-            {Object.keys(recurringSupps).length > 0 && (
-              <button
-                onClick={() => setShowAddRecurringSupp(false)}
-                style={styles.cancelButton}
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              onClick={() => setShowAddRecurringSupp(false)}
+              style={styles.cancelButton}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
 
-      {Object.keys(recurringGym).length > 0 && (
-        <div style={styles.card}>
-          <div style={styles.cardTitle}>🔁 Physical Activities</div>
-          {Object.values(recurringGym)
-            .slice()
-            .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
-            .map((item) => {
-              const isEditingThis = editingGymRecurringId === item.id;
-              if (isEditingThis) {
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>🔁 Physical Activities</div>
+        {Object.keys(recurringGym).length === 0 && !showAddRecurringGym && (
+          <div style={styles.emptyState}>No physical activities yet.</div>
+        )}
+        {Object.keys(recurringGym).length > 0 && (
+          <>
+            {Object.values(recurringGym)
+              .slice()
+              .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
+              .map((item) => {
+                const isEditingThis = editingGymRecurringId === item.id;
+                if (isEditingThis) {
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: "1rem 1.25rem",
+                        backgroundColor: "#fff",
+                        border: "2px solid #333",
+                        borderRadius: "8px",
+                        marginBottom: "0.75rem",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Activity name
+                      </label>
+                      <input
+                        type="text"
+                        value={editGymRecurringData.name}
+                        onChange={(e) =>
+                          setEditGymRecurringData({
+                            ...editGymRecurringData,
+                            name: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Frequency
+                      </label>
+                      <select
+                        value={editGymRecurringData.frequency || "daily"}
+                        onChange={(e) =>
+                          setEditGymRecurringData({
+                            ...editGymRecurringData,
+                            frequency: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      >
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                      </select>
+                      {editGymRecurringData.frequency === "weekly" && (
+                        <>
+                          <label
+                            style={{
+                              fontSize: "13px",
+                              color: "#666",
+                            }}
+                          >
+                            Day of week
+                          </label>
+                          <select
+                            value={editGymRecurringData.dayOfWeek ?? "1"}
+                            onChange={(e) =>
+                              setEditGymRecurringData({
+                                ...editGymRecurringData,
+                                dayOfWeek: e.target.value,
+                              })
+                            }
+                            style={styles.editInput}
+                          >
+                            {dayNames.map((day, idx) => (
+                              <option key={idx} value={idx}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Time to remind me
+                      </label>
+                      <input
+                        type="time"
+                        value={editGymRecurringData.time}
+                        onChange={(e) =>
+                          setEditGymRecurringData({
+                            ...editGymRecurringData,
+                            time: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Created on (leave blank if it's always applied)
+                      </label>
+                      <input
+                        type="date"
+                        value={editGymRecurringData.createdDate || ""}
+                        onChange={(e) =>
+                          setEditGymRecurringData({
+                            ...editGymRecurringData,
+                            createdDate: e.target.value || undefined,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "0.5rem",
+                          marginTop: "0.5rem",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <button
+                          onClick={saveEditRecurringGym}
+                          style={styles.saveButton}
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={cancelEditRecurringGym}
+                          style={styles.cancelButton}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={async () =>
+                            await deleteRecurringGym(item.id, item._revision)
+                          }
+                          style={styles.deleteButton}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
                 return (
                   <div
                     key={item.id}
+                    onClick={() => startEditRecurringGym(item)}
                     style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: "0.75rem",
                       padding: "1rem 1.25rem",
                       backgroundColor: "#fff",
-                      border: "2px solid #333",
+                      border: "2px solid #e0e0e0",
                       borderRadius: "8px",
                       marginBottom: "0.75rem",
+                      cursor: "pointer",
                     }}
                   >
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Activity name
-                    </label>
-                    <input
-                      type="text"
-                      value={editGymRecurringData.name}
-                      onChange={(e) =>
-                        setEditGymRecurringData({
-                          ...editGymRecurringData,
-                          name: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Frequency
-                    </label>
-                    <select
-                      value={editGymRecurringData.frequency || "daily"}
-                      onChange={(e) =>
-                        setEditGymRecurringData({
-                          ...editGymRecurringData,
-                          frequency: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    >
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                    </select>
-                    {editGymRecurringData.frequency === "weekly" && (
-                      <>
-                        <label
-                          style={{
-                            fontSize: "13px",
-                            color: "#666",
-                          }}
-                        >
-                          Day of week
-                        </label>
-                        <select
-                          value={editGymRecurringData.dayOfWeek ?? "1"}
-                          onChange={(e) =>
-                            setEditGymRecurringData({
-                              ...editGymRecurringData,
-                              dayOfWeek: e.target.value,
-                            })
-                          }
-                          style={styles.editInput}
-                        >
-                          {dayNames.map((day, idx) => (
-                            <option key={idx} value={idx}>
-                              {day}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Time to remind me
-                    </label>
-                    <input
-                      type="time"
-                      value={editGymRecurringData.time}
-                      onChange={(e) =>
-                        setEditGymRecurringData({
-                          ...editGymRecurringData,
-                          time: e.target.value,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Created on (leave blank if it's always applied)
-                    </label>
-                    <input
-                      type="date"
-                      value={editGymRecurringData.createdDate || ""}
-                      onChange={(e) =>
-                        setEditGymRecurringData({
-                          ...editGymRecurringData,
-                          createdDate: e.target.value || undefined,
-                        })
-                      }
-                      style={styles.editInput}
-                    />
                     <div
                       style={{
-                        display: "flex",
-                        gap: "0.5rem",
-                        marginTop: "0.5rem",
-                        flexWrap: "wrap",
+                        flex: "1 1 10rem",
+                        minWidth: 0,
+                        fontWeight: "600",
+                        fontSize: "17px",
+                        color: "#333",
                       }}
                     >
-                      <button
-                        onClick={saveEditRecurringGym}
-                        style={styles.saveButton}
-                      >
-                        Save
-                      </button>
-                      <button
-                        onClick={cancelEditRecurringGym}
-                        style={styles.cancelButton}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={async () =>
-                          await deleteRecurringGym(item.id, item._revision)
-                        }
-                        style={styles.deleteButton}
-                      >
-                        Delete
-                      </button>
+                      {item.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "15px",
+                        color: "#666",
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      }}
+                    >
+                      {item.frequency === "weekly"
+                        ? `Weekly (${dayNames[parseInt(item.dayOfWeek, 10)]}) at ${formatTime12h(item.time)}`
+                        : `Daily at ${formatTime12h(item.time)}`}
                     </div>
                   </div>
                 );
-              }
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => startEditRecurringGym(item)}
-                  style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                    padding: "1rem 1.25rem",
-                    backgroundColor: "#fff",
-                    border: "2px solid #e0e0e0",
-                    borderRadius: "8px",
-                    marginBottom: "0.75rem",
-                    cursor: "pointer",
-                  }}
-                >
-                  <div
-                    style={{
-                      flex: "1 1 10rem",
-                      minWidth: 0,
-                      fontWeight: "600",
-                      fontSize: "17px",
-                      color: "#333",
-                    }}
-                  >
-                    {item.name}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "15px",
-                      color: "#666",
-                      fontWeight: "600",
-                      flexShrink: 1,
-                    }}
-                  >
-                    {item.frequency === "weekly"
-                      ? `Weekly (${dayNames[parseInt(item.dayOfWeek, 10)]}) at ${formatTime12h(item.time)}`
-                      : `Daily at ${formatTime12h(item.time)}`}
-                  </div>
-                </div>
-              );
-            })}
-          {!showAddRecurringGym && (
-            <div
-              onClick={() => setShowAddRecurringGym(true)}
-              style={{
-                textAlign: "center",
-                color: "#666",
-                fontWeight: "600",
-                fontSize: "14px",
-                cursor: "pointer",
-                marginTop: "0.5rem",
-              }}
-            >
-              + Add Physical Activity
-            </div>
-          )}
-        </div>
-      )}
+              })}
+          </>
+        )}
+        {!showAddRecurringGym && (
+          <div
+            onClick={() => setShowAddRecurringGym(true)}
+            style={{
+              textAlign: "center",
+              color: "#666",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer",
+              marginTop: "0.5rem",
+            }}
+          >
+            + Add Physical Activity
+          </div>
+        )}
+      </div>
 
-      {(showAddRecurringGym || Object.keys(recurringGym).length === 0) && (
+      {showAddRecurringGym && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>🔁 Add Physical Activity</div>
           <div style={styles.formGroup}>
@@ -943,14 +1017,12 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             >
               Add Physical Activity
             </button>
-            {Object.keys(recurringGym).length > 0 && (
-              <button
-                onClick={() => setShowAddRecurringGym(false)}
-                style={styles.cancelButton}
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              onClick={() => setShowAddRecurringGym(false)}
+              style={styles.cancelButton}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}

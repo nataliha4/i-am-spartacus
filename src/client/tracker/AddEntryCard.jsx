@@ -762,32 +762,66 @@ export default function AddEntryCard({ model }) {
               </div>
               <div style={styles.twoColumnForm}>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>Deep sleep (optional)</label>
+                  <label style={styles.label}>
+                    Deep sleep — hours (optional)
+                  </label>
                   <input
                     type="number"
-                    step="0.1"
-                    placeholder="e.g., 1.2"
-                    value={formData.sleepDeepHours}
+                    placeholder="e.g., 0"
+                    value={formData.sleepDeepHoursH}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        sleepDeepHours: e.target.value,
+                        sleepDeepHoursH: e.target.value,
                       })
                     }
                     style={styles.input}
                   />
                 </div>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>REM sleep (optional)</label>
+                  <label style={styles.label}>Minutes</label>
                   <input
                     type="number"
-                    step="0.1"
-                    placeholder="e.g., 1.6"
-                    value={formData.sleepRemHours}
+                    placeholder="e.g., 56"
+                    value={formData.sleepDeepHoursM}
                     onChange={(e) =>
                       setFormData({
                         ...formData,
-                        sleepRemHours: e.target.value,
+                        sleepDeepHoursM: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              <div style={styles.twoColumnForm}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>
+                    REM sleep — hours (optional)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 1"
+                    value={formData.sleepRemHoursH}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepRemHoursH: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Minutes</label>
+                  <input
+                    type="number"
+                    placeholder="e.g., 9"
+                    value={formData.sleepRemHoursM}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        sleepRemHoursM: e.target.value,
                       })
                     }
                     style={styles.input}
@@ -837,19 +871,19 @@ export default function AddEntryCard({ model }) {
                     const minutes = Number(formData.sleepMinutes) || 0;
                     const totalHours = hoursMinutesToDecimal(hours, minutes);
                     if (totalHours > 0) {
-                      const deepHours = Number(formData.sleepDeepHours);
-                      const remHours = Number(formData.sleepRemHours);
+                      const deepHours = hoursMinutesToDecimal(
+                        Number(formData.sleepDeepHoursH) || 0,
+                        Number(formData.sleepDeepHoursM) || 0,
+                      );
+                      const remHours = hoursMinutesToDecimal(
+                        Number(formData.sleepRemHoursH) || 0,
+                        Number(formData.sleepRemHoursM) || 0,
+                      );
                       if (
                         !(await addEntry("sleep", {
                           totalHours,
-                          deepHours:
-                            Number.isFinite(deepHours) && deepHours > 0
-                              ? deepHours
-                              : undefined,
-                          remHours:
-                            Number.isFinite(remHours) && remHours > 0
-                              ? remHours
-                              : undefined,
+                          deepHours: deepHours > 0 ? deepHours : undefined,
+                          remHours: remHours > 0 ? remHours : undefined,
                           notes: formData.sleepNotes,
                           time: formData.sleepTime || getCurrentTimeHHMM(),
                         }))

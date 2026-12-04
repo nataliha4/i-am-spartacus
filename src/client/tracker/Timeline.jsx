@@ -942,16 +942,15 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Deep sleep (optional)
+                              Deep sleep — hours (optional)
                             </label>
                             <input
                               type="number"
-                              step="0.1"
-                              value={editData.deepHours || ""}
+                              value={editData.deepHoursH || ""}
                               onChange={(e) =>
                                 setEditData({
                                   ...editData,
-                                  deepHours: e.target.value,
+                                  deepHoursH: e.target.value,
                                 })
                               }
                               style={styles.editInput}
@@ -964,16 +963,59 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              REM sleep (optional)
+                              Minutes
                             </label>
                             <input
                               type="number"
-                              step="0.1"
-                              value={editData.remHours || ""}
+                              value={editData.deepHoursM || ""}
                               onChange={(e) =>
                                 setEditData({
                                   ...editData,
-                                  remHours: e.target.value,
+                                  deepHoursM: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                        </div>
+                        <div style={styles.twoColumnForm}>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              REM sleep — hours (optional)
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.remHoursH || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  remHoursH: e.target.value,
+                                })
+                              }
+                              style={styles.editInput}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Minutes
+                            </label>
+                            <input
+                              type="number"
+                              value={editData.remHoursM || ""}
+                              onChange={(e) =>
+                                setEditData({
+                                  ...editData,
+                                  remHoursM: e.target.value,
                                 })
                               }
                               style={styles.editInput}

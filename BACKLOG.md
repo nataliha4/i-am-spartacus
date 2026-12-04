@@ -65,3 +65,29 @@ see the ongoing conversation for what's actively being worked on.
     which defeats the point of Family Sharing for this. Needs a way for an
     editor to mark a shared Timeline's upcoming item done (or skipped) from
     that Timeline itself.
+
+## Settings screen (continued)
+
+11. **Remove the Target Weight "Do not track" explanatory note.** Delete
+    the "Used automatically when you log your weight, and shown on the
+    Dashboard." note under Target Weight's "Do not track" checkbox — same
+    treatment as #3's removal of the Fasting Goal note.
+
+## Plan for the Day
+
+12. **Plan tab shows a blank screen when an account has no recurring
+    items yet.** Viewing someone else's account (e.g. Mom's, freshly
+    created with no recurring pills/activities set up yet) and opening the
+    Plan for the Day tab currently renders nothing at all below the tabs.
+    Should show an explanatory empty state instead, e.g. "No recurring
+    activities scheduled for today."
+
+## Sleep tracking
+
+13. **Deep sleep and REM sleep should also be hours+minutes input, not
+    decimal hours.** Raised while discussing the Total sleep hours/minutes
+    fix: real sleep-tracker apps report Deep and REM sleep in
+    hours-and-minutes too (e.g. "Deep 56 min", "REM 1h 9m"), not decimal
+    hours like "0.9h". Extend the same hours/minutes split already done for
+    Total sleep to the Deep sleep and REM sleep fields, everywhere they
+    appear (Add Entry, Timeline edit, shared-Timeline editor entry form).
