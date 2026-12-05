@@ -80,16 +80,17 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Audit dependencies
-        # GHSA-3g3m-2fjr-6pw4 (glob), GHSA-g3hv-75wg-m249 (minimatch) and
-        # GHSA-c859-jr93-m5j4 (minimatch) only reach us via vite-plugin-pwa >
-        # workbox-build's pinned glob, used solely for build-time
-        # service-worker asset globbing — no fix is available upstream yet
-        # (confirmed: bumping vite-plugin-pwa to its latest major, 2.0.0,
-        # still pulls the same vulnerable workbox-build@7.4.1 glob pin).
-        # Revisit when workbox-build releases a patched version.
+        # GHSA-3g3m-2fjr-6pw4 (glob), GHSA-g3hv-75wg-m249 (minimatch),
+        # GHSA-c859-jr93-m5j4 (minimatch) and GHSA-c6wh-w8c3-cv3g (glob) only
+        # reach us via vite-plugin-pwa > workbox-build's pinned glob, used
+        # solely for build-time service-worker asset globbing — no fix is
+        # available upstream yet (confirmed: bumping vite-plugin-pwa to its
+        # latest major, 2.0.0, still pulls the same vulnerable
+        # workbox-build@7.4.1 glob pin). Revisit when workbox-build releases
+        # a patched version.
         run: >
           bun audit --ignore GHSA-3g3m-2fjr-6pw4 --ignore GHSA-g3hv-75wg-m249
-          --ignore GHSA-c859-jr93-m5j4
+          --ignore GHSA-c859-jr93-m5j4 --ignore GHSA-c6wh-w8c3-cv3g
       - name: Check formatting
         run: bun run format:check
       - name: Lint
