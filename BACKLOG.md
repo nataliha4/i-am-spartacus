@@ -138,3 +138,42 @@ see the ongoing conversation for what's actively being worked on.
     chosen via the existing top-of-page date navigation before adding —
     worth confirming whether that's sufficient or a date field inside the
     form itself is also wanted.)
+
+## Settings screen (continued 2)
+
+18. **"Do not track" for Blood Pressure and Sleep.** Same treatment as
+    #1/#2 (Weight/Fasting): a "Do not track" checkbox for Blood Pressure
+    and for Sleep, each hiding that category everywhere it currently
+    surfaces automatically — the Dashboard card (if any), History's chart
+    and list filter, and the shared Family Stats chart (currently shows
+    "No blood pressure/sleep entries in this date range yet." instead of
+    hiding the card entirely, unlike Weight/Fasting). Logging an entry via
+    Add Entry stays possible even with "do not track" on.
+
+19. **Remove the editable "Target" field from weight add/edit forms;
+    show it read-only instead.** Applies everywhere: own account's
+    Timeline edit form and the shared-Timeline editor entry form both
+    currently show an editable "Target (lbs, optional)" input,
+    independent of the account's actual Target Weight setting — on the
+    shared Timeline it isn't even pre-filled from the owner's real
+    target, so it's easy to end up with a per-entry target that
+    disagrees with Settings. Replace it with a read-only display: the
+    current target weight if set, or "Target weight not set." Decided
+    (mockup Option B): the History/Stats "Target" chart line always shows
+    today's Settings value too — simpler than per-entry historical
+    snapshots, even though it means the line doesn't reflect what the
+    target used to be on older entries. Entries stop storing/reading
+    their own `target` snapshot entirely.
+
+## Sleep tracking (continued)
+
+20. **Sleep Duration chart: switch to stacked bars.** Currently Total
+    sleep renders as a bar and Deep/REM sleep render as separate line
+    series sharing the same axis — they read as disconnected from the
+    bar instead of as part of it. Switch to a stacked bar: Deep + REM as
+    colored segments at the bottom, with the remainder up to Total shown
+    as a neutral "other sleep" segment, so the bar's full height still
+    equals Total and Deep/REM visibly make up part of it (closer to how
+    real sleep-tracker apps show this). A night with no Deep/REM logged
+    just shows a plain, unstacked bar, same as today. No mockup needed —
+    approved directly from description.

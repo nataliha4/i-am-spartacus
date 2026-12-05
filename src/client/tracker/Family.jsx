@@ -8,6 +8,7 @@ import {
   weightInputValue,
   hoursMinutesToDecimal,
   decimalToHoursMinutes,
+  formatWeight,
 } from "../../shared/units";
 import NoteLine from "./NoteLine";
 import SharedStats from "./SharedStats";
@@ -365,6 +366,7 @@ function EntryForm({
   initialDate,
   busy,
   weightUnit,
+  targetWeight,
   onCancel,
   onSubmit,
   onDelete,
@@ -381,15 +383,6 @@ function EntryForm({
       : "",
   );
   const [level, setLevel] = useState(initial?.level ?? 3);
-  const [target, setTarget] = useState(
-    initial?.target != null
-      ? String(
-          isWeight
-            ? weightInputValue(Number(initial.target), weightUnit)
-            : initial.target,
-        )
-      : "",
-  );
   const [systolic, setSystolic] = useState(
     initial?.systolic != null ? String(initial.systolic) : "",
   );
@@ -586,14 +579,18 @@ function EntryForm({
       )}
       {config.hasTarget && (
         <div style={styles.formGroup}>
-          <label style={styles.label}>Target ({weightUnit}, optional)</label>
-          <input
-            type="number"
-            step="0.1"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            style={styles.editInput}
-          />
+          <label style={styles.label}>Target</label>
+          <div
+            style={{
+              ...styles.editInput,
+              color: "#666",
+              boxSizing: "border-box",
+            }}
+          >
+            {targetWeight
+              ? formatWeight(parseFloat(targetWeight), weightUnit)
+              : "Not set"}
+          </div>
         </div>
       )}
       <div style={styles.twoColumnForm}>
@@ -694,14 +691,6 @@ function EntryForm({
                 return;
               }
               data.weight = toKg(weightNum, weightUnit);
-              if (target) {
-                const targetNum = Number(target);
-                if (!Number.isFinite(targetNum) || targetNum <= 0) {
-                  setFormError("Enter a valid target");
-                  return;
-                }
-                data.target = toKg(targetNum, weightUnit);
-              }
             } else {
               if (!main.trim()) {
                 setFormError("This field is required");
@@ -1313,6 +1302,7 @@ function SharedTimeline({
                         initialDate={date}
                         busy={busy}
                         weightUnit={weightUnit}
+                        targetWeight={state.appSettings.targetWeight}
                         onCancel={() => setEditingId(null)}
                         onSubmit={(data, entryDate) =>
                           saveEntry(item.category, data, item, entryDate)
@@ -1413,6 +1403,7 @@ function SharedTimeline({
                       initialDate={date}
                       busy={busy}
                       weightUnit={weightUnit}
+                      targetWeight={state.appSettings.targetWeight}
                       onCancel={() => setAdding(null)}
                       onSubmit={(data, entryDate) =>
                         saveEntry(adding, data, null, entryDate)

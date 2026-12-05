@@ -333,7 +333,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorContext.close();
 });
 
-test('Stats hides the Weight/Fasting charts when the owner has set them to "Do not track"', async ({
+test('Stats hides the Weight/Fasting/BP/Sleep charts when the owner has set them to "Do not track"', async ({
   page,
   context,
 }) => {
@@ -352,6 +352,12 @@ test('Stats hides the Weight/Fasting charts when the owner has set them to "Do n
     .getByRole("button", { name: "Save", exact: true })
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+  const hideVitals = page.getByLabel("Do not track Blood Pressure");
+  await hideVitals.click();
+  await expect(hideVitals).toBeChecked();
+  const hideSleep = page.getByLabel("Do not track Sleep");
+  await hideSleep.click();
+  await expect(hideSleep).toBeChecked();
 
   await page
     .getByRole("button", { name: "Family Sharing", exact: true })
@@ -375,6 +381,8 @@ test('Stats hides the Weight/Fasting charts when the owner has set them to "Do n
   await viewerPage.getByRole("button", { name: "📊 Stats" }).click();
   await expect(viewerPage.getByText("⚖️ Weight Trend")).toHaveCount(0);
   await expect(viewerPage.getByText("⏳ Fasting Duration")).toHaveCount(0);
+  await expect(viewerPage.getByText("🩺 Blood Pressure Trend")).toHaveCount(0);
+  await expect(viewerPage.getByText("😴 Sleep Duration")).toHaveCount(0);
 
   await viewerContext.close();
 });

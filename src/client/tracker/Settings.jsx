@@ -39,6 +39,20 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   const [dirty, setDirty] = useState(false);
   const [targetWeightExpanded, setTargetWeightExpanded] = useState(false);
   const [fastingGoalExpanded, setFastingGoalExpanded] = useState(false);
+  // Persisted immediately on toggle (no Save button), so the checkbox needs
+  // its own optimistic state: without a synchronous local update, React's
+  // controlled `checked` keeps the pre-click value until the save round
+  // trip resolves, and the click appears to do nothing.
+  const [hideVitalsCard, setHideVitalsCard] = useState(
+    !!savedSettings.hideVitalsCard,
+  );
+  const [hideSleepCard, setHideSleepCard] = useState(
+    !!savedSettings.hideSleepCard,
+  );
+  useEffect(() => {
+    setHideVitalsCard(!!savedSettings.hideVitalsCard);
+    setHideSleepCard(!!savedSettings.hideSleepCard);
+  }, [savedSettings.hideVitalsCard, savedSettings.hideSleepCard]);
   const weightUnit = appSettings.weightUnit || "kg";
   // Shown/typed in the current unit; converted to kg only when saved, so
   // the stored value never depends on which unit happened to be selected
@@ -332,6 +346,72 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             </button>
           </>
         )}
+      </div>
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>📋 Tracked Categories</div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            marginTop: "0.5rem",
+          }}
+        >
+          <input
+            id="settings-hide-vitals-card"
+            type="checkbox"
+            checked={hideVitalsCard}
+            onChange={async (e) => {
+              const checked = e.target.checked;
+              setHideVitalsCard(checked);
+              if (
+                !(await persistSettings({
+                  ...savedSettings,
+                  hideVitalsCard: checked,
+                }))
+              )
+                setHideVitalsCard(!checked);
+            }}
+          />
+          <label
+            htmlFor="settings-hide-vitals-card"
+            style={{ fontSize: "14px" }}
+          >
+            Do not track Blood Pressure
+          </label>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.5rem",
+            marginTop: "0.5rem",
+            marginBottom: "0.5rem",
+          }}
+        >
+          <input
+            id="settings-hide-sleep-card"
+            type="checkbox"
+            checked={hideSleepCard}
+            onChange={async (e) => {
+              const checked = e.target.checked;
+              setHideSleepCard(checked);
+              if (
+                !(await persistSettings({
+                  ...savedSettings,
+                  hideSleepCard: checked,
+                }))
+              )
+                setHideSleepCard(!checked);
+            }}
+          />
+          <label
+            htmlFor="settings-hide-sleep-card"
+            style={{ fontSize: "14px" }}
+          >
+            Do not track Sleep
+          </label>
+        </div>
       </div>
       <div style={styles.card}>
         <div style={styles.cardTitle}>🔁 Recurring Pills</div>

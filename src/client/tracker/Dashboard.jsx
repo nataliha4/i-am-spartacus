@@ -640,7 +640,6 @@ export default function Dashboard({ model }) {
                                     parseFloat(formData.weight),
                                     weightUnit,
                                   ),
-                                  target: appSettings.targetWeight,
                                   time: getCurrentTimeHHMM(),
                                 }))
                               )
@@ -793,7 +792,6 @@ export default function Dashboard({ model }) {
                               parseFloat(formData.weight),
                               weightUnit,
                             ),
-                            target: appSettings.targetWeight,
                             time: getCurrentTimeHHMM(),
                           }))
                         )

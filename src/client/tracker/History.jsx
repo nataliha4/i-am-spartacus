@@ -143,12 +143,12 @@ export default function History({ model }) {
                   icon: "⚖️",
                   label: "Weight",
                 },
-                {
+                !appSettings.hideVitalsCard && {
                   type: "vitals",
                   icon: "🩺",
                   label: "BP",
                 },
-                {
+                !appSettings.hideSleepCard && {
                   type: "sleep",
                   icon: "😴",
                   label: "Sleep",
@@ -429,7 +429,7 @@ export default function History({ model }) {
         </div>
       )}
 
-      {historyView === "charts" && (
+      {historyView === "charts" && !appSettings.hideVitalsCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>🩺 Blood Pressure Trend</div>
           {(() => {
@@ -460,7 +460,7 @@ export default function History({ model }) {
         </div>
       )}
 
-      {historyView === "charts" && (
+      {historyView === "charts" && !appSettings.hideSleepCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>😴 Sleep Duration</div>
           {(() => {

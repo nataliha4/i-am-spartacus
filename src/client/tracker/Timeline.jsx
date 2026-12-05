@@ -1,4 +1,5 @@
 import NoteLine from "./NoteLine";
+import { formatWeight } from "../../shared/units";
 export default function Timeline({ model }) {
   const {
     styles,
@@ -771,20 +772,22 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Target ({weightUnit})
+                              Target
                             </label>
-                            <input
-                              type="number"
-                              step="0.1"
-                              value={editData.target || ""}
-                              onChange={(e) =>
-                                setEditData({
-                                  ...editData,
-                                  target: e.target.value,
-                                })
-                              }
-                              style={styles.editInput}
-                            />
+                            <div
+                              style={{
+                                ...styles.editInput,
+                                color: "#666",
+                                boxSizing: "border-box",
+                              }}
+                            >
+                              {appSettings.targetWeight
+                                ? formatWeight(
+                                    parseFloat(appSettings.targetWeight),
+                                    weightUnit,
+                                  )
+                                : "Not set"}
+                            </div>
                           </div>
                         </div>
                         <div style={styles.twoColumnForm}>

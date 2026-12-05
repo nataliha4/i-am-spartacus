@@ -52,6 +52,8 @@ export const settingsSchema = z
     // shown, same as unchecked.
     hideFastingCard: z.boolean().optional(),
     hideWeightCard: z.boolean().optional(),
+    hideVitalsCard: z.boolean().optional(),
+    hideSleepCard: z.boolean().optional(),
     // Piped so the length check short-circuits: chaining .refine() after
     // .max() still runs the refinement, and resolving a multi-megabyte zone
     // name costs hundreds of milliseconds of blocking CPU. Longest real IANA
@@ -78,6 +80,8 @@ export const defaults = {
   fastingStartTime: "16:00",
   hideFastingCard: false,
   hideWeightCard: false,
+  hideVitalsCard: false,
+  hideSleepCard: false,
   timezone: "UTC",
 };
 // Absent on entries logged before this field existed, and on any entry with
