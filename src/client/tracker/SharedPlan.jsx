@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
+import { localTime, scheduledOn } from "../../shared/model";
 
 const dayNames = [
   "Sunday",
@@ -110,7 +111,7 @@ function ScheduleSection({
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
   return (
-    <div style={styles.card}>
+    <div style={styles.card} id={`shared-schedule-${category}`}>
       <div style={styles.cardTitle}>
         {icon} Recurring {label}
       </div>
@@ -368,16 +369,307 @@ function ScheduleSection({
   );
 }
 
+function PlanForToday({
+  owner,
+  state,
+  styles,
+  formatTime12h,
+  isEditor,
+  today,
+  confirmUpcomingDone,
+  markUpcomingSkipped,
+}) {
+  const [confirmingId, setConfirmingId] = useState(null);
+  const [confirmTime, setConfirmTime] = useState("");
+  const [confirmNotes, setConfirmNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const todayData = state.entries[today] || {};
+  const isDone = (key) => (todayData.dueDismissed || []).includes(key);
+  const isFailed = (key) => (todayData.failedRecurring || []).includes(key);
+  const planItems = [
+    ...Object.values(state.recurringSupps)
+      .filter((s) => scheduledOn(s, today))
+      .map((s) => ({ item: s, type: "supplement" })),
+    ...Object.values(state.recurringGym)
+      .filter((g) => scheduledOn(g, today))
+      .map((g) => ({ item: g, type: "gym" })),
+  ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
+
+  return (
+    <div style={styles.card} id="shared-plan-for-today">
+      <div style={styles.cardTitle}>📋 Plan for Today</div>
+      {planItems.length === 0 && (
+        <div style={styles.emptyState}>
+          No recurring activities scheduled for today.
+        </div>
+      )}
+      {planItems.map(({ item, type }) => {
+        const isSupp = type === "supplement";
+        const typeIcon = isSupp ? "💊" : "🏋️‍♀️";
+        const key = isSupp
+          ? `recurring-${item.id}`
+          : `recurring-gym-${item.id}`;
+        const done = isDone(key);
+        const failed = isFailed(key);
+        if (isEditor && confirmingId === item.id) {
+          return (
+            <div
+              key={item.id}
+              style={{
+                padding: "1rem 1.25rem",
+                backgroundColor: "#fff",
+                border: "2px solid #333",
+                borderRadius: "8px",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: "600",
+                  fontSize: "17px",
+                  marginBottom: "0.75rem",
+                }}
+              >
+                {typeIcon} {item.name}
+              </div>
+              <label style={{ fontSize: "13px", color: "#666" }}>Time</label>
+              <input
+                type="time"
+                value={confirmTime}
+                onChange={(e) => setConfirmTime(e.target.value)}
+                style={styles.editInput}
+              />
+              <label style={{ fontSize: "13px", color: "#666" }}>
+                Notes (optional)
+              </label>
+              <textarea
+                placeholder="e.g., dosage, duration..."
+                value={confirmNotes}
+                onChange={(e) => setConfirmNotes(e.target.value)}
+                style={{ ...styles.editInput, minHeight: "60px" }}
+              />
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  marginTop: "0.5rem",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await confirmUpcomingDone(
+                        item,
+                        type,
+                        confirmTime,
+                        confirmNotes,
+                      );
+                      setConfirmingId(null);
+                      setConfirmNotes("");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  style={styles.saveButton}
+                >
+                  Confirm
+                </button>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmingId(null);
+                    setConfirmNotes("");
+                  }}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+                <span
+                  onClick={async () => {
+                    if (busy) return;
+                    setBusy(true);
+                    try {
+                      await markUpcomingSkipped(item, type);
+                      setConfirmingId(null);
+                      setConfirmNotes("");
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  style={{
+                    color: "#e74c3c",
+                    fontWeight: "700",
+                    fontSize: "15px",
+                    cursor: "pointer",
+                    marginLeft: "auto",
+                  }}
+                >
+                  Mark as Skipped
+                </span>
+              </div>
+            </div>
+          );
+        }
+        if (failed) {
+          return (
+            <div
+              key={item.id}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.75rem",
+                padding: "1rem 1.25rem",
+                backgroundColor: "#fdecea",
+                border: "2px solid #e74c3c",
+                borderRadius: "8px",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <div
+                style={{
+                  width: "28px",
+                  height: "28px",
+                  minWidth: "28px",
+                  borderRadius: "50%",
+                  border: "2px solid #e74c3c",
+                  backgroundColor: "#e74c3c",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "#fff",
+                  fontSize: "16px",
+                  fontWeight: "700",
+                }}
+              >
+                ✕
+              </div>
+              <div style={{ fontSize: "18px" }}>{typeIcon}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    fontWeight: "600",
+                    fontSize: "17px",
+                    color: "#c0392b",
+                    textDecoration: "line-through",
+                  }}
+                >
+                  {item.name}
+                </div>
+              </div>
+              <div
+                style={{
+                  fontSize: "15px",
+                  color: "#c0392b",
+                  fontWeight: "600",
+                  flexShrink: 0,
+                }}
+              >
+                Skipped
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div
+            key={item.id}
+            onClick={
+              isEditor && !done
+                ? () => {
+                    setConfirmingId(item.id);
+                    setConfirmTime(
+                      localTime(Date.now(), state.appSettings.timezone),
+                    );
+                  }
+                : undefined
+            }
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              padding: "1rem 1.25rem",
+              backgroundColor: done ? "#eafaf1" : "#fff",
+              border: `2px solid ${done ? "#27ae60" : "#e0e0e0"}`,
+              borderRadius: "8px",
+              marginBottom: "0.75rem",
+              cursor: isEditor && !done ? "pointer" : "default",
+            }}
+          >
+            <div
+              style={{
+                width: "28px",
+                height: "28px",
+                minWidth: "28px",
+                borderRadius: "50%",
+                border: `2px solid ${done ? "#27ae60" : "#ccc"}`,
+                backgroundColor: done ? "#27ae60" : "transparent",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#fff",
+                fontSize: "16px",
+                fontWeight: "700",
+              }}
+            >
+              {done ? "✓" : ""}
+            </div>
+            <div style={{ fontSize: "18px" }}>{typeIcon}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div
+                style={{
+                  fontWeight: "600",
+                  fontSize: "17px",
+                  color: done ? "#7a9e8c" : "#333",
+                  textDecoration: done ? "line-through" : "none",
+                }}
+              >
+                {item.name}
+              </div>
+            </div>
+            <div
+              style={{
+                fontSize: "15px",
+                color: "#666",
+                fontWeight: "600",
+                flexShrink: 0,
+              }}
+            >
+              {formatTime12h(item.time)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function SharedPlan({
   owner,
   state,
   styles,
   formatTime12h,
   onChanged,
+  today,
+  confirmUpcomingDone,
+  markUpcomingSkipped,
 }) {
   const isEditor = owner.role === "editor";
   return (
     <>
+      <PlanForToday
+        owner={owner}
+        state={state}
+        styles={styles}
+        formatTime12h={formatTime12h}
+        isEditor={isEditor}
+        today={today}
+        confirmUpcomingDone={confirmUpcomingDone}
+        markUpcomingSkipped={markUpcomingSkipped}
+      />
       <ScheduleSection
         ownerUserId={owner.userId}
         isEditor={isEditor}

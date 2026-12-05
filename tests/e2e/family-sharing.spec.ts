@@ -291,24 +291,25 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
 
   // Plan tab: editor can add, edit and delete a recurring pill for the owner.
   await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const schedulePills = editorPage.locator("#shared-schedule-supplements");
   await expect(
-    editorPage.getByText("No recurring pills set up yet."),
+    schedulePills.getByText("No recurring pills set up yet."),
   ).toBeVisible();
-  await editorPage.getByText("+ Add Recurring Pills").click();
-  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
-  await editorPage.locator('input[type="time"]').fill("08:00");
+  await schedulePills.getByText("+ Add Recurring Pills").click();
+  await schedulePills.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
+  await schedulePills.locator('input[type="time"]').fill("08:00");
   await editorPage
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(editorPage.getByText("Levadopa")).toBeVisible();
-  await expect(editorPage.getByText("Daily at 8:00 AM")).toBeVisible();
+  await expect(schedulePills.getByText("Levadopa")).toBeVisible();
+  await expect(schedulePills.getByText("Daily at 8:00 AM")).toBeVisible();
 
   // The owner sees the new recurring pill too, from their own Settings.
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText("Levadopa")).toBeVisible();
 
-  await editorPage.getByText("Levadopa").click();
+  await schedulePills.getByText("Levadopa").click();
   await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(
     editorPage.getByText("No recurring pills set up yet."),
@@ -523,6 +524,103 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
   await expect(page.getByText("🔔 Upcoming")).toHaveCount(0);
+
+  await editorContext.close();
+});
+
+test("an editor can complete or skip every item due today from the shared Plan tab, not just the nearest", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  const now = new Date();
+  const dueTime = `${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes(),
+  ).padStart(2, "0")}`;
+  const laterHour = (now.getHours() + 2) % 24;
+  const laterTime = `${String(laterHour).padStart(2, "0")}:00`;
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
+  const addPillsCard = page.locator("#add-recurring-pills-card");
+  await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
+  await addPillsCard.locator('input[type="time"]').fill(dueTime);
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await expect(page.getByText("Levadopa")).toBeVisible();
+  await page.getByText("+ Add Recurring Pills").click();
+  await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Vitamin D");
+  await addPillsCard.locator('input[type="time"]').fill(laterTime);
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await expect(page.getByText("Vitamin D")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("plan-today-editor").digest()[0]}.${createHash("sha256").update("plan-today-editor").digest()[1]}`,
+    },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+
+  // The Upcoming card (Timeline tab) only shows the nearest-due item.
+  const upcoming = editorPage.locator("#shared-upcoming-card");
+  await expect(upcoming.getByText("Levadopa")).toBeVisible();
+  await expect(upcoming.getByText("Vitamin D")).toHaveCount(0);
+
+  // The Plan tab's "Plan for Today" checklist shows every item due today.
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const planToday = editorPage.locator("#shared-plan-for-today");
+  await expect(planToday.getByText("Levadopa")).toBeVisible();
+  await expect(planToday.getByText("Vitamin D")).toBeVisible();
+
+  await planToday.getByText("Levadopa").click();
+  await editorPage.getByPlaceholder("e.g., dosage, duration...").fill("1 tab");
+  await editorPage
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
+  await expect(planToday.getByText("Levadopa", { exact: true })).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+
+  await planToday.getByText("Vitamin D").click();
+  await editorPage.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(planToday.getByText("Skipped", { exact: true })).toBeVisible();
+
+  // The owner sees both outcomes: a logged, attributed entry for the
+  // confirmed pill, and the same done/skipped state on their own Plan tab.
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
+  await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await expect(page.getByText("Vitamin D", { exact: true })).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+  await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
 
   await editorContext.close();
 });

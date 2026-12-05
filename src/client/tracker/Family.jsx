@@ -481,9 +481,10 @@ function EntryForm({
         </>
       ) : isSleep ? (
         <>
+          <label style={styles.label}>Total sleep</label>
           <div style={styles.twoColumnForm}>
             <div>
-              <label style={styles.label}>Total sleep — hours</label>
+              <label style={styles.label}>Hours</label>
               <input
                 type="number"
                 value={totalHoursH}
@@ -503,9 +504,10 @@ function EntryForm({
               />
             </div>
           </div>
+          <label style={styles.label}>Deep sleep (optional)</label>
           <div style={styles.twoColumnForm}>
             <div>
-              <label style={styles.label}>Deep sleep — hours (optional)</label>
+              <label style={styles.label}>Hours</label>
               <input
                 type="number"
                 value={deepHoursH}
@@ -525,9 +527,10 @@ function EntryForm({
               />
             </div>
           </div>
+          <label style={styles.label}>REM sleep (optional)</label>
           <div style={styles.twoColumnForm}>
             <div>
-              <label style={styles.label}>REM sleep — hours (optional)</label>
+              <label style={styles.label}>Hours</label>
               <input
                 type="number"
                 value={remHoursH}
@@ -1286,6 +1289,9 @@ function SharedTimeline({
               styles={styles}
               formatTime12h={formatTime12h}
               onChanged={refetch}
+              today={today}
+              confirmUpcomingDone={confirmUpcomingDone}
+              markUpcomingSkipped={markUpcomingSkipped}
             />
           )}
 

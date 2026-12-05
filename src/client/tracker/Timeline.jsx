@@ -16,6 +16,13 @@ export default function Timeline({ model }) {
     startEdit,
     formatTime12h,
     appSettings,
+    activeFast,
+    setActiveFastDraft,
+    editActiveFastTime,
+    setEditActiveFastTime,
+    editActiveFastDate,
+    setEditActiveFastDate,
+    saveActiveFastStartTime,
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
   return (
@@ -26,6 +33,70 @@ export default function Timeline({ model }) {
           <div>
             {dayTimeline.map((item) => {
               const editingThis = timelineEditingKey === item.id;
+              if (editingThis && item.milestone) {
+                return (
+                  <div
+                    key={item.id}
+                    style={{
+                      padding: "1rem 1.25rem",
+                      backgroundColor: "#fff",
+                      border: "2px solid #333",
+                      borderRadius: "8px",
+                      marginBottom: "0.75rem",
+                    }}
+                  >
+                    <label style={{ fontSize: "13px", color: "#666" }}>
+                      Actual fast start date
+                    </label>
+                    <input
+                      type="date"
+                      value={editActiveFastDate}
+                      max={getTodayDateKey()}
+                      onChange={(e) => setEditActiveFastDate(e.target.value)}
+                      style={styles.editInput}
+                    />
+                    <label style={{ fontSize: "13px", color: "#666" }}>
+                      Actual fast start time
+                    </label>
+                    <input
+                      type="time"
+                      value={editActiveFastTime}
+                      onChange={(e) => setEditActiveFastTime(e.target.value)}
+                      style={styles.editInput}
+                    />
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "0.5rem",
+                        marginTop: "0.5rem",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <button
+                        onClick={async () => {
+                          if (
+                            !(await saveActiveFastStartTime(
+                              editActiveFastDate,
+                              editActiveFastTime,
+                            ))
+                          )
+                            return false;
+                          setTimelineEditingKey(null);
+                        }}
+                        style={styles.saveButton}
+                      >
+                        Save
+                      </button>
+                      <button
+                        onClick={() => setTimelineEditingKey(null)}
+                        style={styles.cancelButton}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
               if (editingThis) {
                 return (
                   <div
@@ -890,6 +961,14 @@ export default function Timeline({ model }) {
                     )}
                     {item.category === "sleep" && (
                       <>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Total sleep
+                        </label>
                         <div style={styles.twoColumnForm}>
                           <div>
                             <label
@@ -898,7 +977,7 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Total sleep — hours
+                              Hours
                             </label>
                             <input
                               type="number"
@@ -934,6 +1013,14 @@ export default function Timeline({ model }) {
                             />
                           </div>
                         </div>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          Deep sleep (optional)
+                        </label>
                         <div style={styles.twoColumnForm}>
                           <div>
                             <label
@@ -942,7 +1029,7 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              Deep sleep — hours (optional)
+                              Hours
                             </label>
                             <input
                               type="number"
@@ -978,6 +1065,14 @@ export default function Timeline({ model }) {
                             />
                           </div>
                         </div>
+                        <label
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          REM sleep (optional)
+                        </label>
                         <div style={styles.twoColumnForm}>
                           <div>
                             <label
@@ -986,7 +1081,7 @@ export default function Timeline({ model }) {
                                 color: "#666",
                               }}
                             >
-                              REM sleep — hours (optional)
+                              Hours
                             </label>
                             <input
                               type="number"
@@ -1138,7 +1233,10 @@ export default function Timeline({ model }) {
                   key={item.id}
                   style={{
                     ...styles.entry,
-                    cursor: item.category && item.entry ? "pointer" : "default",
+                    cursor:
+                      item.milestone || (item.category && item.entry)
+                        ? "pointer"
+                        : "default",
                     ...(item.milestone
                       ? {
                           backgroundColor: "#eafaf1",
@@ -1147,6 +1245,13 @@ export default function Timeline({ model }) {
                       : {}),
                   }}
                   onClick={() => {
+                    if (item.milestone) {
+                      setActiveFastDraft({ ...activeFast });
+                      setEditActiveFastTime(activeFast.startTime);
+                      setEditActiveFastDate(activeFast.startDateKey);
+                      setTimelineEditingKey(item.id);
+                      return;
+                    }
                     if (!item.category || !item.entry) return;
                     startEdit(item.category, item.entry, item.sourceDate);
                     setTimelineEditingKey(item.id);

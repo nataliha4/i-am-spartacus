@@ -185,22 +185,20 @@ export default function AddEntryCard({ model }) {
                   Level: {formData.symptomLevel} / 5
                 </div>
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.symptomTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        symptomTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.symptomTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      symptomTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -293,22 +291,20 @@ export default function AddEntryCard({ model }) {
                   style={styles.textarea}
                 />
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.foodTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        foodTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.foodTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      foodTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -374,22 +370,20 @@ export default function AddEntryCard({ model }) {
                   style={styles.input}
                 />
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.supplementTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        supplementTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.supplementTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      supplementTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -455,22 +449,20 @@ export default function AddEntryCard({ model }) {
                   style={styles.input}
                 />
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.gymTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        gymTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.gymTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      gymTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -536,22 +528,20 @@ export default function AddEntryCard({ model }) {
                   style={styles.input}
                 />
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.medicalTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        medicalTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.medicalTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      medicalTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -649,22 +639,20 @@ export default function AddEntryCard({ model }) {
                   style={styles.input}
                 />
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.vitalsTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        vitalsTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.vitalsTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      vitalsTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -728,9 +716,10 @@ export default function AddEntryCard({ model }) {
           )}
           {addEntryType === "sleep" && (
             <>
+              <label style={styles.label}>Total sleep</label>
               <div style={styles.twoColumnForm}>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>Total sleep — hours</label>
+                  <label style={styles.label}>Hours</label>
                   <input
                     type="number"
                     placeholder="e.g., 7"
@@ -760,11 +749,10 @@ export default function AddEntryCard({ model }) {
                   />
                 </div>
               </div>
+              <label style={styles.label}>Deep sleep (optional)</label>
               <div style={styles.twoColumnForm}>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    Deep sleep — hours (optional)
-                  </label>
+                  <label style={styles.label}>Hours</label>
                   <input
                     type="number"
                     placeholder="e.g., 0"
@@ -794,11 +782,10 @@ export default function AddEntryCard({ model }) {
                   />
                 </div>
               </div>
+              <label style={styles.label}>REM sleep (optional)</label>
               <div style={styles.twoColumnForm}>
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>
-                    REM sleep — hours (optional)
-                  </label>
+                  <label style={styles.label}>Hours</label>
                   <input
                     type="number"
                     placeholder="e.g., 1"
@@ -828,22 +815,20 @@ export default function AddEntryCard({ model }) {
                   />
                 </div>
               </div>
-              {!isViewingToday && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Time</label>
-                  <input
-                    type="time"
-                    value={formData.sleepTime}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        sleepTime: e.target.value,
-                      })
-                    }
-                    style={styles.input}
-                  />
-                </div>
-              )}
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Time</label>
+                <input
+                  type="time"
+                  value={formData.sleepTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      sleepTime: e.target.value,
+                    })
+                  }
+                  style={styles.input}
+                />
+              </div>
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea

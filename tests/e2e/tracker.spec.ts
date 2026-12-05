@@ -408,9 +408,9 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Start Now", exact: true }).click();
-  await page.getByText("Edit start time", { exact: true }).click();
-  await page.locator('input[type="time"]').fill("00:00");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await timeline.getByText(/Fast started/).click();
+  await timeline.locator('input[type="time"]').fill("00:00");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(timeline.getByText(/Fast started/)).toBeVisible();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();

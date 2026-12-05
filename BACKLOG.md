@@ -91,3 +91,50 @@ see the ongoing conversation for what's actively being worked on.
     hours like "0.9h". Extend the same hours/minutes split already done for
     Total sleep to the Deep sleep and REM sleep fields, everywhere they
     appear (Add Entry, Timeline edit, shared-Timeline editor entry form).
+
+14. **Sleep entry form: fix the ugly layout after #13.** The "Deep sleep —
+    hours (optional)" / "REM sleep — hours (optional)" labels are too long
+    for the two-column layout on phone width — they wrap to two lines and
+    push that column's input down, misaligning it with the "Minutes"
+    column next to it. Restructure each sleep duration (Total/Deep/REM) as
+    a full-width category label ("Deep sleep (optional)") followed by a
+    two-column "Hours"/"Minutes" row with short labels, consistently
+    across Add Entry, Timeline edit, and the shared-Timeline editor entry
+    form.
+
+## Shared Timeline (continued)
+
+15. **"Plan for Today" checklist on a shared Timeline.** Agreed design
+    (mockup Option 2): the "Plan" tab on someone else's shared Timeline
+    (e.g. Dad's) gains a real today's-checklist section at the top —
+    every recurring item due today, any order, with the same Confirm/Skip
+    panel already used by the Upcoming card — above the existing
+    recurring-schedule management (add/edit/delete), which stays
+    unchanged. Not yet built.
+
+## Fasting
+
+16. **An active (in-progress) fast's "Fast started" row in the Day
+    Timeline isn't clickable to edit.** Every other Day Timeline entry,
+    including a completed fast's "Fast ended" row, opens an inline edit
+    panel on click. The "Fast started" row for a fast that's still
+    running is click-dead (it's a display-only milestone with no entry
+    attached) — the only way to correct its start time today is the
+    separate "Edit start time" link inside the Fasting card higher up the
+    page. Make the Day Timeline row itself editable, consistent with
+    every other entry.
+
+## Add Entry
+
+17. **No way to set a time when adding an entry for today — only after
+    saving and editing.** Every "Add Entry" category (Food raised this,
+    but the same pattern is in all of them: Symptom, Food, Pills, Gym,
+    Medical, Blood Pressure, Sleep) hides its Time field whenever you're
+    adding to today, silently stamping "now" instead — the field only
+    appears when you've navigated to a different date first. To log
+    something for a different time today, you currently have to save,
+    then find and edit the entry. Needs the Time field available at
+    creation for today too, not just on other dates. (Date is already
+    chosen via the existing top-of-page date navigation before adding —
+    worth confirming whether that's sufficient or a date field inside the
+    form itself is also wanted.)

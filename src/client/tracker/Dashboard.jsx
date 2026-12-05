@@ -5,14 +5,6 @@ export default function Dashboard({ model }) {
   const {
     styles,
     activeFast,
-    editingActiveFastStart,
-    editActiveFastTime,
-    setEditActiveFastTime,
-    editActiveFastDate,
-    setEditActiveFastDate,
-    setActiveFastDraft,
-    saveActiveFastStartTime,
-    setEditingActiveFastStart,
     getTodayDateKey,
     appSettings,
     getFastTargetEnd,
@@ -110,255 +102,160 @@ export default function Dashboard({ model }) {
             }}
           >
             {activeFast ? (
-              editingActiveFastStart ? (
-                <div
-                  style={{
-                    padding: "1rem 1.25rem",
-                    backgroundColor: "#fff",
-                    border: "2px solid #333",
-                    borderRadius: "8px",
-                  }}
-                >
-                  <label
-                    style={{
-                      fontSize: "13px",
-                      color: "#666",
-                    }}
-                  >
-                    Actual fast start date
-                  </label>
-                  <input
-                    type="date"
-                    value={editActiveFastDate}
-                    max={getTodayDateKey()}
-                    onChange={(e) => setEditActiveFastDate(e.target.value)}
-                    style={styles.editInput}
-                  />
-                  <label
-                    style={{
-                      fontSize: "13px",
-                      color: "#666",
-                    }}
-                  >
-                    Actual fast start time
-                  </label>
-                  <input
-                    type="time"
-                    value={editActiveFastTime}
-                    onChange={(e) => setEditActiveFastTime(e.target.value)}
-                    style={styles.editInput}
-                  />
-                  <div
-                    style={{
-                      display: "flex",
-                      gap: "0.5rem",
-                      marginTop: "0.5rem",
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <button
-                      onClick={async () => {
-                        if (
-                          !(await saveActiveFastStartTime(
-                            editActiveFastDate,
-                            editActiveFastTime,
-                          ))
-                        )
-                          return false;
-                        setEditingActiveFastStart(false);
+              (() => {
+                const goalHours = appSettings.fastingGoalHours || 16;
+                const target = getFastTargetEnd(
+                  activeFast.startTimestampMs,
+                  activeFast.timezone,
+                );
+                const elapsedHoursDecimal = target.elapsedHours;
+                const percent = target.percent;
+                const percentColor = target.goalMet ? "#27ae60" : "#3498db";
+                const isPastGoal = target.goalMet;
+                const absRemainMin = target.remainingMinutes;
+                const remHoursPart = Math.floor(absRemainMin / 60);
+                const remMinutesPart = absRemainMin % 60;
+                return (
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: "0.75rem",
+                        marginBottom: "1rem",
                       }}
-                      style={styles.saveButton}
                     >
-                      Save
-                    </button>
-                    <button
-                      onClick={() => setEditingActiveFastStart(false)}
-                      style={styles.cancelButton}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                (() => {
-                  const goalHours = appSettings.fastingGoalHours || 16;
-                  const target = getFastTargetEnd(
-                    activeFast.startTimestampMs,
-                    activeFast.timezone,
-                  );
-                  const elapsedHoursDecimal = target.elapsedHours;
-                  const percent = target.percent;
-                  const percentColor = target.goalMet ? "#27ae60" : "#3498db";
-                  const isPastGoal = target.goalMet;
-                  const absRemainMin = target.remainingMinutes;
-                  const remHoursPart = Math.floor(absRemainMin / 60);
-                  const remMinutesPart = absRemainMin % 60;
-                  return (
-                    <div>
-                      <div
+                      <span
                         style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                          gap: "0.75rem",
-                          marginBottom: "1rem",
+                          fontSize: "19px",
+                          fontWeight: "700",
+                          color: "#3498db",
                         }}
                       >
-                        <span
+                        ⏳ You're Fasting!
+                      </span>
+                      <button
+                        onClick={stopFast}
+                        style={{
+                          backgroundColor: percentColor,
+                          color: "#fff",
+                          border: "none",
+                          borderRadius: "8px",
+                          padding: "0.75rem 1.5rem",
+                          fontSize: "16px",
+                          fontWeight: "700",
+                          cursor: "pointer",
+                        }}
+                      >
+                        Stop Fast
+                      </button>
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-around",
+                        textAlign: "center",
+                        flexWrap: "wrap",
+                        gap: "1rem",
+                      }}
+                    >
+                      <div>
+                        <div
                           style={{
-                            fontSize: "19px",
+                            fontSize: "26px",
                             fontWeight: "700",
-                            color: "#3498db",
+                            color: "#333",
                           }}
                         >
-                          ⏳ You're Fasting!
-                        </span>
-                        <button
-                          onClick={stopFast}
+                          {getElapsedFastLabel()}
+                        </div>
+                        <div
                           style={{
-                            backgroundColor: percentColor,
-                            color: "#fff",
-                            border: "none",
-                            borderRadius: "8px",
-                            padding: "0.75rem 1.5rem",
-                            fontSize: "16px",
-                            fontWeight: "700",
-                            cursor: "pointer",
-                          }}
-                        >
-                          Stop Fast
-                        </button>
-                      </div>
-
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-around",
-                          textAlign: "center",
-                          flexWrap: "wrap",
-                          gap: "1rem",
-                        }}
-                      >
-                        <div>
-                          <div
-                            style={{
-                              fontSize: "26px",
-                              fontWeight: "700",
-                              color: "#333",
-                            }}
-                          >
-                            {getElapsedFastLabel()}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "12px",
-                              color: "#666",
-                              marginTop: "0.2rem",
-                            }}
-                          >
-                            Elapsed
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "11px",
-                              color: "#999",
-                              marginTop: "0.1rem",
-                            }}
-                          >
-                            since {formatTime12h(activeFast.startTime)}
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            style={{
-                              fontSize: "26px",
-                              fontWeight: "700",
-                              color: percentColor,
-                            }}
-                          >
-                            {percent}%
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "12px",
-                              color: "#666",
-                              marginTop: "0.2rem",
-                            }}
-                          >
-                            {target.goalMet ? "Goal met" : "Goal Progress"}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "11px",
-                              color: "#999",
-                              marginTop: "0.1rem",
-                            }}
-                          >
-                            {elapsedHoursDecimal.toFixed(1)}h / {goalHours}h
-                          </div>
-                        </div>
-                        <div>
-                          <div
-                            style={{
-                              fontSize: "26px",
-                              fontWeight: "700",
-                              color: "#333",
-                            }}
-                          >
-                            {formatTime12h(target.time)}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "12px",
-                              color: "#666",
-                              marginTop: "0.2rem",
-                            }}
-                          >
-                            Fast Ends
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "11px",
-                              color: "#999",
-                              marginTop: "0.1rem",
-                            }}
-                          >
-                            {target.dayLabel} ·{" "}
-                            {isPastGoal
-                              ? `${remHoursPart}h ${remMinutesPart}m over`
-                              : `${remHoursPart}h ${remMinutesPart}m left`}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div
-                        style={{
-                          textAlign: "center",
-                          marginTop: "1rem",
-                        }}
-                      >
-                        <span
-                          onClick={() => {
-                            setActiveFastDraft({ ...activeFast });
-                            setEditActiveFastTime(activeFast.startTime);
-                            setEditActiveFastDate(activeFast.startDateKey);
-                            setEditingActiveFastStart(true);
-                          }}
-                          style={{
+                            fontSize: "12px",
                             color: "#666",
-                            fontWeight: "600",
-                            fontSize: "13px",
-                            cursor: "pointer",
+                            marginTop: "0.2rem",
                           }}
                         >
-                          Edit start time
-                        </span>
+                          Elapsed
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "11px",
+                            color: "#999",
+                            marginTop: "0.1rem",
+                          }}
+                        >
+                          since {formatTime12h(activeFast.startTime)}
+                        </div>
+                      </div>
+                      <div>
+                        <div
+                          style={{
+                            fontSize: "26px",
+                            fontWeight: "700",
+                            color: percentColor,
+                          }}
+                        >
+                          {percent}%
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: "#666",
+                            marginTop: "0.2rem",
+                          }}
+                        >
+                          {target.goalMet ? "Goal met" : "Goal Progress"}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "11px",
+                            color: "#999",
+                            marginTop: "0.1rem",
+                          }}
+                        >
+                          {elapsedHoursDecimal.toFixed(1)}h / {goalHours}h
+                        </div>
+                      </div>
+                      <div>
+                        <div
+                          style={{
+                            fontSize: "26px",
+                            fontWeight: "700",
+                            color: "#333",
+                          }}
+                        >
+                          {formatTime12h(target.time)}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "12px",
+                            color: "#666",
+                            marginTop: "0.2rem",
+                          }}
+                        >
+                          Fast Ends
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "11px",
+                            color: "#999",
+                            marginTop: "0.1rem",
+                          }}
+                        >
+                          {target.dayLabel} ·{" "}
+                          {isPastGoal
+                            ? `${remHoursPart}h ${remMinutesPart}m over`
+                            : `${remHoursPart}h ${remMinutesPart}m left`}
+                        </div>
                       </div>
                     </div>
-                  );
-                })()
-              )
+                  </div>
+                );
+              })()
             ) : (
               <div>
                 {fastingStatus && (
