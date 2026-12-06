@@ -895,6 +895,57 @@ for (const schedule of [
   });
 }
 
+test("confirming a recurring pill on another date logs it there but ticks off the scheduled day", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
+  const addCard = page.locator("#add-recurring-pills-card");
+  await addCard.getByPlaceholder("e.g., Magnesium").fill("Vit D + K");
+  await addCard.locator('input[type="time"]').fill("00:00");
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByText("Vit D + K", { exact: true }).click();
+  const panel = page
+    .locator("div")
+    .filter({ has: page.getByRole("button", { name: "Confirm", exact: true }) })
+    .filter({ has: page.locator('input[type="date"]') })
+    .last();
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const dateField = panel.locator('input[type="date"]');
+  await expect(dateField).toHaveValue(today);
+  await expect(dateField).toHaveAttribute("max", today);
+  await dateField.fill(yesterday);
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+
+  // Today's scheduled instance is ticked off: clicking it now offers unmark.
+  await page.getByText("Vit D + K", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Yes, Unmark", exact: true }),
+  ).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const logs = snapshot.rows.filter(
+    (row: { kind: string; category: string }) =>
+      row.kind === "entry" && row.category === "supplements",
+  );
+  expect(logs).toHaveLength(1);
+  expect(logs[0]).toMatchObject({
+    date: yesterday,
+    data: expect.objectContaining({ name: "Vit D + K" }),
+  });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({
   page,
 }) => {

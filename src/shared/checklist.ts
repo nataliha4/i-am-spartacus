@@ -6,6 +6,11 @@ export function completeChecklist(
   category: "supplements" | "gym",
   time: string,
   notes: string,
+  // When a missed dose is taken on another day, the scheduled day is still
+  // the one marked done, but the log lands on the day it was actually taken.
+  // The done key must not go on logDate, or a daily item's own dose there
+  // would be ticked off too.
+  logDate: string = date,
 ): LegacyState["entries"] {
   const day = entries[date] ?? {};
   const key = `${category === "gym" ? "recurring-gym" : "recurring"}-${schedule.id}`;
@@ -18,15 +23,27 @@ export function completeChecklist(
     time,
     notes: notes || "",
   };
+  const loggedKeys = category === "supplements" ? [`logged-${id}`] : [];
+  if (logDate === date) {
+    return {
+      ...entries,
+      [date]: {
+        ...day,
+        [category]: [...((day[category] ?? []) as LegacyEntry[]), log],
+        dueDismissed: [...dismissed, key, ...loggedKeys],
+      },
+    };
+  }
+  const logDay = entries[logDate] ?? {};
   return {
     ...entries,
-    [date]: {
-      ...day,
-      [category]: [...((day[category] ?? []) as LegacyEntry[]), log],
+    [date]: { ...day, dueDismissed: [...dismissed, key] },
+    [logDate]: {
+      ...logDay,
+      [category]: [...((logDay[category] ?? []) as LegacyEntry[]), log],
       dueDismissed: [
-        ...dismissed,
-        key,
-        ...(category === "supplements" ? [`logged-${id}`] : []),
+        ...((logDay.dueDismissed ?? []) as string[]),
+        ...loggedKeys,
       ],
     },
   };

@@ -26,6 +26,10 @@ import {
   decimalToHoursMinutes,
 } from "../../shared/units";
 const round1 = (value) => Math.round(value * 10) / 10;
+const formatSleepHM = (decimalHours) => {
+  const { hours, minutes } = decimalToHoursMinutes(decimalHours);
+  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+};
 export default () => {
   const {
     state: { entries, recurringSupps, recurringGym, appSettings, activeFast },
@@ -683,6 +687,16 @@ export default () => {
             display: true,
             position: "bottom",
           },
+          tooltip: {
+            mode: "index",
+            intersect: false,
+            callbacks: {
+              label: (item) =>
+                `${item.dataset.label}: ${formatSleepHM(item.parsed.y)}`,
+              footer: (items) =>
+                `Total: ${formatSleepHM(items.reduce((sum, item) => sum + item.parsed.y, 0))}`,
+            },
+          },
         },
         scales: {
           y: {
@@ -1235,13 +1249,22 @@ export default () => {
       return false;
     return true;
   };
-  const confirmRecurringDone = (supp, time, notes) =>
+  const confirmRecurringDone = (supp, time, notes, logDate = dateKey) =>
     setEntries((prev) =>
-      completeChecklist(prev, dateKey, supp, "supplements", time, notes),
+      completeChecklist(
+        prev,
+        dateKey,
+        supp,
+        "supplements",
+        time,
+        notes,
+        logDate,
+      ),
     );
   const [confirmingSuppId, setConfirmingSuppId] = useState(null);
   const [confirmNotes, setConfirmNotes] = useState("");
   const [confirmTime, setConfirmTime] = useState("");
+  const [confirmDate, setConfirmDate] = useState("");
   const [confirmingUncheckSuppId, setConfirmingUncheckSuppId] = useState(null);
   const [confirmingUncheckGymId, setConfirmingUncheckGymId] = useState(null);
   const [editingRecurringId, setEditingRecurringId] = useState(null);
@@ -1304,12 +1327,13 @@ export default () => {
       return false;
     return true;
   };
-  const confirmRecurringGymDone = (item, time, notes) =>
+  const confirmRecurringGymDone = (item, time, notes, logDate = dateKey) =>
     setEntries((prev) =>
-      completeChecklist(prev, dateKey, item, "gym", time, notes),
+      completeChecklist(prev, dateKey, item, "gym", time, notes, logDate),
     );
   const [confirmingGymId, setConfirmingGymId] = useState(null);
   const [confirmGymTime, setConfirmGymTime] = useState("");
+  const [confirmGymDate, setConfirmGymDate] = useState("");
   const [editingGymRecurringId, setEditingGymRecurringId] = useState(null);
   const [editGymRecurringData, setEditGymRecurringData] = useState({});
   const startEditRecurringGym = (item) => {
@@ -1687,6 +1711,8 @@ export default () => {
     setConfirmNotes,
     confirmTime,
     setConfirmTime,
+    confirmDate,
+    setConfirmDate,
     confirmingUncheckSuppId,
     setConfirmingUncheckSuppId,
     confirmingUncheckGymId,
@@ -1706,6 +1732,8 @@ export default () => {
     setConfirmingGymId,
     confirmGymTime,
     setConfirmGymTime,
+    confirmGymDate,
+    setConfirmGymDate,
     editingGymRecurringId,
     setEditingGymRecurringId,
     editGymRecurringData,

@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
-import { weightInputValue } from "../../shared/units";
+import { weightInputValue, decimalToHoursMinutes } from "../../shared/units";
 import { latestByTime } from "../../shared/selectors";
+
+const formatSleepHM = (decimalHours) => {
+  const { hours, minutes } = decimalToHoursMinutes(decimalHours);
+  return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+};
 
 export default function SharedStats({
   state,
@@ -281,7 +286,19 @@ export default function SharedStats({
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: true, position: "bottom" } },
+        plugins: {
+          legend: { display: true, position: "bottom" },
+          tooltip: {
+            mode: "index",
+            intersect: false,
+            callbacks: {
+              label: (item) =>
+                `${item.dataset.label}: ${formatSleepHM(item.parsed.y)}`,
+              footer: (items) =>
+                `Total: ${formatSleepHM(items.reduce((sum, item) => sum + item.parsed.y, 0))}`,
+            },
+          },
+        },
         scales: {
           y: { stacked: true, ticks: { callback: (v) => `${v}h` } },
           x: {

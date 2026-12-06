@@ -177,3 +177,27 @@ see the ongoing conversation for what's actively being worked on.
     real sleep-tracker apps show this). A night with no Deep/REM logged
     just shows a plain, unstacked bar, same as today. No mockup needed —
     approved directly from description.
+
+21. **Sleep Duration chart: hovering/tapping any segment of a bar should
+    show all its values, not just that segment's.** Raised after #20
+    shipped: a tiny Deep Sleep sliver is hard to hit precisely, and the
+    default per-segment tooltip only shows the one value under the
+    cursor. Switch the tooltip to show every dataset at that date/bar
+    together (Deep, REM, Other, plus a computed Total), whichever segment
+    is clicked — same `mode: "index"` pattern already used by another
+    stacked chart in this codebase.
+
+## Plan for the Day (continued)
+
+22. **Confirming a recurring pill/activity from the Plan tab (own account)
+    or the Dashboard's Upcoming card always logs it under the currently
+    viewed date, with no way to pick a different one.** Raised when a
+    weekly vitamin was missed one day and the owner wanted to confirm it
+    "today" instead of backdating it to the day it was actually due (or
+    vice versa). Every other add/edit form already has its own Date field
+    independent of the top-of-page date nav (#12) — the recurring
+    confirm panel is the one place left without it. Add a Date field to
+    that panel (defaulting to the date currently being viewed, not
+    editable past today), used only for the Confirm action; "Mark as
+    Skipped" keeps using the viewed date, since skipping is inherently
+    about the day it was due.

@@ -19,6 +19,11 @@ export default function Plan({ model }) {
     confirmGymTime,
     setConfirmTime,
     setConfirmGymTime,
+    confirmDate,
+    confirmGymDate,
+    setConfirmDate,
+    setConfirmGymDate,
+    getTodayDateKey,
     confirmingUncheckSuppId,
     confirmingUncheckGymId,
     setConfirmingUncheckSuppId,
@@ -85,6 +90,10 @@ export default function Plan({ model }) {
                 const setConfirmTimeVal = isSupp
                   ? setConfirmTime
                   : setConfirmGymTime;
+                const confirmDateVal = isSupp ? confirmDate : confirmGymDate;
+                const setConfirmDateVal = isSupp
+                  ? setConfirmDate
+                  : setConfirmGymDate;
                 const confirmingUncheckId = isSupp
                   ? confirmingUncheckSuppId
                   : confirmingUncheckGymId;
@@ -119,6 +128,21 @@ export default function Plan({ model }) {
                       >
                         {typeIcon} {item.name}
                       </div>
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        value={confirmDateVal}
+                        max={getTodayDateKey()}
+                        onChange={(e) => setConfirmDateVal(e.target.value)}
+                        style={styles.editInput}
+                      />
                       <label
                         style={{
                           fontSize: "13px",
@@ -166,6 +190,7 @@ export default function Plan({ model }) {
                                 item,
                                 confirmTimeVal,
                                 confirmNotes,
+                                confirmDateVal || currentDate,
                               ))
                             )
                               return false;
@@ -346,6 +371,7 @@ export default function Plan({ model }) {
                       } else {
                         setConfirmingId(item.id);
                         setConfirmTimeVal(getCurrentTimeHHMM());
+                        setConfirmDateVal(currentDate);
                       }
                     }}
                     style={{

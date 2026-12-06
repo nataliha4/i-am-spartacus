@@ -38,6 +38,10 @@ export default function Dashboard({ model }) {
     confirmGymTime,
     setConfirmTime,
     setConfirmGymTime,
+    confirmDate,
+    confirmGymDate,
+    setConfirmDate,
+    setConfirmGymDate,
     confirmRecurringDone,
     confirmRecurringGymDone,
     confirmNotes,
@@ -1004,6 +1008,10 @@ export default function Dashboard({ model }) {
               const setConfirmTimeVal = isSupp
                 ? setConfirmTime
                 : setConfirmGymTime;
+              const confirmDateVal = isSupp ? confirmDate : confirmGymDate;
+              const setConfirmDateVal = isSupp
+                ? setConfirmDate
+                : setConfirmGymDate;
               const onConfirmDone = isSupp
                 ? confirmRecurringDone
                 : confirmRecurringGymDone;
@@ -1052,6 +1060,21 @@ export default function Dashboard({ model }) {
                         color: "#666",
                       }}
                     >
+                      Date
+                    </label>
+                    <input
+                      type="date"
+                      value={confirmDateVal}
+                      max={getTodayDateKey()}
+                      onChange={(e) => setConfirmDateVal(e.target.value)}
+                      style={styles.editInput}
+                    />
+                    <label
+                      style={{
+                        fontSize: "13px",
+                        color: "#666",
+                      }}
+                    >
                       Time
                     </label>
                     <input
@@ -1093,6 +1116,7 @@ export default function Dashboard({ model }) {
                               item,
                               confirmTimeVal,
                               confirmNotes,
+                              confirmDateVal || currentDate,
                             ))
                           )
                             return false;
@@ -1139,6 +1163,7 @@ export default function Dashboard({ model }) {
                   onClick={() => {
                     setConfirmingId(item.id);
                     setConfirmTimeVal(getCurrentTimeHHMM());
+                    setConfirmDateVal(currentDate);
                   }}
                   style={{
                     display: "flex",
