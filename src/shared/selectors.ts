@@ -67,9 +67,7 @@ export function historyItems(
       "⚖️",
       entry,
       `Weight: ${formatWeight(Number(entry.weight), weightUnit)}`,
-      entry.target
-        ? `Target: ${formatWeight(Number(entry.target), weightUnit)}`
-        : "",
+      "",
     );
   for (const entry of (day.vitals ?? []) as LegacyEntry[])
     push(
@@ -102,6 +100,36 @@ export function historyItems(
           ? 1
           : 0,
   );
+}
+export type WeighInView = "morning" | "evening" | "both";
+/**
+ * Per day with a timed weigh-in: the morning reading (earliest before noon)
+ * and the evening one (latest from noon), in stored kg, null when that half
+ * of the day has none. Untimed readings can't be placed and are skipped.
+ */
+export function weighInSeries(
+  entries: LegacyState["entries"],
+  dates: string[],
+): { dates: string[]; morning: (number | null)[]; evening: (number | null)[] } {
+  const result = {
+    dates: [] as string[],
+    morning: [] as (number | null)[],
+    evening: [] as (number | null)[],
+  };
+  for (const date of dates) {
+    const readings = ((entries[date]?.weight ?? []) as LegacyEntry[])
+      .filter(timed)
+      .sort((a, b) => String(a.time).localeCompare(String(b.time)));
+    if (!readings.length) continue;
+    const mornings = readings.filter((entry) => String(entry.time) < "12:00");
+    const evenings = readings.filter((entry) => String(entry.time) >= "12:00");
+    result.dates.push(date);
+    result.morning.push(mornings.length ? Number(mornings[0].weight) : null);
+    result.evening.push(
+      evenings.length ? Number(evenings[evenings.length - 1].weight) : null,
+    );
+  }
+  return result;
 }
 /** Case-insensitive match on what the row shows: its name and its notes. */
 export function matchesHistorySearch(

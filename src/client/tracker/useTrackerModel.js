@@ -10,6 +10,11 @@ import { useState, useEffect, useRef } from "react";
 import { useTracker } from "../TrackerProvider";
 import { styles } from "./styles";
 import {
+  readWeighInView,
+  storeWeighInView,
+  weightChartConfig,
+} from "./weightChart";
+import {
   instant,
   localDate,
   localTime,
@@ -51,6 +56,19 @@ export default () => {
     if (dateSchema.safeParse(date).success) updateCurrentDate(date);
   };
   const [activeTab, setActiveTab] = useState("dashboard");
+  const [weighInPick, setWeighInPick] = useState(readWeighInView);
+  // Set only right after logging a weight the pick would hide; cleared on
+  // leaving Stats or on any tap of the switch.
+  const [weighInVisit, setWeighInVisit] = useState(null);
+  const weighInView = weighInVisit ?? weighInPick;
+  const setWeighInView = (view) => {
+    setWeighInVisit(null);
+    setWeighInPick(view);
+    storeWeighInView(view);
+  };
+  useEffect(() => {
+    if (activeTab !== "history") setWeighInVisit(null);
+  }, [activeTab]);
   // Someone else's shared Timeline currently being viewed on the Family
   // tab — { userId, email, role } | null. Lifted here (not local to
   // Family) so Tracker can collapse its own date nav and tabs while it's
@@ -345,6 +363,14 @@ export default () => {
       recurringGymDayOfWeek: "1",
     });
     if (category === "weight") {
+      // Land on the half of the day this reading belongs to, so it's in
+      // view, without changing the remembered pick.
+      if (/^\d{2}:\d{2}$/.test(String(data.time ?? ""))) {
+        const half = data.time < "12:00" ? "morning" : "evening";
+        setWeighInVisit(
+          weighInPick === "both" || weighInPick === half ? null : half,
+        );
+      }
       setHistoryView("charts");
       setActiveTab("history");
     } else setActiveTab("dashboard");
@@ -413,86 +439,20 @@ export default () => {
           (!historyDateTo || d <= historyDateTo),
       )
       .sort();
-    const weightUnit = appSettings.weightUnit || "kg";
-    const labels = [];
-    const dataPoints = [];
-    dates.forEach((d) => {
-      const dayWeights = entries[d] && entries[d].weight;
-      if (dayWeights && dayWeights.length > 0) {
-        const latest = latestByTime(dayWeights);
-        labels.push(
-          parseLocalDate(d).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          }),
-        );
-        dataPoints.push(
-          weightInputValue(parseFloat(latest.weight), weightUnit),
-        );
-      }
-    });
     if (weightChartInstanceRef.current) {
       weightChartInstanceRef.current.destroy();
       weightChartInstanceRef.current = null;
     }
-    if (dataPoints.length === 0) return;
-    const target = appSettings.targetWeight
-      ? weightInputValue(parseFloat(appSettings.targetWeight), weightUnit)
-      : null;
-    const datasets = [
-      {
-        label: `Weight (${weightUnit})`,
-        data: dataPoints,
-        borderColor: "#333",
-        backgroundColor: "rgba(51, 51, 51, 0.1)",
-        tension: 0.3,
-        pointRadius: 4,
-        pointBackgroundColor: "#333",
-        fill: true,
-      },
-    ];
-    if (target !== null) {
-      datasets.push({
-        label: "Target",
-        data: labels.map(() => target),
-        borderColor: "#27ae60",
-        borderDash: [6, 6],
-        pointRadius: 0,
-        fill: false,
-      });
-    }
-    weightChartInstanceRef.current = new Chart(weightChartRef.current, {
-      type: "line",
-      data: {
-        labels,
-        datasets,
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            display: target !== null,
-            position: "bottom",
-          },
-        },
-        scales: {
-          y: {
-            ticks: {
-              callback: (v) => `${Math.round(v * 10) / 10} ${weightUnit}`,
-            },
-          },
-          x: {
-            ticks: {
-              autoSkip: true,
-              maxTicksLimit: 10,
-              maxRotation: 45,
-              minRotation: 0,
-            },
-          },
-        },
-      },
+    const config = weightChartConfig({
+      entries,
+      dates,
+      view: weighInView,
+      weightUnit: appSettings.weightUnit || "kg",
+      targetWeight: appSettings.targetWeight,
+      parseLocalDate,
     });
+    if (!config) return;
+    weightChartInstanceRef.current = new Chart(weightChartRef.current, config);
     return () => {
       if (weightChartInstanceRef.current) {
         weightChartInstanceRef.current.destroy();
@@ -507,6 +467,8 @@ export default () => {
     historyDateFrom,
     historyDateTo,
     appSettings.targetWeight,
+    appSettings.weightUnit,
+    weighInView,
   ]);
   useEffect(() => {
     if (!Chart || activeTab !== "history" || historyView !== "charts") return;
@@ -1408,9 +1370,7 @@ export default () => {
         time: entry.time && entry.time !== "No time set" ? entry.time : null,
         icon: "🎯",
         label: `Weight: ${formatWeight(Number(entry.weight), weightUnit)}`,
-        detail: entry.target
-          ? `Target: ${formatWeight(Number(entry.target), weightUnit)}`
-          : "",
+        detail: "",
         category: "weight",
         entry: entry,
         addedBy: entry.addedByEmail || null,
@@ -1668,6 +1628,8 @@ export default () => {
     minSeverityFilter,
     setMinSeverityFilter,
     weightChartRef,
+    weighInView,
+    setWeighInView,
     weightChartInstanceRef,
     bpChartRef,
     bpChartInstanceRef,

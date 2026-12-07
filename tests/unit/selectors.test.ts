@@ -3,6 +3,7 @@ import {
   historyItems,
   matchesHistorySearch,
   symptomFoodContext,
+  weighInSeries,
 } from "../../src/shared/selectors";
 import type { LegacyState } from "../../src/shared/legacy";
 test("history is chronological with untimed entries last and filtering applied", () => {
@@ -77,4 +78,33 @@ test("history search matches name or notes, case-insensitively", () => {
   expect(matchesHistorySearch(row, "  levadopa ")).toBe(true);
   expect(matchesHistorySearch(row, "HALF")).toBe(true);
   expect(matchesHistorySearch(row, "aspirin")).toBe(false);
+});
+test("weigh-ins split at noon: earliest morning, latest evening, untimed skipped", () => {
+  const entries = {
+    "2026-12-04": {
+      weight: [
+        { id: "a", weight: 63.6, time: "20:30" },
+        { id: "b", weight: 61.7, time: "10:00" },
+        { id: "c", weight: 61.9, time: "11:45" },
+        { id: "d", weight: 63.6, time: "No time set" },
+        { id: "e", weight: 63.2, time: "12:00" },
+      ],
+    },
+    "2026-12-05": { weight: [{ id: "f", weight: 62.8, time: "21:30" }] },
+    "2026-12-06": { weight: [{ id: "g", weight: 62, time: "No time set" }] },
+  } as unknown as LegacyState["entries"];
+  expect(
+    weighInSeries(entries, ["2026-12-04", "2026-12-05", "2026-12-06"]),
+  ).toEqual({
+    dates: ["2026-12-04", "2026-12-05"],
+    morning: [61.7, null],
+    evening: [63.6, 62.8],
+  });
+});
+test("weight rows no longer show an old per-entry target", () => {
+  const [row] = historyItems(
+    { weight: [{ id: "w", weight: 68, target: 70, time: "08:00" }] },
+    [],
+  );
+  expect(row.detail).toBe("");
 });

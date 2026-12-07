@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
-import { weightInputValue, decimalToHoursMinutes } from "../../shared/units";
+import { decimalToHoursMinutes } from "../../shared/units";
+import { historyItems, matchesHistorySearch } from "../../shared/selectors";
+import WeighInSwitch from "./WeighInSwitch";
 import {
-  historyItems,
-  latestByTime,
-  matchesHistorySearch,
-} from "../../shared/selectors";
+  readWeighInView,
+  storeWeighInView,
+  weighInEmptyMessage,
+  weightChartConfig,
+} from "./weightChart";
 
 const formatSleepHM = (decimalHours) => {
   const { hours, minutes } = decimalToHoursMinutes(decimalHours);
@@ -24,6 +27,11 @@ export default function SharedStats({
   const { entries, appSettings } = state;
   const weightUnit = appSettings.weightUnit || "kg";
   const [view, setView] = useState("charts");
+  const [weighInView, setWeighInViewState] = useState(readWeighInView);
+  const setWeighInView = (next) => {
+    setWeighInViewState(next);
+    storeWeighInView(next);
+  };
   const [search, setSearch] = useState("");
   const [editingKey, setEditingKey] = useState(null);
   const [dateFrom, setDateFrom] = useState(() => {
@@ -60,77 +68,20 @@ export default function SharedStats({
   useEffect(() => {
     if (!Chart || !weightChartRef.current) return;
     const dates = Object.keys(entries).filter(inRange).sort();
-    const labels = [];
-    const dataPoints = [];
-    dates.forEach((d) => {
-      const dayWeights = entries[d] && entries[d].weight;
-      if (dayWeights && dayWeights.length > 0) {
-        const latest = latestByTime(dayWeights);
-        labels.push(
-          parseLocalDate(d).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          }),
-        );
-        dataPoints.push(
-          weightInputValue(parseFloat(latest.weight), weightUnit),
-        );
-      }
-    });
     if (weightChartInstanceRef.current) {
       weightChartInstanceRef.current.destroy();
       weightChartInstanceRef.current = null;
     }
-    if (dataPoints.length === 0) return;
-    const target = appSettings.targetWeight
-      ? weightInputValue(parseFloat(appSettings.targetWeight), weightUnit)
-      : null;
-    const datasets = [
-      {
-        label: `Weight (${weightUnit})`,
-        data: dataPoints,
-        borderColor: "#333",
-        backgroundColor: "rgba(51, 51, 51, 0.1)",
-        tension: 0.3,
-        pointRadius: 4,
-        pointBackgroundColor: "#333",
-        fill: true,
-      },
-    ];
-    if (target !== null) {
-      datasets.push({
-        label: "Target",
-        data: labels.map(() => target),
-        borderColor: "#27ae60",
-        borderDash: [6, 6],
-        pointRadius: 0,
-        fill: false,
-      });
-    }
-    weightChartInstanceRef.current = new Chart(weightChartRef.current, {
-      type: "line",
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: target !== null, position: "bottom" } },
-        scales: {
-          y: {
-            ticks: {
-              callback: (v) => `${Math.round(v * 10) / 10} ${weightUnit}`,
-            },
-          },
-          x: {
-            ticks: {
-              autoSkip: true,
-              maxTicksLimit: 10,
-              maxRotation: 45,
-              minRotation: 0,
-            },
-          },
-        },
-      },
+    const config = weightChartConfig({
+      entries,
+      dates,
+      view: weighInView,
+      weightUnit,
+      targetWeight: appSettings.targetWeight,
+      parseLocalDate,
     });
+    if (!config) return;
+    weightChartInstanceRef.current = new Chart(weightChartRef.current, config);
     return () => {
       if (weightChartInstanceRef.current) {
         weightChartInstanceRef.current.destroy();
@@ -145,6 +96,7 @@ export default function SharedStats({
     appSettings.targetWeight,
     weightUnit,
     view,
+    weighInView,
   ]);
 
   useEffect(() => {
@@ -424,11 +376,11 @@ export default function SharedStats({
     view,
   ]);
 
-  const hasWeightData = Object.keys(entries).some((d) => {
-    if (!inRange(d)) return false;
-    const w = entries[d] && entries[d].weight;
-    return w && w.length > 0;
-  });
+  const weightEmptyMessage = weighInEmptyMessage(
+    entries,
+    Object.keys(entries).filter(inRange),
+    weighInView,
+  );
   const hasBpData = Object.keys(entries).some((d) => {
     if (!inRange(d)) return false;
     const v = entries[d] && entries[d].vitals;
@@ -640,14 +592,15 @@ export default function SharedStats({
 
       {view === "charts" && !appSettings.hideWeightCard && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>⚖️ Weight Trend</div>
-          {hasWeightData ? (
+          <div style={{ ...styles.cardTitle, flexWrap: "wrap", gap: "0.5rem" }}>
+            <span>⚖️ Weight Trend</span>
+            <WeighInSwitch value={weighInView} onChange={setWeighInView} />
+          </div>
+          {weightEmptyMessage ? (
+            <div style={styles.emptyState}>{weightEmptyMessage}</div>
+          ) : (
             <div style={{ position: "relative", height: "280px" }}>
               <canvas ref={weightChartRef}></canvas>
-            </div>
-          ) : (
-            <div style={styles.emptyState}>
-              No weight entries in this date range yet.
             </div>
           )}
         </div>

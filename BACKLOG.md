@@ -220,3 +220,17 @@ see the ongoing conversation for what's actively being worked on.
     jumping to that day's Dashboard. Dad's shared Stats tab gains the same
     List / Charts switch and search; editing there is available to editors
     only (fasting excepted, as on the shared Timeline).
+
+## Weight
+
+25. **Weight Trend chart: ☀️ mornings / 🌒 evenings / 🌓 both.** The chart
+    plotted one reading per day (the latest), mixing evening and morning
+    weights. A three-way switch on the chart (own History and the shared
+    Stats tab) picks mornings (readings before noon; the earliest if
+    several), evenings (noon or later; the latest if several), or both as
+    two lines in their own colors. Untimed readings can't be placed and are
+    left off. Defaults to mornings and remembers the last pick on each
+    device. Right after logging a weight, the chart opens on the half the
+    new reading belongs to, for that visit only (the saved pick is kept).
+    Also removes the old per-entry "Target: …" lines from weight
+    rows, left over from before #19. Mockup agreed before building.

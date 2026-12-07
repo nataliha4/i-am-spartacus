@@ -1015,6 +1015,74 @@ test("History list: search by name, and edit an older entry in place without lea
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("Weight Trend switches between mornings, evenings and both, and remembers the pick", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByPlaceholder("e.g., 75.5").fill("70");
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  // A morning weigh-in only: set its time to 8:00 AM.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await timeline.getByText("Weight: 70 kg", { exact: true }).click();
+  await timeline.locator('input[type="time"]').fill("08:00");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Charts/ }).click();
+  const mornings = page.getByRole("button", { name: "Mornings" });
+  const evenings = page.getByRole("button", { name: "Evenings" });
+  const both = page.getByRole("button", { name: "Both" });
+  await expect(mornings).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("canvas").first()).toBeVisible();
+
+  await evenings.click();
+  await expect(evenings).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByText("No evening weigh-ins (noon or later) in this date range."),
+  ).toBeVisible();
+
+  await both.click();
+  await expect(
+    page.getByText("No evening weigh-ins (noon or later) in this date range."),
+  ).toHaveCount(0);
+
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Charts/ }).click();
+  await expect(both).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("logging an evening weight shows it on the chart without changing the saved Mornings pick", async ({
+  page,
+}) => {
+  const now = new Date();
+  now.setHours(20, 30, 0, 0);
+  await page.clock.setFixedTime(now);
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByPlaceholder("e.g., 75.5").fill("71");
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+
+  const mornings = page.getByRole("button", { name: "Mornings" });
+  const evenings = page.getByRole("button", { name: "Evenings" });
+  await expect(evenings).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("canvas").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /Charts/ }).click();
+  await expect(mornings).toHaveAttribute("aria-pressed", "true");
+});
+
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({
   page,
 }) => {

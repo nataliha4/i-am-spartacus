@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { localDate, scheduledOn } from "../../shared/model";
 import EntryEditPanel from "./EntryEditPanel";
+import WeighInSwitch from "./WeighInSwitch";
+import { weighInEmptyMessage } from "./weightChart";
 import { matchesHistorySearch } from "../../shared/selectors";
 export default function History({ model }) {
   const {
@@ -22,6 +24,8 @@ export default function History({ model }) {
     setEditDate,
     formatTime12h,
     weightChartRef,
+    weighInView,
+    setWeighInView,
     bpChartRef,
     sleepChartRef,
     fastingChartRef,
@@ -450,20 +454,22 @@ export default function History({ model }) {
 
       {historyView === "charts" && !appSettings.hideWeightCard && (
         <div style={styles.card}>
-          <div style={styles.cardTitle}>⚖️ Weight Trend</div>
+          <div style={{ ...styles.cardTitle, flexWrap: "wrap", gap: "0.5rem" }}>
+            <span>⚖️ Weight Trend</span>
+            <WeighInSwitch value={weighInView} onChange={setWeighInView} />
+          </div>
           {(() => {
-            const hasData = Object.keys(entries).some((d) => {
-              if (historyDateFrom && d < historyDateFrom) return false;
-              if (historyDateTo && d > historyDateTo) return false;
-              const w = entries[d] && entries[d].weight;
-              return w && w.length > 0;
-            });
-            if (!hasData) {
-              return (
-                <div style={styles.emptyState}>
-                  No weight entries in this date range yet.
-                </div>
-              );
+            const emptyMessage = weighInEmptyMessage(
+              entries,
+              Object.keys(entries).filter(
+                (d) =>
+                  (!historyDateFrom || d >= historyDateFrom) &&
+                  (!historyDateTo || d <= historyDateTo),
+              ),
+              weighInView,
+            );
+            if (emptyMessage) {
+              return <div style={styles.emptyState}>{emptyMessage}</div>;
             }
             return (
               <div
