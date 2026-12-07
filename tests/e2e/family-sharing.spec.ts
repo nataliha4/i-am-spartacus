@@ -545,11 +545,10 @@ test("an editor can complete or skip every item due today from the shared Plan t
 
   await login(page, ownerEmail);
   const now = new Date();
-  const dueTime = `${String(now.getHours()).padStart(2, "0")}:${String(
-    now.getMinutes(),
-  ).padStart(2, "0")}`;
-  const laterHour = (now.getHours() + 2) % 24;
-  const laterTime = `${String(laterHour).padStart(2, "0")}:00`;
+  // Fixed times, not "now" and "now + 2h": past 22:00 the latter wraps to
+  // early morning and sorts first, which made the test depend on the hour.
+  const dueTime = "00:01";
+  const laterTime = "23:58";
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
