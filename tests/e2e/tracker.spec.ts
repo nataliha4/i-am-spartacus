@@ -648,6 +648,17 @@ test("switching to lbs converts target and logged weight for storage and back fo
   await expect(
     page.getByText(formatWeight(toKg(150, "lbs"), "lbs"), { exact: true }),
   ).toBeVisible();
+  // The History list shows weights in the account's unit too.
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /List/ }).click();
+  await expect(
+    page.getByText(`Weight: ${formatWeight(toKg(160, "lbs"), "lbs")}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
   const snapshot = await (await page.request.get("/api/v1/state")).json();
   expect(

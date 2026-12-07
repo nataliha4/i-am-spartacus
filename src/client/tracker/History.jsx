@@ -314,6 +314,7 @@ export default function History({ model }) {
               items: buildDayItemsForHistory(
                 entries[d] || {},
                 historyTypeFilters,
+                appSettings.weightUnit || "kg",
               ).filter((item) => matchesHistorySearch(item, search)),
             }))
             .filter((g) => g.items.length > 0);
