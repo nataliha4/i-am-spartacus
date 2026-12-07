@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
@@ -1144,6 +1144,59 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
       ),
   );
   expect(completionFollowsTimeline).toBe(true);
+});
+
+test("the Weight card moves down once today's weigh-in is logged or skipped", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
+  const addCard = page.locator("#add-recurring-pills-card");
+  await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await addCard.locator('input[type="time"]').fill("00:00");
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+  const weightCard = page.getByText("⚖️ Weight", { exact: true });
+  const addEntry = page.getByText("➕ Add Entry", { exact: true });
+  const completion = page.getByText("🎯 Today's Plan Completion", {
+    exact: true,
+  });
+  const comesBefore = async (first: Locator, second: Locator) =>
+    first.evaluate(
+      (a, b) =>
+        !!(a.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING),
+      await second.elementHandle(),
+    );
+
+  // Pending: near the top, before Add Entry.
+  await expect(weightCard).toBeVisible();
+  expect(await comesBefore(weightCard, addEntry)).toBe(true);
+
+  // Skipped: moved below Add Entry, still above Plan Completion.
+  await page.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(
+    page.getByText("Today's weigh-in", { exact: true }),
+  ).toBeVisible();
+  expect(await comesBefore(addEntry, weightCard)).toBe(true);
+  expect(await comesBefore(weightCard, completion)).toBe(true);
+
+  // Undoing the skip brings it back up.
+  await page.getByText("Today's weigh-in", { exact: true }).click();
+  await expect(page.getByPlaceholder("e.g., 75.5")).toBeVisible();
+  expect(await comesBefore(weightCard, addEntry)).toBe(true);
+
+  // Logged: after the Day Timeline, before Plan Completion.
+  await page.getByPlaceholder("e.g., 75.5").fill("70");
+  await page.getByRole("button", { name: "Log", exact: true }).click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline).toBeVisible();
+  expect(await comesBefore(timeline, weightCard)).toBe(true);
+  expect(await comesBefore(weightCard, completion)).toBe(true);
 });
 
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({

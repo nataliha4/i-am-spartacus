@@ -250,3 +250,9 @@ see the ongoing conversation for what's actively being worked on.
     sat between the Weight card and Upcoming; it now comes last, after the
     Day Timeline, so the day's actionable cards (Upcoming, Add Entry) come
     first.
+
+28. **Move the Weight card down once the day's weigh-in is done.** While
+    the weigh-in is pending the card stays at the top of the Dashboard;
+    once a weight is logged or the weigh-in is marked skipped for that day,
+    it moves to just above "Today's Plan Completion" (after the Day
+    Timeline). Undoing a skip moves it back up.
