@@ -1,7 +1,9 @@
 import { localDate } from "../../shared/model";
+import { actualCompletionTime } from "../../shared/checklist";
 export default function Plan({ model }) {
   const {
     styles,
+    todayData,
     recurringSupps,
     isSuppScheduledToday,
     recurringGym,
@@ -436,7 +438,15 @@ export default function Plan({ model }) {
                         flexShrink: 0,
                       }}
                     >
-                      {formatTime12h(item.time)}
+                      {formatTime12h(
+                        (done &&
+                          actualCompletionTime(
+                            todayData,
+                            item,
+                            isSupp ? "supplements" : "gym",
+                          )) ||
+                          item.time,
+                      )}
                     </div>
                   </div>
                 );

@@ -201,3 +201,11 @@ see the ongoing conversation for what's actively being worked on.
     editable past today), used only for the Confirm action; "Mark as
     Skipped" keeps using the viewed date, since skipping is inherently
     about the day it was due.
+
+23. **Plan checklists: done items should show the time they were actually
+    taken, not the scheduled time.** Raised on Dad's shared "📋 Plan for
+    Today" list. Pending items keep showing the scheduled time; skipped
+    items keep "Skipped". Logged entries don't store which schedule they
+    came from, so the actual time comes from that day's log with the same
+    name (pill name / activity), falling back to the scheduled time if no
+    matching log is found (e.g. it was renamed or deleted).

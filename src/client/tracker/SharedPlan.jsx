@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { localTime, scheduledOn } from "../../shared/model";
+import { actualCompletionTime } from "../../shared/checklist";
 
 const dayNames = [
   "Sunday",
@@ -638,7 +639,15 @@ function PlanForToday({
                 flexShrink: 0,
               }}
             >
-              {formatTime12h(item.time)}
+              {formatTime12h(
+                (done &&
+                  actualCompletionTime(
+                    todayData,
+                    item,
+                    isSupp ? "supplements" : "gym",
+                  )) ||
+                  item.time,
+              )}
             </div>
           </div>
         );

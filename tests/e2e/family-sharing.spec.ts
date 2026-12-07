@@ -599,7 +599,15 @@ test("an editor can complete or skip every item due today from the shared Plan t
   await expect(planToday.getByText("Levadopa")).toBeVisible();
   await expect(planToday.getByText("Vitamin D")).toBeVisible();
 
+  // Confirmed at a different time than scheduled: the list shows when it
+  // was actually taken, not when it was due.
+  const to12h = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  };
+  const takenTime = `${String((now.getHours() + 5) % 24).padStart(2, "0")}:17`;
   await planToday.getByText("Levadopa").click();
+  await planToday.locator('input[type="time"]').fill(takenTime);
   await editorPage.getByPlaceholder("e.g., dosage, duration...").fill("1 tab");
   await editorPage
     .getByRole("button", { name: "Confirm", exact: true })
@@ -608,6 +616,12 @@ test("an editor can complete or skip every item due today from the shared Plan t
     "text-decoration-line",
     "line-through",
   );
+  await expect(
+    planToday.getByText(to12h(takenTime), { exact: true }),
+  ).toBeVisible();
+  await expect(
+    planToday.getByText(to12h(dueTime), { exact: true }),
+  ).toHaveCount(0);
 
   await planToday.getByText("Vitamin D").click();
   await editorPage.getByText("Mark as Skipped", { exact: true }).click();
@@ -629,6 +643,8 @@ test("an editor can complete or skip every item due today from the shared Plan t
     "line-through",
   );
   await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
+  await expect(page.getByText(to12h(takenTime), { exact: true })).toBeVisible();
+  await expect(page.getByText(to12h(dueTime), { exact: true })).toHaveCount(0);
 
   await editorContext.close();
 });

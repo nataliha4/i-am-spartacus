@@ -1,4 +1,30 @@
 import type { LegacyEntry, LegacyState } from "./legacy";
+
+/**
+ * The time a completed checklist item was actually taken, from that day's log.
+ * Logs don't record which schedule they came from, so this matches by name;
+ * a log created by the checklist itself (marked `logged-<id>`) wins over a
+ * same-named manual entry. Null when no timed log matches.
+ */
+export function actualCompletionTime(
+  day: LegacyState["entries"][string] | undefined,
+  schedule: { name: unknown },
+  category: "supplements" | "gym",
+): string | null {
+  const field = category === "gym" ? "activity" : "name";
+  const dismissed = (day?.dueDismissed ?? []) as string[];
+  const matches = ((day?.[category] ?? []) as LegacyEntry[]).filter(
+    (entry) =>
+      entry[field] === schedule.name &&
+      typeof entry.time === "string" &&
+      /^\d{2}:\d{2}$/.test(entry.time),
+  );
+  const fromChecklist = matches.filter((entry) =>
+    dismissed.includes(`logged-${entry.id}`),
+  );
+  const best = (fromChecklist.length ? fromChecklist : matches).at(-1);
+  return best ? (best.time as string) : null;
+}
 export function completeChecklist(
   entries: LegacyState["entries"],
   date: string,
