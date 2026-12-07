@@ -243,3 +243,10 @@ see the ongoing conversation for what's actively being worked on.
     other tiles. Saving jumps to the Weight chart on that reading's half of
     the day. The Weight card's quick log stays, and the tile stays visible
     with weight set to "Do not track".
+
+## Dashboard
+
+27. **Move "Today's Plan Completion" to the bottom of the Dashboard.** It
+    sat between the Weight card and Upcoming; it now comes last, after the
+    Day Timeline, so the day's actionable cards (Upcoming, Add Entry) come
+    first.

@@ -1110,6 +1110,42 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day Timeline", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
+  const addCard = page.locator("#add-recurring-pills-card");
+  await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await addCard.locator('input[type="time"]').fill("00:00");
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page
+    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+    .fill("Toast");
+  await page.getByRole("button", { name: "Log Food" }).click();
+
+  const timeline = page.locator("#day-timeline-card");
+  const completion = page.getByText("🎯 Today's Plan Completion", {
+    exact: true,
+  });
+  await expect(timeline).toBeVisible();
+  await expect(completion).toBeVisible();
+  const completionFollowsTimeline = await completion.evaluate(
+    (node) =>
+      !!(
+        document
+          .querySelector("#day-timeline-card")!
+          .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+      ),
+  );
+  expect(completionFollowsTimeline).toBe(true);
+});
+
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({
   page,
 }) => {
