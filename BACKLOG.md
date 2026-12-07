@@ -234,3 +234,12 @@ see the ongoing conversation for what's actively being worked on.
     new reading belongs to, for that visit only (the saved pick is kept).
     Also removes the old per-entry "Target: …" lines from weight
     rows, left over from before #19. Mockup agreed before building.
+
+26. **Add Entry: a ⚖️ Weight tile.** Logging an extra (e.g. evening) weight
+    meant finding the small "+ Log another entry" link on the Weight card;
+    every other kind of entry lives under Add Entry, which is where a new
+    user would look. The tile takes a weight (in the account's unit) and a
+    time (defaults to now, editable), on the date shown at the top like the
+    other tiles. Saving jumps to the Weight chart on that reading's half of
+    the day. The Weight card's quick log stays, and the tile stays visible
+    with weight set to "Do not track".

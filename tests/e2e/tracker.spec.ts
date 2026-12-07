@@ -718,6 +718,9 @@ for (const target of [
     await expect(
       page.getByText(target.dashboardText, { exact: true }),
     ).toHaveCount(0);
+    // Not tracked still means it can be logged by hand.
+    if (target.cardId === "#target-weight-card")
+      await expect(page.getByRole("button", { name: /Weight/ })).toBeVisible();
 
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
@@ -1081,6 +1084,30 @@ test("logging an evening weight shows it on the chart without changing the saved
     .click();
   await page.getByRole("button", { name: /Charts/ }).click();
   await expect(mornings).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Add Entry has a Weight tile that logs at a chosen time and opens the chart on that half", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Weight/ }).click();
+  await page.getByLabel("Weight (kg)").fill("72.4");
+  await page.getByLabel("Time", { exact: true }).fill("21:15");
+  await page.getByRole("button", { name: "Log Weight", exact: true }).click();
+
+  await expect(page.getByRole("button", { name: "Evenings" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(page.locator("canvas").first()).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find((row: { category: string }) => row.category === "weight")
+      .data,
+  ).toMatchObject({ weight: 72.4, time: "21:15" });
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({

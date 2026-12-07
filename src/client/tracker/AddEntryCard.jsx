@@ -1,9 +1,10 @@
 import NoteLine from "./NoteLine";
-import { hoursMinutesToDecimal } from "../../shared/units";
+import { hoursMinutesToDecimal, toKg } from "../../shared/units";
 export default function AddEntryCard({ model }) {
   const {
     currentDate,
     styles,
+    appSettings,
     addEntryType,
     setAddEntryType,
     formData,
@@ -17,6 +18,7 @@ export default function AddEntryCard({ model }) {
     setCurrentDate,
     getTodayDateKey,
   } = model;
+  const weightUnit = appSettings.weightUnit || "kg";
   return (
     <div style={styles.card}>
       <div style={styles.cardTitle}>➕ Add Entry</div>
@@ -84,6 +86,11 @@ export default function AddEntryCard({ model }) {
               type: "medical",
               icon: "⛑️",
               label: "Visits",
+            },
+            {
+              type: "weight",
+              icon: "⚖️",
+              label: "Weight",
             },
             {
               type: "vitals",
@@ -580,6 +587,81 @@ export default function AddEntryCard({ model }) {
                   style={styles.button}
                 >
                   Log Visit
+                </button>
+                <button
+                  onClick={() => setAddEntryType(null)}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {addEntryType === "weight" && (
+            <>
+              <div style={styles.twoColumnForm}>
+                <div style={styles.formGroup}>
+                  <label style={styles.label} htmlFor="add-weight">
+                    Weight ({weightUnit})
+                  </label>
+                  <input
+                    id="add-weight"
+                    type="number"
+                    step="0.1"
+                    inputMode="decimal"
+                    placeholder="e.g., 72.4"
+                    value={formData.weightEntry}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        weightEntry: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+                <div style={styles.formGroup}>
+                  <label style={styles.label} htmlFor="add-weight-time">
+                    Time
+                  </label>
+                  <input
+                    id="add-weight-time"
+                    type="time"
+                    value={formData.weightTime || getCurrentTimeHHMM()}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        weightTime: e.target.value,
+                      })
+                    }
+                    style={styles.input}
+                  />
+                </div>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <button
+                  onClick={async () => {
+                    const weight = Number(formData.weightEntry);
+                    if (Number.isFinite(weight) && weight > 0) {
+                      if (
+                        !(await addEntry("weight", {
+                          weight: toKg(weight, weightUnit),
+                          time: formData.weightTime || getCurrentTimeHHMM(),
+                        }))
+                      )
+                        return false;
+                      setAddEntryType(null);
+                    }
+                  }}
+                  style={styles.button}
+                >
+                  Log Weight
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}
