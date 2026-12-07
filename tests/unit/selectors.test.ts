@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { historyItems, symptomFoodContext } from "../../src/shared/selectors";
+import {
+  historyItems,
+  matchesHistorySearch,
+  symptomFoodContext,
+} from "../../src/shared/selectors";
 import type { LegacyState } from "../../src/shared/legacy";
 test("history is chronological with untimed entries last and filtering applied", () => {
   const day = {
@@ -66,4 +70,11 @@ test("food context crosses midnight and uses elapsed time across DST", () => {
       "America/New_York",
     ),
   ).toEqual([]);
+});
+test("history search matches name or notes, case-insensitively", () => {
+  const row = { label: "Levadopa NIGHT #1", detail: "half tablet" };
+  expect(matchesHistorySearch(row, "")).toBe(true);
+  expect(matchesHistorySearch(row, "  levadopa ")).toBe(true);
+  expect(matchesHistorySearch(row, "HALF")).toBe(true);
+  expect(matchesHistorySearch(row, "aspirin")).toBe(false);
 });

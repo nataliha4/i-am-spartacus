@@ -797,7 +797,13 @@ function SharedTimeline({
     return diff < 0 ? `${Math.abs(diff)} days ago` : `${diff} days from now`;
   })();
 
-  async function saveEntry(category, data, existing, entryDate = date) {
+  async function saveEntry(
+    category,
+    data,
+    existing,
+    entryDate = date,
+    { stay = false } = {},
+  ) {
     setBusy(true);
     setActionError("");
     try {
@@ -826,11 +832,13 @@ function SharedTimeline({
       await refetch();
       setAdding(null);
       setEditingId(null);
-      setDate(entryDate);
+      if (!stay) setDate(entryDate);
+      return true;
     } catch (error) {
       setActionError(
         error instanceof ApiError ? error.message : "Unable to save",
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -856,10 +864,12 @@ function SharedTimeline({
       );
       await refetch();
       setEditingId(null);
+      return true;
     } catch (error) {
       setActionError(
         error instanceof ApiError ? error.message : "Unable to delete",
       );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1045,7 +1055,7 @@ function SharedTimeline({
               {relativeDayLabel}
             </div>
           )}
-          {actionError && sharedView === "timeline" && (
+          {actionError && sharedView !== "plan" && (
             <p role="alert" style={{ color: "#e74c3c" }}>
               {actionError}
             </p>
@@ -1268,6 +1278,30 @@ function SharedTimeline({
               parseLocalDate={parseLocalDate}
               formatDateLocal={formatDateLocal}
               formatTime12h={formatTime12h}
+              canEdit={(item) => isEditor && item.category !== "fasting"}
+              renderEditor={(item, entryDate, onDone) => (
+                <EntryForm
+                  styles={styles}
+                  category={item.category}
+                  initial={item.entry}
+                  initialDate={entryDate}
+                  busy={busy}
+                  weightUnit={weightUnit}
+                  targetWeight={state.appSettings.targetWeight}
+                  onCancel={onDone}
+                  onSubmit={async (data, newDate) => {
+                    if (
+                      await saveEntry(item.category, data, item, newDate, {
+                        stay: true,
+                      })
+                    )
+                      onDone();
+                  }}
+                  onDelete={async () => {
+                    if (await deleteEntry(item)) onDone();
+                  }}
+                />
+              )}
             />
           )}
 

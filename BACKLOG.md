@@ -209,3 +209,14 @@ see the ongoing conversation for what's actively being worked on.
     came from, so the actual time comes from that day's log with the same
     name (pill name / activity), falling back to the scheduled time if no
     matching log is found (e.g. it was renamed or deleted).
+
+## History
+
+24. **History list: search by name, and edit any entry in place.** Raised
+    for Dad's shared Timeline, wanted for the own account too. Add a Search
+    box (matches an entry's name and notes, combined with the existing type
+    and date-range filters). Tapping a row opens the usual edit form right
+    in the list — Save / Cancel / Delete — and stays in the list instead of
+    jumping to that day's Dashboard. Dad's shared Stats tab gains the same
+    List / Charts switch and search; editing there is available to editors
+    only (fasting excepted, as on the shared Timeline).

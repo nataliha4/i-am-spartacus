@@ -946,6 +946,64 @@ test("confirming a recurring pill on another date logs it there but ticks off th
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("History list: search by name, and edit an older entry in place without leaving the list", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const logFood = async (date: string, note: string) => {
+    await page.getByLabel("Tracker date").fill(date);
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("button", { name: /Food/ }).click();
+    await page
+      .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+      .fill(note);
+    await page.getByRole("button", { name: "Log Food" }).click();
+    await expect(
+      page.locator("#day-timeline-card").getByText(note, { exact: true }),
+    ).toBeVisible();
+  };
+  await logFood(yesterday, "Oatmeal with berries");
+  await logFood(today, "Grilled salmon");
+
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /List/ }).click();
+  const search = page.getByLabel("Search");
+  await search.fill("OAT");
+  await expect(
+    page.getByText("Oatmeal with berries", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Grilled salmon", { exact: true })).toHaveCount(
+    0,
+  );
+
+  await page.getByText("Oatmeal with berries", { exact: true }).click();
+  await page.locator("textarea").first().fill("Oatmeal with blueberries");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  // Still on the list, with the search kept and the change shown in place.
+  await expect(search).toHaveValue("OAT");
+  await expect(
+    page.getByText("Oatmeal with blueberries", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+
+  // Editing from History keeps the entry on its own day.
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find(
+      (row: { category: string; data: { note?: string } }) =>
+        row.category === "food" && row.data.note === "Oatmeal with blueberries",
+    ),
+  ).toMatchObject({ date: yesterday });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({
   page,
 }) => {

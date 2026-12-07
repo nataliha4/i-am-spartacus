@@ -103,6 +103,15 @@ export function historyItems(
           : 0,
   );
 }
+/** Case-insensitive match on what the row shows: its name and its notes. */
+export function matchesHistorySearch(
+  item: { label: string; detail: string },
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return true;
+  return `${item.label}\n${item.detail}`.toLowerCase().includes(needle);
+}
 function clockLabel(time: string): string {
   const [hour, minute] = time.split(":").map(Number);
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour >= 12 ? "PM" : "AM"}`;

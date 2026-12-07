@@ -648,3 +648,78 @@ test("an editor can complete or skip every item due today from the shared Plan t
 
   await editorContext.close();
 });
+
+test("an editor can search the owner's History list and edit an entry in place", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  for (const note of ["Buttered toast", "Tomato soup"]) {
+    await page.getByRole("button", { name: /Food/ }).click();
+    await page
+      .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+      .fill(note);
+    await page.getByRole("button", { name: "Log Food" }).click();
+    await expect(
+      page.locator("#day-timeline-card").getByText(note, { exact: true }),
+    ).toBeVisible();
+  }
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("history-editor").digest()[0]}.${createHash("sha256").update("history-editor").digest()[1]}`,
+    },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "📊 Stats" }).click();
+  await editorPage.getByRole("button", { name: /List/ }).click();
+
+  const list = editorPage.locator("#shared-history-list");
+  await editorPage.getByLabel("Search").fill("toast");
+  await expect(list.getByText("Buttered toast", { exact: true })).toBeVisible();
+  await expect(list.getByText("Tomato soup", { exact: true })).toHaveCount(0);
+
+  await list.getByText("Buttered toast", { exact: true }).click();
+  await list
+    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+    .fill("Buttered rye toast");
+  await list.getByRole("button", { name: "Save", exact: true }).click();
+
+  // Still on the list with the search kept; the edit shows in place.
+  await expect(editorPage.getByLabel("Search")).toHaveValue("toast");
+  await expect(
+    list.getByText("Buttered rye toast", { exact: true }),
+  ).toBeVisible();
+  await expect(list.getByRole("button", { name: "Save" })).toHaveCount(0);
+
+  // Switching back to Charts still draws them.
+  await editorPage.getByRole("button", { name: /Charts/ }).click();
+  await expect(editorPage.getByText("⚖️ Weight Trend")).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    page
+      .locator("#day-timeline-card")
+      .getByText("Buttered rye toast", { exact: true }),
+  ).toBeVisible();
+
+  await editorContext.close();
+});

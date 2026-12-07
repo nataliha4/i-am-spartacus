@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { localDate, scheduledOn } from "../../shared/model";
+import EntryEditPanel from "./EntryEditPanel";
+import { matchesHistorySearch } from "../../shared/selectors";
 export default function History({ model }) {
   const {
     styles,
@@ -15,8 +18,8 @@ export default function History({ model }) {
     entries,
     buildDayItemsForHistory,
     parseLocalDate,
-    setCurrentDate,
-    setActiveTab,
+    startEdit,
+    setEditDate,
     formatTime12h,
     weightChartRef,
     bpChartRef,
@@ -31,6 +34,8 @@ export default function History({ model }) {
     setMinSeverityFilter,
     getSymptomFoodContext,
   } = model;
+  const [search, setSearch] = useState("");
+  const [editingKey, setEditingKey] = useState(null);
   return (
     <div style={styles.content}>
       <div
@@ -102,6 +107,21 @@ export default function History({ model }) {
 
       <div style={styles.card}>
         <div style={styles.cardTitle}>🔍 Filters</div>
+        {historyView === "list" && (
+          <div style={styles.formGroup}>
+            <label style={styles.label} htmlFor="history-search">
+              Search
+            </label>
+            <input
+              id="history-search"
+              type="search"
+              placeholder="e.g., Levadopa, headache…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={styles.input}
+            />
+          </div>
+        )}
         {historyView === "list" && (
           <div style={styles.formGroup}>
             <label style={styles.label}>Type</label>
@@ -252,12 +272,14 @@ export default function History({ model }) {
           const sevenDaysAgo = formatDateLocal(sevenDaysAgoDate);
           const isDefault =
             historyTypeFilters.length === 0 &&
+            !search &&
             historyDateFrom === sevenDaysAgo &&
             historyDateTo === today;
           if (isDefault) return null;
           return (
             <div
               onClick={() => {
+                setSearch("");
                 setHistoryTypeFilters([]);
                 setHistoryDateFrom(sevenDaysAgo);
                 setHistoryDateTo(today);
@@ -292,7 +314,7 @@ export default function History({ model }) {
               items: buildDayItemsForHistory(
                 entries[d] || {},
                 historyTypeFilters,
-              ),
+              ).filter((item) => matchesHistorySearch(item, search)),
             }))
             .filter((g) => g.items.length > 0);
           if (dayGroups.length === 0) {
@@ -323,75 +345,102 @@ export default function History({ model }) {
                       day: "numeric",
                     })}
                   </div>
-                  {group.items.map((item, idx) => (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setCurrentDate(group.date);
-                        setActiveTab("dashboard");
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "0.6rem",
-                        padding: "0.6rem 0",
-                        borderBottom: "1px solid #eee",
-                        cursor: "pointer",
-                      }}
-                    >
+                  {group.items.map((item) => {
+                    const key = `${group.date}:${item.category}:${item.id}`;
+                    // The list's row data is display-shaped (e.g. fasting's
+                    // time is its end); edit the stored entry itself.
+                    const original = (
+                      entries[group.date]?.[item.category] ?? []
+                    ).find((entry) => entry.id === item.id);
+                    if (editingKey === key && original)
+                      return (
+                        <div key={key} style={{ marginTop: "0.5rem" }}>
+                          <EntryEditPanel
+                            model={model}
+                            item={{
+                              id: item.id,
+                              category: item.category,
+                              entry: original,
+                            }}
+                            onClose={() => setEditingKey(null)}
+                            saveOptions={{ stay: true }}
+                          />
+                        </div>
+                      );
+                    return (
                       <div
-                        style={{
-                          fontSize: "16px",
-                          minWidth: "22px",
+                        key={key}
+                        onClick={() => {
+                          if (!original) return;
+                          startEdit(item.category, original, group.date);
+                          // startEdit defaults the Date field to the viewed
+                          // day; keep the entry on its own day unless changed.
+                          setEditDate(group.date);
+                          setEditingKey(key);
                         }}
-                      >
-                        {item.icon}
-                      </div>
-                      <div
                         style={{
-                          flex: 1,
-                          minWidth: 0,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.6rem",
+                          padding: "0.6rem 0",
+                          borderBottom: "1px solid #eee",
+                          cursor: "pointer",
                         }}
                       >
                         <div
                           style={{
-                            fontSize: "15px",
-                            fontWeight: "600",
-                            color: "#333",
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
+                            fontSize: "16px",
+                            minWidth: "22px",
                           }}
                         >
-                          {item.label}
+                          {item.icon}
                         </div>
-                        {item.detail && (
+                        <div
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                          }}
+                        >
                           <div
                             style={{
-                              fontSize: "12px",
-                              color: "#999",
+                              fontSize: "15px",
+                              fontWeight: "600",
+                              color: "#333",
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
                             }}
                           >
-                            {item.detail}
+                            {item.label}
                           </div>
-                        )}
+                          {item.detail && (
+                            <div
+                              style={{
+                                fontSize: "12px",
+                                color: "#999",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {item.detail}
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                            fontWeight: "600",
+                            whiteSpace: "nowrap",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {formatTime12h(item.time)}
+                        </div>
                       </div>
-                      <div
-                        style={{
-                          fontSize: "13px",
-                          color: "#666",
-                          fontWeight: "600",
-                          whiteSpace: "nowrap",
-                          flexShrink: 0,
-                        }}
-                      >
-                        {formatTime12h(item.time)}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ))}
             </div>

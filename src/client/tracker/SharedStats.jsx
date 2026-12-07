@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
 import { weightInputValue, decimalToHoursMinutes } from "../../shared/units";
-import { latestByTime } from "../../shared/selectors";
+import {
+  historyItems,
+  latestByTime,
+  matchesHistorySearch,
+} from "../../shared/selectors";
 
 const formatSleepHM = (decimalHours) => {
   const { hours, minutes } = decimalToHoursMinutes(decimalHours);
@@ -14,9 +18,14 @@ export default function SharedStats({
   parseLocalDate,
   formatDateLocal,
   formatTime12h,
+  canEdit = () => false,
+  renderEditor,
 }) {
   const { entries, appSettings } = state;
   const weightUnit = appSettings.weightUnit || "kg";
+  const [view, setView] = useState("charts");
+  const [search, setSearch] = useState("");
+  const [editingKey, setEditingKey] = useState(null);
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
@@ -128,7 +137,15 @@ export default function SharedStats({
         weightChartInstanceRef.current = null;
       }
     };
-  }, [Chart, entries, dateFrom, dateTo, appSettings.targetWeight, weightUnit]);
+  }, [
+    Chart,
+    entries,
+    dateFrom,
+    dateTo,
+    appSettings.targetWeight,
+    weightUnit,
+    view,
+  ]);
 
   useEffect(() => {
     if (!Chart || !bpChartRef.current) return;
@@ -215,7 +232,7 @@ export default function SharedStats({
         bpChartInstanceRef.current = null;
       }
     };
-  }, [Chart, entries, dateFrom, dateTo]);
+  }, [Chart, entries, dateFrom, dateTo, view]);
 
   useEffect(() => {
     if (!Chart || !sleepChartRef.current) return;
@@ -319,7 +336,7 @@ export default function SharedStats({
         sleepChartInstanceRef.current = null;
       }
     };
-  }, [Chart, entries, dateFrom, dateTo]);
+  }, [Chart, entries, dateFrom, dateTo, view]);
 
   useEffect(() => {
     if (appSettings.hideFastingCard) return;
@@ -404,6 +421,7 @@ export default function SharedStats({
     dateTo,
     appSettings.fastingGoalHours,
     appSettings.hideFastingCard,
+    view,
   ]);
 
   const hasWeightData = Object.keys(entries).some((d) => {
@@ -427,10 +445,53 @@ export default function SharedStats({
     return f && f.length > 0;
   });
 
+  const toggleStyle = (active) => ({
+    flex: 1,
+    textAlign: "center",
+    padding: "0.9rem",
+    borderRadius: "8px",
+    fontWeight: "700",
+    fontSize: "16px",
+    cursor: "pointer",
+    backgroundColor: active ? "#333" : "#fff",
+    color: active ? "#fff" : "#333",
+    border: `2px solid ${active ? "#333" : "#e0e0e0"}`,
+  });
   return (
     <>
+      <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1.5rem" }}>
+        <button
+          type="button"
+          onClick={() => setView("list")}
+          style={toggleStyle(view === "list")}
+        >
+          📃 List
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("charts")}
+          style={toggleStyle(view === "charts")}
+        >
+          📊 Charts
+        </button>
+      </div>
       <div style={styles.card}>
         <div style={styles.cardTitle}>🔍 Filters</div>
+        {view === "list" && (
+          <div style={styles.formGroup}>
+            <label style={styles.label} htmlFor="shared-history-search">
+              Search
+            </label>
+            <input
+              id="shared-history-search"
+              type="search"
+              placeholder="e.g., Levadopa, headache…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={styles.input}
+            />
+          </div>
+        )}
         <div style={styles.twoColumnForm}>
           <div style={styles.formGroup}>
             <label style={styles.label}>From</label>
@@ -461,7 +522,123 @@ export default function SharedStats({
         </div>
       </div>
 
-      {!appSettings.hideWeightCard && (
+      {view === "list" &&
+        (() => {
+          const groups = Object.keys(entries)
+            .filter(inRange)
+            .sort()
+            .reverse()
+            .map((date) => ({
+              date,
+              items: historyItems(entries[date] || {}, [], weightUnit).filter(
+                (item) => matchesHistorySearch(item, search),
+              ),
+            }))
+            .filter((group) => group.items.length > 0);
+          if (groups.length === 0)
+            return (
+              <div style={styles.card}>
+                <div style={styles.emptyState}>
+                  No entries match these filters.
+                </div>
+              </div>
+            );
+          return (
+            <div style={styles.card} id="shared-history-list">
+              {groups.map((group) => (
+                <div key={group.date}>
+                  <div
+                    style={{
+                      fontWeight: "700",
+                      fontSize: "15px",
+                      color: "#333",
+                      marginTop: "1.25rem",
+                      marginBottom: "0.25rem",
+                    }}
+                  >
+                    {parseLocalDate(group.date).toLocaleDateString("en-US", {
+                      weekday: "long",
+                      month: "short",
+                      day: "numeric",
+                    })}
+                  </div>
+                  {group.items.map((item) => {
+                    const key = `${group.date}:${item.category}:${item.id}`;
+                    const editable = Boolean(renderEditor) && canEdit(item);
+                    if (editable && editingKey === key)
+                      return (
+                        <div key={key} style={{ marginTop: "0.5rem" }}>
+                          {renderEditor(item, group.date, () =>
+                            setEditingKey(null),
+                          )}
+                        </div>
+                      );
+                    return (
+                      <div
+                        key={key}
+                        onClick={
+                          editable ? () => setEditingKey(key) : undefined
+                        }
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.6rem",
+                          padding: "0.6rem 0",
+                          borderBottom: "1px solid #eee",
+                          cursor: editable ? "pointer" : "default",
+                        }}
+                      >
+                        <div style={{ fontSize: "16px", minWidth: "22px" }}>
+                          {item.icon}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            style={{
+                              fontSize: "15px",
+                              fontWeight: "600",
+                              color: "#333",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {item.label}
+                          </div>
+                          {item.detail && (
+                            <div
+                              style={{
+                                fontSize: "12px",
+                                color: "#999",
+                                overflow: "hidden",
+                                textOverflow: "ellipsis",
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {item.detail}
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            color: "#666",
+                            fontWeight: "600",
+                            whiteSpace: "nowrap",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {formatTime12h(item.time)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+
+      {view === "charts" && !appSettings.hideWeightCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>⚖️ Weight Trend</div>
           {hasWeightData ? (
@@ -476,7 +653,7 @@ export default function SharedStats({
         </div>
       )}
 
-      {!appSettings.hideVitalsCard && (
+      {view === "charts" && !appSettings.hideVitalsCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>🩺 Blood Pressure Trend</div>
           {hasBpData ? (
@@ -491,7 +668,7 @@ export default function SharedStats({
         </div>
       )}
 
-      {!appSettings.hideSleepCard && (
+      {view === "charts" && !appSettings.hideSleepCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>😴 Sleep Duration</div>
           {hasSleepData ? (
@@ -506,7 +683,7 @@ export default function SharedStats({
         </div>
       )}
 
-      {!appSettings.hideFastingCard && (
+      {view === "charts" && !appSettings.hideFastingCard && (
         <div style={styles.card}>
           <div style={styles.cardTitle}>⏳ Fasting Duration</div>
           {hasFastingData ? (

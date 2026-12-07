@@ -350,7 +350,7 @@ export default () => {
     } else setActiveTab("dashboard");
     return true;
   };
-  const deleteEntry = async (category, id, revision) => {
+  const deleteEntry = async (category, id, revision, { stay = false } = {}) => {
     if (
       !(await removeEntity(
         category === "fasting" ? "fast" : "entry",
@@ -359,7 +359,7 @@ export default () => {
       ))
     )
       return false;
-    setActiveTab("dashboard");
+    if (!stay) setActiveTab("dashboard");
     return true;
   };
   const [editingId, setEditingId] = useState(null);
@@ -1055,7 +1055,7 @@ export default () => {
         String(prev.timezone ?? appSettings.timezone),
       ),
     }));
-  const saveEdit = async (category) => {
+  const saveEdit = async (category, { stay = false } = {}) => {
     const targetDate =
       category === "fasting"
         ? localDate(
@@ -1139,6 +1139,7 @@ export default () => {
     )
       return false;
     cancelEdit();
+    if (stay) return true;
     setCurrentDate(targetDate);
     setActiveTab("dashboard");
     return true;
