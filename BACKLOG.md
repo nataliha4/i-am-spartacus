@@ -256,3 +256,16 @@ see the ongoing conversation for what's actively being worked on.
     once a weight is logged or the weigh-in is marked skipped for that day,
     it moves to just above "Today's Plan Completion" (after the Day
     Timeline). Undoing a skip moves it back up.
+
+## Shared Timeline (continued 2)
+
+29. **Day switcher on a shared Timeline's Plan checklist.** The "Plan for
+    Today" checklist on someone else's shared Timeline (e.g. Dad's) gains
+    ‹ › arrows to step to earlier days (not into the future), so a dose
+    given yesterday can be confirmed or skipped right there instead of
+    adding it today and editing its date in the Timeline. The viewed day is
+    shared with that Timeline tab. On any day other than today the title
+    reads "Plan for Dec 7" and a yellow banner says it is not today, that
+    anything confirmed or skipped is saved to that day, and offers "Back to
+    today". On a past day the confirm time defaults to the scheduled time
+    instead of now.

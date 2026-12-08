@@ -377,6 +377,10 @@ function PlanForToday({
   formatTime12h,
   isEditor,
   today,
+  date,
+  setDate,
+  parseLocalDate,
+  formatDateLocal,
   confirmUpcomingDone,
   markUpcomingSkipped,
 }) {
@@ -385,24 +389,115 @@ function PlanForToday({
   const [confirmNotes, setConfirmNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const todayData = state.entries[today] || {};
-  const isDone = (key) => (todayData.dueDismissed || []).includes(key);
-  const isFailed = (key) => (todayData.failedRecurring || []).includes(key);
+  // Follows the day picked on the shared Timeline tab, so a missed day
+  // can be caught up here and checked there.
+  const isToday = date === today;
+  const dayData = state.entries[date] || {};
+  const isDone = (key) => (dayData.dueDismissed || []).includes(key);
+  const isFailed = (key) => (dayData.failedRecurring || []).includes(key);
   const planItems = [
     ...Object.values(state.recurringSupps)
-      .filter((s) => scheduledOn(s, today))
+      .filter((s) => scheduledOn(s, date))
       .map((s) => ({ item: s, type: "supplement" })),
     ...Object.values(state.recurringGym)
-      .filter((g) => scheduledOn(g, today))
+      .filter((g) => scheduledOn(g, date))
       .map((g) => ({ item: g, type: "gym" })),
   ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
+  const shiftDay = (days) => {
+    const d = parseLocalDate(date);
+    d.setDate(d.getDate() + days);
+    setConfirmingId(null);
+    setDate(formatDateLocal(d));
+  };
+  const dayLabel = (options) =>
+    parseLocalDate(date).toLocaleDateString("en-US", options);
+  const arrowStyle = (disabled) => ({
+    width: "44px",
+    height: "44px",
+    border: `2px solid ${disabled ? "#eee" : "#e0e0e0"}`,
+    borderRadius: "10px",
+    background: disabled ? "#f4f4f4" : "#fff",
+    color: disabled ? "#c8c8c8" : "#333",
+    fontSize: "22px",
+    cursor: disabled ? "default" : "pointer",
+    flexShrink: 0,
+  });
 
   return (
     <div style={styles.card} id="shared-plan-for-today">
-      <div style={styles.cardTitle}>📋 Plan for Today</div>
+      <div
+        style={{
+          ...styles.cardTitle,
+          justifyContent: "space-between",
+          gap: "0.5rem",
+        }}
+      >
+        <button
+          type="button"
+          aria-label="Previous day"
+          onClick={() => shiftDay(-1)}
+          style={arrowStyle(false)}
+        >
+          ‹
+        </button>
+        <span style={{ textAlign: "center" }}>
+          {isToday
+            ? "📋 Plan for Today"
+            : `📋 Plan for ${dayLabel({ month: "short", day: "numeric" })}`}
+        </span>
+        <button
+          type="button"
+          aria-label="Next day"
+          disabled={date >= today}
+          onClick={() => shiftDay(1)}
+          style={arrowStyle(date >= today)}
+        >
+          ›
+        </button>
+      </div>
+      {!isToday && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "#fff3cd",
+            border: "1px solid #f0c36d",
+            borderRadius: "8px",
+            padding: "0.6rem 0.9rem",
+            fontSize: "13px",
+            color: "#856404",
+            marginBottom: "1rem",
+          }}
+        >
+          ⚠️ You're viewing{" "}
+          {dayLabel({ weekday: "short", month: "short", day: "numeric" })}, not
+          today. Anything you confirm or skip is saved to{" "}
+          {dayLabel({ month: "short", day: "numeric" })}.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmingId(null);
+              setDate(today);
+            }}
+            style={{
+              border: 0,
+              padding: 0,
+              background: "transparent",
+              color: "#856404",
+              fontSize: "13px",
+              fontWeight: "600",
+              textDecoration: "underline",
+              cursor: "pointer",
+            }}
+          >
+            Back to today
+          </button>
+        </div>
+      )}
       {planItems.length === 0 && (
         <div style={styles.emptyState}>
-          No recurring activities scheduled for today.
+          {isToday
+            ? "No recurring activities scheduled for today."
+            : "No recurring activities scheduled for this day."}
         </div>
       )}
       {planItems.map(({ item, type }) => {
@@ -469,6 +564,7 @@ function PlanForToday({
                         type,
                         confirmTime,
                         confirmNotes,
+                        date,
                       );
                       setConfirmingId(null);
                       setConfirmNotes("");
@@ -495,7 +591,7 @@ function PlanForToday({
                     if (busy) return;
                     setBusy(true);
                     try {
-                      await markUpcomingSkipped(item, type);
+                      await markUpcomingSkipped(item, type, date);
                       setConfirmingId(null);
                       setConfirmNotes("");
                     } finally {
@@ -583,7 +679,9 @@ function PlanForToday({
                 ? () => {
                     setConfirmingId(item.id);
                     setConfirmTime(
-                      localTime(Date.now(), state.appSettings.timezone),
+                      isToday || !item.time
+                        ? localTime(Date.now(), state.appSettings.timezone)
+                        : item.time,
                     );
                   }
                 : undefined
@@ -642,7 +740,7 @@ function PlanForToday({
               {formatTime12h(
                 (done &&
                   actualCompletionTime(
-                    todayData,
+                    dayData,
                     item,
                     isSupp ? "supplements" : "gym",
                   )) ||
@@ -663,6 +761,10 @@ export default function SharedPlan({
   formatTime12h,
   onChanged,
   today,
+  date,
+  setDate,
+  parseLocalDate,
+  formatDateLocal,
   confirmUpcomingDone,
   markUpcomingSkipped,
 }) {
@@ -676,6 +778,10 @@ export default function SharedPlan({
         formatTime12h={formatTime12h}
         isEditor={isEditor}
         today={today}
+        date={date ?? today}
+        setDate={setDate}
+        parseLocalDate={parseLocalDate}
+        formatDateLocal={formatDateLocal}
         confirmUpcomingDone={confirmUpcomingDone}
         markUpcomingSkipped={markUpcomingSkipped}
       />

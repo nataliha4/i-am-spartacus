@@ -875,7 +875,7 @@ function SharedTimeline({
     }
   }
 
-  async function confirmUpcomingDone(item, type, time, notes) {
+  async function confirmUpcomingDone(item, type, time, notes, day = today) {
     setBusy(true);
     setActionError("");
     try {
@@ -883,7 +883,7 @@ function SharedTimeline({
       const entryRow = {
         id: crypto.randomUUID(),
         kind: "entry",
-        date: today,
+        date: day,
         category: isSupp ? "supplements" : "gym",
         revision: 0,
         data: {
@@ -895,7 +895,7 @@ function SharedTimeline({
       const checklistRow = {
         id: crypto.randomUUID(),
         kind: "checklist",
-        date: today,
+        date: day,
         category: null,
         revision: 0,
         data: {
@@ -926,7 +926,7 @@ function SharedTimeline({
     }
   }
 
-  async function markUpcomingSkipped(item, type) {
+  async function markUpcomingSkipped(item, type, day = today) {
     setBusy(true);
     setActionError("");
     try {
@@ -934,7 +934,7 @@ function SharedTimeline({
       const checklistRow = {
         id: crypto.randomUUID(),
         kind: "checklist",
-        date: today,
+        date: day,
         category: null,
         revision: 0,
         data: {
@@ -1313,6 +1313,10 @@ function SharedTimeline({
               formatTime12h={formatTime12h}
               onChanged={refetch}
               today={today}
+              date={date}
+              setDate={setDate}
+              parseLocalDate={parseLocalDate}
+              formatDateLocal={formatDateLocal}
               confirmUpcomingDone={confirmUpcomingDone}
               markUpcomingSkipped={markUpcomingSkipped}
             />

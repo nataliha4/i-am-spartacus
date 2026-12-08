@@ -722,3 +722,115 @@ test("an editor can search the owner's History list and edit an entry in place",
 
   await editorContext.close();
 });
+
+test("an editor can catch up yesterday's plan on a shared Timeline, saved to yesterday", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  // No createdDate: the schedule applies to past days too, like Dad's.
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "schedule",
+            date: null,
+            category: "supplements",
+            revision: 0,
+            data: {
+              name: "Condersatan 0.5",
+              time: "19:30",
+              frequency: "daily",
+            },
+          },
+        },
+      ],
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("plan-yesterday").digest()[0]}.${createHash("sha256").update("plan-yesterday").digest()[1]}`,
+    },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+
+  const plan = editorPage.locator("#shared-plan-for-today");
+  await expect(plan.getByText("📋 Plan for Today")).toBeVisible();
+  await expect(plan.getByRole("button", { name: "Next day" })).toBeDisabled();
+  await expect(plan.getByRole("status")).toHaveCount(0);
+
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const shortLabel = new Date(`${yesterday}T12:00:00`).toLocaleDateString(
+    "en-US",
+    { month: "short", day: "numeric" },
+  );
+  await plan.getByRole("button", { name: "Previous day" }).click();
+  await expect(plan.getByText(`📋 Plan for ${shortLabel}`)).toBeVisible();
+  await expect(plan.getByRole("status")).toContainText("not today");
+
+  // A past day's confirm defaults to the scheduled time, not now.
+  await plan.getByText("Condersatan 0.5", { exact: true }).click();
+  await expect(plan.locator('input[type="time"]')).toHaveValue("19:30");
+  await plan.getByPlaceholder("e.g., dosage, duration...").fill("Given by Mom");
+  await plan.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(plan.getByText("Condersatan 0.5", { exact: true })).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+
+  // The Timeline tab follows the same day and shows the logged dose.
+  await editorPage.getByRole("button", { name: "🧾 Timeline" }).click();
+  await expect(editorPage.getByLabel("Viewed date")).toHaveValue(yesterday);
+  await expect(editorPage.getByText("Given by Mom")).toBeVisible();
+
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  await plan.getByRole("button", { name: "Back to today" }).click();
+  await expect(plan.getByText("📋 Plan for Today")).toBeVisible();
+  await expect(
+    plan.getByText("Condersatan 0.5", { exact: true }),
+  ).not.toHaveCSS("text-decoration-line", "line-through");
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find(
+      (row: { kind: string; category: string }) =>
+        row.kind === "entry" && row.category === "supplements",
+    ),
+  ).toMatchObject({
+    date: yesterday,
+    data: expect.objectContaining({ time: "19:30" }),
+  });
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "checklist"),
+  ).toMatchObject({ date: yesterday });
+
+  await editorContext.close();
+});
