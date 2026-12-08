@@ -94,6 +94,10 @@ details {
 .update-banner {
   background: #fff6d5;
 }
+.update-banner ul {
+  margin: 0.2rem 0 0.4rem;
+  padding-left: 1.2rem;
+}
 summary {
   cursor: pointer;
 }

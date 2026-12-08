@@ -1436,8 +1436,23 @@ test("PWA precaches static assets and never authenticated responses", async ({
     ),
   ).toBe(false);
   const originalWorker = await readFile("dist/client/sw.js", "utf8");
+  const originalNotes = await readFile("dist/client/whats-new.json", "utf8");
   try {
     await page.getByText("Install this app", { exact: true }).click();
+    // The new version publishes four notes the running build has not seen.
+    const builtNotes: { id: number; text: string }[] =
+      JSON.parse(originalNotes);
+    const latest = Math.max(...builtNotes.map((note) => note.id));
+    await writeFile(
+      "dist/client/whats-new.json",
+      JSON.stringify([
+        ...[4, 3, 2, 1].map((n) => ({
+          id: latest + n,
+          text: `Release note ${n}`,
+        })),
+        ...builtNotes,
+      ]),
+    );
     await writeFile(
       "dist/client/sw.js",
       `${originalWorker}\n// lifecycle test ${crypto.randomUUID()}\n`,
@@ -1449,6 +1464,14 @@ test("PWA precaches static assets and never authenticated responses", async ({
     await expect(
       page.getByRole("button", { name: "Reload app" }),
     ).toBeVisible();
+    const whatsNew = page.getByRole("list", { name: "What's new" });
+    await expect(whatsNew.getByRole("listitem")).toHaveText([
+      "Release note 4",
+      "Release note 3",
+      "Release note 2",
+      "+1 more",
+    ]);
+    await expect(whatsNew).not.toContainText(builtNotes[0]!.text);
     await expect(page.getByText(/On Android or desktop Chrome/)).toBeVisible();
     await page.getByRole("button", { name: "Reload app" }).click();
     await expect(
@@ -1459,6 +1482,7 @@ test("PWA precaches static assets and never authenticated responses", async ({
     ).not.toBeVisible();
   } finally {
     await writeFile("dist/client/sw.js", originalWorker);
+    await writeFile("dist/client/whats-new.json", originalNotes);
   }
 });
 

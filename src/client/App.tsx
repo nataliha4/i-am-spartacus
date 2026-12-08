@@ -4,6 +4,7 @@ import { useRegisterSW } from "virtual:pwa-register/react";
 import { authClient } from "./auth-client";
 import { Login } from "./Login";
 import { TrackerProvider } from "./TrackerProvider";
+import { fetchNewNotes, MAX_SHOWN_NOTES, type WhatsNewNote } from "./whatsNew";
 const Tracker = lazy(() => import("./tracker/Tracker"));
 
 export default function App() {
@@ -33,6 +34,17 @@ export default function App() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+  const [whatsNew, setWhatsNew] = useState<WhatsNewNote[]>([]);
+  useEffect(() => {
+    if (!needRefresh) return;
+    let current = true;
+    void fetchNewNotes().then((notes) => {
+      if (current) setWhatsNew(notes);
+    });
+    return () => {
+      current = false;
+    };
+  }, [needRefresh]);
   useEffect(() => {
     const channel = new BroadcastChannel("spartacus-session");
     channel.onmessage = () => {
@@ -72,9 +84,22 @@ export default function App() {
       {needRefresh && (
         <div className="update-banner">
           <p>
-            An update is ready. Save or finish your current form before
-            reloading.
+            <strong>An update is ready.</strong>
+            {whatsNew.length > 0 && " What's new:"}
           </p>
+          {whatsNew.length > 0 && (
+            <ul aria-label="What's new">
+              {whatsNew.slice(0, MAX_SHOWN_NOTES).map((note) => (
+                <li key={note.id}>{note.text}</li>
+              ))}
+              {whatsNew.length > MAX_SHOWN_NOTES && (
+                <li className="muted">
+                  +{whatsNew.length - MAX_SHOWN_NOTES} more
+                </li>
+              )}
+            </ul>
+          )}
+          <p>Save or finish your current form before reloading.</p>
           <button onClick={() => void updateServiceWorker(true)}>
             Reload app
           </button>

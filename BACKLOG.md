@@ -269,3 +269,15 @@ see the ongoing conversation for what's actively being worked on.
     anything confirmed or skipped is saved to that day, and offers "Back to
     today". On a past day the confirm time defaults to the scheduled time
     instead of now.
+
+## App updates
+
+30. **"What's new" in the update banner.** The yellow "An update is ready"
+    banner lists, in plain language, what the waiting update adds: up to
+    three lines, newest first, then "+N more". Each release publishes
+    `whats-new.json` next to the app; the running version fetches it and
+    shows only the notes newer than itself. A line is added to
+    `src/client/whats-new.json` with every user-visible change; offline or
+    behind-the-scenes updates show the plain banner as before. The release
+    that adds this shows the old banner once, since the running version
+    can't fetch notes yet.

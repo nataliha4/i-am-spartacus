@@ -1,9 +1,31 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { readFileSync } from "node:fs";
+
+// Publishes the release notes next to the app, so that a running (older)
+// version can fetch them when it learns an update is ready. JSON is not in
+// the service worker's precache list, and the server sends it with no-cache.
+const whatsNew = () => ({
+  name: "spartacus-whats-new",
+  generateBundle(this: {
+    emitFile: (file: {
+      type: "asset";
+      fileName: string;
+      source: string;
+    }) => string;
+  }) {
+    this.emitFile({
+      type: "asset",
+      fileName: "whats-new.json",
+      source: readFileSync("src/client/whats-new.json", "utf8"),
+    });
+  },
+});
 export default defineConfig({
   plugins: [
     react(),
+    whatsNew(),
     VitePWA({
       registerType: "prompt",
       includeAssets: ["icon.svg", "apple-touch-icon.png"],
