@@ -314,3 +314,9 @@ see the ongoing conversation for what's actively being worked on.
     date/time box. Every Date + Time pair (Add Entry, own and shared edit
     forms) now wraps to one per line when the form is too narrow, and stays
     side by side on wider screens.
+
+35. **Stop Fast in the Fasting card's title row.** While a fast is
+    running, Stop Fast sits on the right of "⏳ Fasting" (slightly smaller,
+    still green once the goal is met) instead of on its own line, and the
+    repeated ⏳ before "You're Fasting!" is gone, so the folded card is two
+    lines. It hides while the start time is being edited, as before.

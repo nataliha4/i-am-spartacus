@@ -1187,9 +1187,7 @@ test("the Fasting card edits a running fast's start time in place", async ({
   await login(page, email);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Start Now", exact: true }).click();
-  const fasting = page
-    .getByText("⏳ Fasting", { exact: true })
-    .locator("xpath=..");
+  const fasting = page.locator("#fasting-card");
   const yesterday = new Date(Date.now() - 86_400_000)
     .toISOString()
     .slice(0, 10);
@@ -1197,7 +1195,15 @@ test("the Fasting card edits a running fast's start time in place", async ({
   // Collapsed, the header carries the elapsed time; tapping it opens the
   // stats and the Edit start time link.
   const header = fasting.getByRole("button", { name: /You're Fasting!/ });
-  await expect(header).toHaveText(/You're Fasting! · 0h \d+m/);
+  await expect(header).toHaveText(/^You're Fasting! · 0h \d+m/);
+  // Stop Fast sits in the card's title row, beside "⏳ Fasting".
+  const stop = fasting.getByRole("button", { name: "Stop Fast" });
+  const title = fasting.getByText("⏳ Fasting", { exact: true });
+  const [stopBox, titleBox, headerBox] = await Promise.all(
+    [stop, title, header].map(async (el) => (await el.boundingBox())!),
+  );
+  expect(stopBox.y).toBeLessThan(headerBox.y);
+  expect(stopBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
   await expect(
     fasting.getByRole("button", { name: "Edit start time" }),
   ).toHaveCount(0);

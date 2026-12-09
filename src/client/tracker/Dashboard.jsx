@@ -474,8 +474,33 @@ export default function Dashboard({ model }) {
       style={{ ...styles.content, display: "flex", flexDirection: "column" }}
     >
       {!appSettings.hideFastingCard && (
-        <div style={styles.card}>
-          <div style={styles.cardTitle}>⏳ Fasting</div>
+        <div id="fasting-card" style={styles.card}>
+          <div style={styles.cardTitle}>
+            <span>⏳ Fasting</span>
+            {activeFast && !editingActiveFastStart && (
+              <button
+                onClick={stopFast}
+                style={{
+                  backgroundColor: getFastTargetEnd(
+                    activeFast.startTimestampMs,
+                    activeFast.timezone,
+                  ).goalMet
+                    ? "#27ae60"
+                    : "#3498db",
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: "8px",
+                  padding: "0.5rem 1.1rem",
+                  fontSize: "15px",
+                  fontWeight: "700",
+                  letterSpacing: "normal",
+                  cursor: "pointer",
+                }}
+              >
+                Stop Fast
+              </button>
+            )}
+          </div>
           <div
             style={{
               fontSize: "16px",
@@ -585,7 +610,7 @@ export default function Dashboard({ model }) {
                             color: "#3498db",
                           }}
                         >
-                          ⏳ You're Fasting!
+                          You're Fasting!
                           {!fastDetailsOpen && (
                             <span style={{ color: "#333" }}>
                               {" "}
@@ -595,21 +620,6 @@ export default function Dashboard({ model }) {
                           <span aria-hidden="true" style={{ color: "#999" }}>
                             {fastDetailsOpen ? "⌄" : "›"}
                           </span>
-                        </button>
-                        <button
-                          onClick={stopFast}
-                          style={{
-                            backgroundColor: percentColor,
-                            color: "#fff",
-                            border: "none",
-                            borderRadius: "8px",
-                            padding: "0.75rem 1.5rem",
-                            fontSize: "16px",
-                            fontWeight: "700",
-                            cursor: "pointer",
-                          }}
-                        >
-                          Stop Fast
                         </button>
                       </div>
 
