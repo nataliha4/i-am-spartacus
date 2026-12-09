@@ -11,6 +11,7 @@ export default function Timeline({ model }) {
     formatTime12h,
     activeFast,
     setActiveFastDraft,
+    setEditingActiveFastStart,
     editActiveFastTime,
     setEditActiveFastTime,
     editActiveFastDate,
@@ -117,6 +118,7 @@ export default function Timeline({ model }) {
                   }}
                   onClick={() => {
                     if (item.milestone) {
+                      setEditingActiveFastStart(false);
                       setActiveFastDraft({ ...activeFast });
                       setEditActiveFastTime(activeFast.startTime);
                       setEditActiveFastDate(activeFast.startDateKey);

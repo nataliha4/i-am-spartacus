@@ -1146,6 +1146,50 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
   expect(completionFollowsTimeline).toBe(true);
 });
 
+test("the Fasting card edits a running fast's start time in place", async ({
+  page,
+}) => {
+  const email = await createAccount();
+  await login(page, email);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Start Now", exact: true }).click();
+  const fasting = page
+    .getByText("⏳ Fasting", { exact: true })
+    .locator("xpath=..");
+  const yesterday = new Date(Date.now() - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+  // Cancel leaves the start time alone.
+  await fasting.getByRole("button", { name: "Edit start time" }).click();
+  await expect(fasting.getByRole("button", { name: "Stop Fast" })).toHaveCount(
+    0,
+  );
+  await fasting.getByLabel("Actual fast start time").fill("20:00");
+  await fasting.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
+
+  await fasting.getByRole("button", { name: "Edit start time" }).click();
+  await fasting.getByLabel("Actual fast start date").fill(yesterday);
+  await fasting.getByLabel("Actual fast start time").fill("20:00");
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") &&
+      response.request().method() === "POST",
+  );
+  await fasting.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
+  await expect(
+    fasting.getByRole("button", { name: "Stop Fast" }),
+  ).toBeVisible();
+  // At least 4 hours have passed since 8 PM yesterday.
+  await expect(fasting.getByText(/^([4-9]|\d\d)h \d+m$/)).toBeVisible();
+
+  await page.reload();
+  await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
+});
+
 test("the Weight card moves down once today's weigh-in is logged or skipped", async ({
   page,
 }) => {

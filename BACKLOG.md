@@ -281,3 +281,12 @@ see the ongoing conversation for what's actively being worked on.
     behind-the-scenes updates show the plain banner as before. The release
     that adds this shows the old banner once, since the running version
     can't fetch notes yet.
+
+## Fasting (continued)
+
+31. **Bring back "Edit start time" on the Fasting card.** #16 made the
+    Day Timeline's "Fast started" row editable but also removed the card's
+    own link, which #16 never asked for. The link is back, centered under
+    Elapsed / Goal Progress / Fast Ends: it opens the start date and time
+    right in the card, with Save and Cancel. Both places share one save,
+    and opening either closes the other.
