@@ -320,3 +320,10 @@ see the ongoing conversation for what's actively being worked on.
     still green once the goal is met) instead of on its own line, and the
     repeated ⏳ before "You're Fasting!" is gone, so the folded card is two
     lines. It hides while the start time is being edited, as before.
+
+36. **Moving progress bar on the Fasting card.** Like the "You're Eating!"
+    bar, a running fast shows its start time and goal time above a bar
+    with an arrow at "now", moving as time passes, and "14h 30m in · 1h
+    30m to go" beneath. Blue until the goal, then full and green with
+    "… over". The elapsed time moved from the header into that line; the
+    eating view is unchanged.

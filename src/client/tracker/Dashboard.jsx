@@ -582,6 +582,22 @@ export default function Dashboard({ model }) {
                   const absRemainMin = target.remainingMinutes;
                   const remHoursPart = Math.floor(absRemainMin / 60);
                   const remMinutesPart = absRemainMin % 60;
+                  // Where "now" sits between the fast's start and its goal, for the bar.
+                  const barPercent = Math.min(
+                    100,
+                    Math.max(
+                      0,
+                      ((Date.now() - activeFast.startTimestampMs) /
+                        Math.max(
+                          1,
+                          target.endTimestampMs - activeFast.startTimestampMs,
+                        )) *
+                        100,
+                    ),
+                  );
+                  const barFill = isPastGoal ? "#27ae60" : "#3498db";
+                  const barArrow = isPastGoal ? "#1e7e4f" : "#1f6fa8";
+                  const barSummary = `${getElapsedFastLabel()} in · ${remHoursPart}h ${remMinutesPart}m ${isPastGoal ? "over" : "to go"}`;
                   return (
                     <div>
                       <div
@@ -591,7 +607,7 @@ export default function Dashboard({ model }) {
                           alignItems: "center",
                           flexWrap: "wrap",
                           gap: "0.75rem",
-                          marginBottom: fastDetailsOpen ? "1rem" : 0,
+                          marginBottom: "0.75rem",
                         }}
                       >
                         <button
@@ -610,17 +626,84 @@ export default function Dashboard({ model }) {
                             color: "#3498db",
                           }}
                         >
-                          You're Fasting!
-                          {!fastDetailsOpen && (
-                            <span style={{ color: "#333" }}>
-                              {" "}
-                              · {getElapsedFastLabel()}
-                            </span>
-                          )}{" "}
+                          You're Fasting!{" "}
                           <span aria-hidden="true" style={{ color: "#999" }}>
                             {fastDetailsOpen ? "⌄" : "›"}
                           </span>
                         </button>
+                      </div>
+
+                      <div
+                        id="fasting-progress"
+                        style={{
+                          marginBottom: fastDetailsOpen ? "1.25rem" : 0,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            fontSize: "11px",
+                            color: "#999",
+                            marginBottom: "4px",
+                          }}
+                        >
+                          <span>{formatTime12h(activeFast.startTime)}</span>
+                          <span>{formatTime12h(target.time)} →</span>
+                        </div>
+                        <div
+                          style={{
+                            position: "relative",
+                            height: "14px",
+                            marginBottom: "10px",
+                          }}
+                        >
+                          <div
+                            style={{
+                              position: "absolute",
+                              left: 0,
+                              top: "3px",
+                              height: "8px",
+                              width: "100%",
+                              borderRadius: "4px",
+                              backgroundColor: "#e6e6e6",
+                            }}
+                          />
+                          <div
+                            style={{
+                              position: "absolute",
+                              left: 0,
+                              top: "3px",
+                              height: "8px",
+                              width: `${barPercent}%`,
+                              borderRadius: "4px",
+                              backgroundColor: barFill,
+                            }}
+                          />
+                          <div
+                            data-testid="fasting-progress-arrow"
+                            style={{
+                              position: "absolute",
+                              left: `${barPercent}%`,
+                              top: "50%",
+                              transform: "translate(-30%, -50%)",
+                              width: 0,
+                              height: 0,
+                              borderTop: "7px solid transparent",
+                              borderBottom: "7px solid transparent",
+                              borderLeft: `11px solid ${barArrow}`,
+                            }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            textAlign: "center",
+                            fontSize: "13px",
+                            color: "#666",
+                          }}
+                        >
+                          {barSummary}
+                        </div>
                       </div>
 
                       {fastDetailsOpen && (

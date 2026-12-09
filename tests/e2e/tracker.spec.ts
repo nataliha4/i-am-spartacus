@@ -1195,7 +1195,10 @@ test("the Fasting card edits a running fast's start time in place", async ({
   // Collapsed, the header carries the elapsed time; tapping it opens the
   // stats and the Edit start time link.
   const header = fasting.getByRole("button", { name: /You're Fasting!/ });
-  await expect(header).toHaveText(/^You're Fasting! · 0h \d+m/);
+  await expect(header).toHaveText(/^You're Fasting!/);
+  // A bar runs from the fast's start to its goal, with an arrow at "now".
+  const progress = fasting.locator("#fasting-progress");
+  await expect(progress).toContainText(/0h \d+m in · 1[56]h \d+m to go/);
   // Stop Fast sits in the card's title row, beside "⏳ Fasting".
   const stop = fasting.getByRole("button", { name: "Stop Fast" });
   const title = fasting.getByText("⏳ Fasting", { exact: true });
@@ -1238,6 +1241,7 @@ test("the Fasting card edits a running fast's start time in place", async ({
   await expect(fasting.getByText(/^([4-9]|\d\d)h \d+m$/)).toBeVisible();
 
   await page.reload();
+  await expect(progress.getByText("8:00 PM", { exact: true })).toBeVisible();
   await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
   await header.click();
   await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
@@ -1357,6 +1361,12 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   const fastHeader = page.getByRole("button", { name: /You're Fasting!/ });
   await expect(fastHeader).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Fast Ends", { exact: true })).toHaveCount(0);
+  const arrow = page.getByTestId("fasting-progress-arrow");
+  const arrowLeft = () =>
+    arrow.evaluate((el) => parseFloat((el as HTMLElement).style.left));
+  await expect(page.locator("#fasting-progress")).toContainText("0h 1m to go");
+  expect(await arrowLeft()).toBeGreaterThan(99.9);
+  expect(await arrowLeft()).toBeLessThan(100);
   await fastHeader.click();
   const goalEnd = page.getByText("Fast Ends", { exact: true }).locator("..");
   await expect(goalEnd.getByText("9:00 AM", { exact: true })).toBeVisible();
@@ -1379,6 +1389,10 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   ).toBeVisible();
   await page.clock.setFixedTime(new Date(end));
   await page.reload();
+  await expect(page.locator("#fasting-progress")).toContainText(
+    "16h 0m in · 0h 0m over",
+  );
+  expect(await arrowLeft()).toBe(100);
   await fastHeader.click();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toBeVisible();
