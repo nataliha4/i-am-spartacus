@@ -23,6 +23,17 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
         marginBottom: "0.75rem",
       }}
     >
+      {item.addedBy && (
+        <div
+          style={{
+            fontSize: "12px",
+            color: "#999",
+            marginBottom: "0.5rem",
+          }}
+        >
+          Added by {item.addedBy}
+        </div>
+      )}
       {item.category === "supplements" && (
         <>
           <label

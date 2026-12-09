@@ -359,6 +359,14 @@ const CATEGORY_FIELDS = {
   },
 };
 
+function AddedBy({ email }) {
+  return (
+    <div style={{ marginTop: "0.3rem", fontSize: "12px", color: "#999" }}>
+      Added by {email}
+    </div>
+  );
+}
+
 function EntryForm({
   styles,
   category,
@@ -370,6 +378,7 @@ function EntryForm({
   onCancel,
   onSubmit,
   onDelete,
+  addedBy,
 }) {
   const config = CATEGORY_FIELDS[category];
   const isWeight = category === "weight";
@@ -437,6 +446,11 @@ function EntryForm({
         marginBottom: "0.75rem",
       }}
     >
+      {addedBy && (
+        <div style={{ marginBottom: "0.5rem" }}>
+          <AddedBy email={addedBy} />
+        </div>
+      )}
       {isVitals ? (
         <>
           <div style={styles.twoColumnForm}>
@@ -740,6 +754,7 @@ function SharedTimeline({
   const [date, setDate] = useState(null);
   const [adding, setAdding] = useState(null); // category string | null
   const [editingId, setEditingId] = useState(null);
+  const [revealedId, setRevealedId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [confirmingUpcomingId, setConfirmingUpcomingId] = useState(null);
@@ -1288,6 +1303,7 @@ function SharedTimeline({
                   busy={busy}
                   weightUnit={weightUnit}
                   targetWeight={state.appSettings.targetWeight}
+                  addedBy={item.addedByEmail}
                   onCancel={onDone}
                   onSubmit={async (data, newDate) => {
                     if (
@@ -1341,6 +1357,7 @@ function SharedTimeline({
                         busy={busy}
                         weightUnit={weightUnit}
                         targetWeight={state.appSettings.targetWeight}
+                        addedBy={item.addedByEmail}
                         onCancel={() => setEditingId(null)}
                         onSubmit={(data, entryDate) =>
                           saveEntry(item.category, data, item, entryDate)
@@ -1348,15 +1365,24 @@ function SharedTimeline({
                         onDelete={() => deleteEntry(item)}
                       />
                     );
+                  // Rows without an editor reveal "Added by" on tap instead.
+                  const revealable = !editable && Boolean(item.addedByEmail);
                   return (
                     <div
                       key={item.id}
                       style={{
                         ...styles.entry,
-                        cursor: editable ? "pointer" : "default",
+                        cursor: editable || revealable ? "pointer" : "default",
                       }}
                       onClick={
-                        editable ? () => setEditingId(item.id) : undefined
+                        editable
+                          ? () => setEditingId(item.id)
+                          : revealable
+                            ? () =>
+                                setRevealedId((id) =>
+                                  id === item.id ? null : item.id,
+                                )
+                            : undefined
                       }
                     >
                       <div
@@ -1369,7 +1395,15 @@ function SharedTimeline({
                         <strong>
                           {item.icon} {item.label}
                         </strong>
-                        <span style={styles.entryMeta}>{item.time || ""}</span>
+                        <span
+                          style={{
+                            ...styles.entryMeta,
+                            whiteSpace: "nowrap",
+                            flexShrink: 0,
+                          }}
+                        >
+                          {item.time ? formatTime12h(item.time) : ""}
+                        </span>
                       </div>
                       {item.detail && (
                         <div style={{ marginTop: "0.3rem", color: "#666" }}>
@@ -1380,16 +1414,8 @@ function SharedTimeline({
                           ))}
                         </div>
                       )}
-                      {item.addedByEmail && (
-                        <div
-                          style={{
-                            marginTop: "0.3rem",
-                            fontSize: "12px",
-                            color: "#999",
-                          }}
-                        >
-                          Added by {item.addedByEmail}
-                        </div>
+                      {revealable && revealedId === item.id && (
+                        <AddedBy email={item.addedByEmail} />
                       )}
                     </div>
                   );

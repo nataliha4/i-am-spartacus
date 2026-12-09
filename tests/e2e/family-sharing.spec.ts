@@ -191,9 +191,10 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editorPage.getByText("Magnesium")).toBeVisible();
-  await expect(editorPage.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  // Attribution stays out of the list; it shows once the entry is opened.
+  await expect(editorPage.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
 
-  // The owner sees it too, attributed to the editor, on their own Dashboard.
+  // The owner sees it too on their own Dashboard.
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(
@@ -201,7 +202,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   ).toBeVisible();
   await expect(
     page.locator("#day-timeline-card").getByText(`Added by ${editorEmail}`),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   // Logged entries and the "add new entry" affordances sit in separate cards.
   await expect(
@@ -329,6 +330,84 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await expect(
     editorPage.getByRole("button", { name: "💊 Pills" }),
   ).toHaveCount(0);
+
+  await editorContext.close();
+});
+
+test("Added by shows only once an entry is opened, or tapped when view-only", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(
+    page.getByText("Can add entries", { exact: true }),
+  ).toBeVisible();
+
+  const hash = createHash("sha256").update("added-by-reveal").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  const openOwner = async () => {
+    await editorPage
+      .getByRole("button", { name: "Family Sharing", exact: true })
+      .click();
+    await editorPage.getByText(ownerEmail, { exact: true }).click();
+  };
+  await openOwner();
+  await editorPage.getByRole("button", { name: "💊 Pills" }).click();
+  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await editorPage.locator('input[type="time"]').last().fill("00:05");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+
+  // The shared list is compact: 12-hour time, no attribution line.
+  const entry = editorPage.getByText("💊 Magnesium", { exact: true });
+  await expect(entry).toBeVisible();
+  await expect(editorPage.getByText("12:05 AM", { exact: true })).toBeVisible();
+  const addedBy = `Added by ${editorEmail}`;
+  await expect(editorPage.getByText(addedBy)).toHaveCount(0);
+  await entry.click();
+  await expect(editorPage.getByText(addedBy)).toBeVisible();
+  await editorPage.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(editorPage.getByText(addedBy)).toHaveCount(0);
+
+  // The owner's own Day Timeline works the same way.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.reload();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline.getByText("Magnesium")).toBeVisible();
+  await expect(timeline.getByText(addedBy)).toHaveCount(0);
+  await timeline.getByText("Magnesium").click();
+  await expect(timeline.getByText(addedBy)).toBeVisible();
+  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  // View-only, a tap reveals the attribution instead of opening an editor.
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Make view-only" }).click();
+  await expect(page.getByText("Can view", { exact: true })).toBeVisible();
+  await editorPage.reload();
+  await openOwner();
+  await expect(entry).toBeVisible();
+  await expect(editorPage.getByText(addedBy)).toHaveCount(0);
+  await entry.click();
+  await expect(editorPage.getByText(addedBy)).toBeVisible();
+  await expect(
+    editorPage.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+  await entry.click();
+  await expect(editorPage.getByText(addedBy)).toHaveCount(0);
 
   await editorContext.close();
 });
@@ -530,7 +609,10 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   const timeline = page.locator("#day-timeline-card");
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
   await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
+  await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
+  await timeline.getByText("Levadopa", { exact: true }).click();
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByText("🔔 Upcoming")).toHaveCount(0);
 
   await editorContext.close();
@@ -633,7 +715,10 @@ test("an editor can complete or skip every item due today from the shared Plan t
   const timeline = page.locator("#day-timeline-card");
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
   await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
+  await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
+  await timeline.getByText("Levadopa", { exact: true }).click();
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();

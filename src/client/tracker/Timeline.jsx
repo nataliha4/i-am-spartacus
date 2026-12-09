@@ -195,17 +195,6 @@ export default function Timeline({ model }) {
                           ))}
                         </div>
                       )}
-                      {item.addedBy && (
-                        <div
-                          style={{
-                            marginTop: "0.3rem",
-                            fontSize: "12px",
-                            color: "#999",
-                          }}
-                        >
-                          Added by {item.addedBy}
-                        </div>
-                      )}
                     </div>
                   </div>
                 </div>

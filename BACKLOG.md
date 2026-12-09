@@ -290,3 +290,13 @@ see the ongoing conversation for what's actively being worked on.
     Elapsed / Goal Progress / Fast Ends: it opens the start date and time
     right in the card, with Save and Cancel. Both places share one save,
     and opening either closes the other.
+
+## Shared Timeline (continued 3)
+
+32. **Compact Timeline rows: "Added by" on tap, 12-hour times.** The grey
+    "Added by …" line no longer shows under every entry, on a shared
+    Timeline or on one's own Day Timeline. It appears at the top of the
+    edit form when an entry is opened; where a row has no editor
+    (view-only sharing, fasting rows) tapping the row shows and hides it.
+    A shared Timeline's entry times now read "2:00 AM" instead of
+    "02:00", matching the rest of the app.
