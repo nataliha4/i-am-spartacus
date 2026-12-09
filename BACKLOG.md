@@ -300,3 +300,17 @@ see the ongoing conversation for what's actively being worked on.
     (view-only sharing, fasting rows) tapping the row shows and hides it.
     A shared Timeline's entry times now read "2:00 AM" instead of
     "02:00", matching the rest of the app.
+
+## Fasting (continued 2)
+
+33. **Compact Fasting card while a fast is running.** The card shows just
+    "⏳ You're Fasting! · 16h 10m ›" and Stop Fast. Tapping the header
+    opens Elapsed / Goal Progress / Fast Ends and Edit start time (› turns
+    to ⌄); tapping again folds them away. It starts folded on each visit;
+    Stop Fast still turns green once the goal is met.
+
+34. **Date and Time fields stuck out of edit forms on phones.** The two
+    pickers sat in equal half-width columns narrower than the browser's
+    date/time box. Every Date + Time pair (Add Entry, own and shared edit
+    forms) now wraps to one per line when the form is too narrow, and stays
+    side by side on wider screens.

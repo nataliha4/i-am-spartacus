@@ -599,7 +599,7 @@ export default function AddEntryCard({ model }) {
           )}
           {addEntryType === "weight" && (
             <>
-              <div style={styles.twoColumnForm}>
+              <div style={styles.dateTimeRow}>
                 <div style={styles.formGroup}>
                   <label style={styles.label} htmlFor="add-weight">
                     Weight ({weightUnit})

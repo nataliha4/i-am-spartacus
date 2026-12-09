@@ -1110,6 +1110,40 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("on a phone, an entry's Date and Time fields stay inside the edit form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page
+    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+    .fill("Toast");
+  await page.getByRole("button", { name: "Log Food" }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await timeline.getByText("Toast").click();
+  const date = timeline.locator('input[type="date"]');
+  const time = timeline.locator('input[type="time"]');
+  const save = timeline.getByRole("button", { name: "Save", exact: true });
+  const form = save.locator("xpath=ancestor::div[2]");
+  const formBox = (await form.boundingBox())!;
+  for (const field of [date, time]) {
+    const box = (await field.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(formBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(formBox.x + formBox.width);
+  }
+  // Too narrow for both side by side, Time wraps below Date.
+  expect((await time.boundingBox())!.y).toBeGreaterThan(
+    (await date.boundingBox())!.y,
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+});
+
 test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day Timeline", async ({
   page,
 }) => {
@@ -1160,6 +1194,17 @@ test("the Fasting card edits a running fast's start time in place", async ({
     .toISOString()
     .slice(0, 10);
 
+  // Collapsed, the header carries the elapsed time; tapping it opens the
+  // stats and the Edit start time link.
+  const header = fasting.getByRole("button", { name: /You're Fasting!/ });
+  await expect(header).toHaveText(/You're Fasting! · 0h \d+m/);
+  await expect(
+    fasting.getByRole("button", { name: "Edit start time" }),
+  ).toHaveCount(0);
+  await header.click();
+  await expect(header).toHaveAttribute("aria-expanded", "true");
+  await expect(header).not.toContainText("·");
+
   // Cancel leaves the start time alone.
   await fasting.getByRole("button", { name: "Edit start time" }).click();
   await expect(fasting.getByRole("button", { name: "Stop Fast" })).toHaveCount(
@@ -1187,7 +1232,11 @@ test("the Fasting card edits a running fast's start time in place", async ({
   await expect(fasting.getByText(/^([4-9]|\d\d)h \d+m$/)).toBeVisible();
 
   await page.reload();
+  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
+  await header.click();
   await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
+  await header.click();
+  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
 });
 
 test("the Weight card moves down once today's weigh-in is logged or skipped", async ({
@@ -1298,6 +1347,11 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   expect(response.status()).toBe(200);
   await page.clock.setFixedTime(new Date(end - 1000));
   await page.reload();
+  // The running fast's stats are folded away until the header is tapped.
+  const fastHeader = page.getByRole("button", { name: /You're Fasting!/ });
+  await expect(fastHeader).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("Fast Ends", { exact: true })).toHaveCount(0);
+  await fastHeader.click();
   const goalEnd = page.getByText("Fast Ends", { exact: true }).locator("..");
   await expect(goalEnd.getByText("9:00 AM", { exact: true })).toBeVisible();
   await expect(
@@ -1319,6 +1373,7 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   ).toBeVisible();
   await page.clock.setFixedTime(new Date(end));
   await page.reload();
+  await fastHeader.click();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -1333,6 +1388,7 @@ test("weight and fasting goals update accurately at completion, across DST, and 
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.reload();
+  await fastHeader.click();
   await expect(goalEnd.getByText("11:00 AM", { exact: true })).toBeVisible();
   await expect(page.getByText("88%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toHaveCount(0);

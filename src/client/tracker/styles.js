@@ -216,7 +216,15 @@ export const styles = {
   },
   twoColumnForm: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     gap: "1.5rem",
+  },
+  // Date and time pickers need more width than a phone's half-column, so
+  // the pair wraps to one per line when the form is too narrow.
+  dateTimeRow: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+    columnGap: "1.5rem",
+    rowGap: "0.5rem",
   },
 };

@@ -607,7 +607,7 @@ function EntryForm({
           </div>
         </div>
       )}
-      <div style={styles.twoColumnForm}>
+      <div style={styles.dateTimeRow}>
         <div>
           <label style={styles.label}>Date</label>
           <input

@@ -55,7 +55,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             }
             style={styles.editInput}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -172,7 +172,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
           >
             Level: {editData.level} / 5
           </div>
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -257,7 +257,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -340,7 +340,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             }
             style={styles.editInput}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -403,7 +403,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
         </>
       )}
       {item.category === "fasting" && !item.id.startsWith("fast-end") && (
-        <div style={styles.twoColumnForm}>
+        <div style={styles.dateTimeRow}>
           <div>
             <label
               style={{
@@ -442,7 +442,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
         </div>
       )}
       {item.category === "fasting" && !item.id.startsWith("fast-start") && (
-        <div style={styles.twoColumnForm}>
+        <div style={styles.dateTimeRow}>
           <div>
             <label
               style={{
@@ -500,7 +500,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             }
             style={styles.editInput}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -602,7 +602,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             }
             style={styles.editInput}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -693,7 +693,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               </div>
             </div>
           </div>
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -799,7 +799,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             }
             style={styles.editInput}
           />
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
@@ -1019,7 +1019,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               />
             </div>
           </div>
-          <div style={styles.twoColumnForm}>
+          <div style={styles.dateTimeRow}>
             <div>
               <label
                 style={{
