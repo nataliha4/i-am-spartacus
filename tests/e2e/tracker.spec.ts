@@ -1198,7 +1198,9 @@ test("the Fasting card edits a running fast's start time in place", async ({
   await expect(header).toHaveText(/^You're Fasting!/);
   // A bar runs from the fast's start to its goal, with an arrow at "now".
   const progress = fasting.locator("#fasting-progress");
-  await expect(progress).toContainText(/0h \d+m in · 1[56]h \d+m to go/);
+  // The elapsed time is the big number beside the status; no "to go" line.
+  await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(/^0h \d+m$/);
+  await expect(progress).not.toContainText("to go");
   // Stop Fast sits in the card's title row, beside "⏳ Fasting".
   const stop = fasting.getByRole("button", { name: "Stop Fast" });
   const title = fasting.getByText("⏳ Fasting", { exact: true });
@@ -1238,7 +1240,9 @@ test("the Fasting card edits a running fast's start time in place", async ({
     fasting.getByRole("button", { name: "Stop Fast" }),
   ).toBeVisible();
   // At least 4 hours have passed since 8 PM yesterday.
-  await expect(fasting.getByText(/^([4-9]|\d\d)h \d+m$/)).toBeVisible();
+  await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(
+    /^([4-9]|\d\d)h \d+m$/,
+  );
 
   await page.reload();
   await expect(progress.getByText("8:00 PM", { exact: true })).toBeVisible();
@@ -1364,7 +1368,9 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   const arrow = page.getByTestId("fasting-progress-arrow");
   const arrowLeft = () =>
     arrow.evaluate((el) => parseFloat((el as HTMLElement).style.left));
-  await expect(page.locator("#fasting-progress")).toContainText("0h 1m to go");
+  const elapsed = page.getByTestId("fasting-elapsed");
+  await expect(elapsed).toHaveText("15h 59m");
+  await expect(elapsed).toHaveCSS("color", "rgb(51, 51, 51)");
   expect(await arrowLeft()).toBeGreaterThan(99.9);
   expect(await arrowLeft()).toBeLessThan(100);
   await fastHeader.click();
@@ -1389,9 +1395,9 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   ).toBeVisible();
   await page.clock.setFixedTime(new Date(end));
   await page.reload();
-  await expect(page.locator("#fasting-progress")).toContainText(
-    "16h 0m in · 0h 0m over",
-  );
+  await expect(elapsed).toHaveText("16h 0m");
+  await expect(elapsed).toHaveCSS("color", "rgb(39, 174, 96)");
+  await expect(page.locator("#fasting-progress")).not.toContainText("over");
   expect(await arrowLeft()).toBe(100);
   await fastHeader.click();
   await expect(page.getByText("100%", { exact: true })).toBeVisible();

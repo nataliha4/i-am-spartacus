@@ -597,7 +597,7 @@ export default function Dashboard({ model }) {
                   );
                   const barFill = isPastGoal ? "#27ae60" : "#3498db";
                   const barArrow = isPastGoal ? "#1e7e4f" : "#1f6fa8";
-                  const barSummary = `${getElapsedFastLabel()} in · ${remHoursPart}h ${remMinutesPart}m ${isPastGoal ? "over" : "to go"}`;
+
                   return (
                     <div>
                       <div
@@ -631,6 +631,17 @@ export default function Dashboard({ model }) {
                             {fastDetailsOpen ? "⌄" : "›"}
                           </span>
                         </button>
+                        <span
+                          data-testid="fasting-elapsed"
+                          style={{
+                            fontSize: "26px",
+                            fontWeight: "700",
+                            lineHeight: 1.2,
+                            color: isPastGoal ? "#27ae60" : "#333",
+                          }}
+                        >
+                          {getElapsedFastLabel()}
+                        </span>
                       </div>
 
                       <div
@@ -694,15 +705,6 @@ export default function Dashboard({ model }) {
                               borderLeft: `11px solid ${barArrow}`,
                             }}
                           />
-                        </div>
-                        <div
-                          style={{
-                            textAlign: "center",
-                            fontSize: "13px",
-                            color: "#666",
-                          }}
-                        >
-                          {barSummary}
                         </div>
                       </div>
 

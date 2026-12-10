@@ -327,3 +327,8 @@ see the ongoing conversation for what's actively being worked on.
     30m to go" beneath. Blue until the goal, then full and green with
     "… over". The elapsed time moved from the header into that line; the
     eating view is unchanged.
+
+37. **Bigger elapsed time on the Fasting card.** The elapsed time is now a
+    large bold number on the right of "You're Fasting!" (green once the
+    goal is met), and the "… in · … to go / over" line under the bar is
+    gone: the bar and its goal time say how far there is to go.
