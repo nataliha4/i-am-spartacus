@@ -341,3 +341,13 @@ see the ongoing conversation for what's actively being worked on.
     tapping a done item asks "Unmark …?" (Yes, Unmark / Cancel). It works
     on whichever day the ‹ › arrows show. Unmarking leaves the logged dose
     on the Timeline; view-only sharers still can't change anything.
+
+## Add Entry (continued)
+
+39. **"Gym" renamed to "Activity", with a 🤸 icon.** Matches the recurring
+    "Activities" sections: the Add Entry tile (own and shared), its form
+    ("Activity", "Log Activity"), the edit form and the History filter now
+    say Activity, and 🤸 replaces 🏋️‍♀️ everywhere activities appear
+    (Timeline, Plan, Upcoming, recurring lists). Stored data is unchanged.
+    The shared Add Entry's Weight tile now uses ⚖️ like one's own, instead
+    of 🎯 (the Plan icon).

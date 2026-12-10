@@ -505,7 +505,7 @@ function PlanForToday({
       )}
       {planItems.map(({ item, type }) => {
         const isSupp = type === "supplement";
-        const typeIcon = isSupp ? "💊" : "🏋️‍♀️";
+        const typeIcon = isSupp ? "💊" : "🤸";
         const key = isSupp
           ? `recurring-${item.id}`
           : `recurring-gym-${item.id}`;
@@ -883,7 +883,7 @@ export default function SharedPlan({
         isEditor={isEditor}
         items={state.recurringGym}
         category="gym"
-        icon="🏋️"
+        icon="🤸"
         label="Activities"
         placeholder="e.g., Light walk"
         styles={styles}

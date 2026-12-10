@@ -1101,7 +1101,7 @@ export default function Dashboard({ model }) {
             <div style={styles.cardTitle}>🔔 Upcoming</div>
             {upcomingItems.map(({ item, type }) => {
               const isSupp = type === "supplement";
-              const typeIcon = isSupp ? "💊" : "🏋️‍♀️";
+              const typeIcon = isSupp ? "💊" : "🤸";
               const failedKey = isSupp
                 ? `recurring-${item.id}`
                 : `recurring-gym-${item.id}`;

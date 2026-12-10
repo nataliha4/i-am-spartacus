@@ -20,9 +20,9 @@ const ENTRY_CATEGORIES = [
   { category: "symptoms", icon: "🤒", label: "Symptom" },
   { category: "food", icon: "🍎", label: "Food" },
   { category: "supplements", icon: "💊", label: "Pills" },
-  { category: "gym", icon: "🏋️‍♀️", label: "Gym" },
+  { category: "gym", icon: "🤸", label: "Activity" },
   { category: "medical", icon: "⛑️", label: "Visits" },
-  { category: "weight", icon: "🎯", label: "Weight" },
+  { category: "weight", icon: "⚖️", label: "Weight" },
   { category: "vitals", icon: "🩺", label: "Blood Pressure" },
   { category: "sleep", icon: "😴", label: "Sleep" },
 ];
@@ -1176,7 +1176,7 @@ function SharedTimeline({
                 <div id="shared-upcoming-card" style={styles.card}>
                   <div style={styles.cardTitle}>🔔 Upcoming</div>
                   {upcomingItems.map(({ item, type }) => {
-                    const typeIcon = type === "supplement" ? "💊" : "🏋️‍♀️";
+                    const typeIcon = type === "supplement" ? "💊" : "🤸";
                     const [h, m] = item.time.split(":").map(Number);
                     const scheduledMin = h * 60 + m;
                     const diffMin = scheduledMin - nowTotalMin;

@@ -53,7 +53,7 @@ export function historyItems(
   for (const [category, icon, field] of [
     ["supplements", "💊", "name"],
     ["food", "🍎", "note"],
-    ["gym", "🏋️‍♀️", "activity"],
+    ["gym", "🤸", "activity"],
     ["medical", "⛑️", "event"],
   ] as const) {
     for (const entry of (day[category] ?? []) as LegacyEntry[])

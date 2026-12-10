@@ -327,7 +327,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               color: "#666",
             }}
           >
-            Gym activity
+            Activity
           </label>
           <input
             type="text"

@@ -74,7 +74,7 @@ export default function Plan({ model }) {
             <div>
               {planItems.map(({ item, type }) => {
                 const isSupp = type === "supplement";
-                const typeIcon = isSupp ? "💊" : "🏋️‍♀️";
+                const typeIcon = isSupp ? "💊" : "🤸";
                 const done = isSupp
                   ? isRecurringDone(item)
                   : isRecurringGymDone(item);

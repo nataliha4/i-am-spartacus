@@ -1432,7 +1432,7 @@ export default () => {
       items.push({
         id: "gym-" + entry.id,
         time: entry.time && entry.time !== "No time set" ? entry.time : null,
-        icon: "🏋️‍♀️",
+        icon: "🤸",
         label: entry.activity,
         detail: entry.notes || "",
         category: "gym",

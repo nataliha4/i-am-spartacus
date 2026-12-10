@@ -154,8 +154,8 @@ export default function History({ model }) {
                 },
                 {
                   type: "gym",
-                  icon: "🏋️‍♀️",
-                  label: "Gym",
+                  icon: "🤸",
+                  label: "Activity",
                 },
                 {
                   type: "medical",

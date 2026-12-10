@@ -254,9 +254,9 @@ for (const entry of [
   },
   {
     category: "gym",
-    button: "Gym",
+    button: "Activity",
     placeholder: "e.g., Planet Fitness — Chest & Triceps",
-    submit: "Log Gym Activity",
+    submit: "Log Activity",
     field: "activity",
   },
   {

@@ -99,7 +99,7 @@ test("family read-only sharing: add, view, and revoke", async ({
   await expect(viewerPage.getByText("🩺 Blood Pressure Trend")).toBeVisible();
   await expect(viewerPage.getByText("😴 Sleep Duration")).toBeVisible();
   await viewerPage.getByRole("button", { name: "🎯 Plan" }).click();
-  await expect(viewerPage.getByText("🏋️ Recurring Activities")).toBeVisible();
+  await expect(viewerPage.getByText("🤸 Recurring Activities")).toBeVisible();
   await expect(viewerPage.getByText("+ Add Recurring Activities")).toHaveCount(
     0,
   );

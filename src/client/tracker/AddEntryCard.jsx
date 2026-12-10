@@ -79,8 +79,8 @@ export default function AddEntryCard({ model }) {
             },
             {
               type: "gym",
-              icon: "🏋️‍♀️",
-              label: "Gym",
+              icon: "🤸",
+              label: "Activity",
             },
             {
               type: "medical",
@@ -442,7 +442,7 @@ export default function AddEntryCard({ model }) {
           {addEntryType === "gym" && (
             <>
               <div style={styles.formGroup}>
-                <label style={styles.label}>Gym activity</label>
+                <label style={styles.label}>Activity</label>
                 <input
                   type="text"
                   placeholder="e.g., Planet Fitness — Chest & Triceps"
@@ -507,7 +507,7 @@ export default function AddEntryCard({ model }) {
                   }}
                   style={styles.button}
                 >
-                  Log Gym Activity
+                  Log Activity
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}
