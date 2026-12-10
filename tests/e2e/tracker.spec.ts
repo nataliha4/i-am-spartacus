@@ -505,7 +505,15 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   await expect(timeline.getByText("BP: 120/82", { exact: true })).toBeVisible();
 
   await timeline.getByText("BP: 120/82", { exact: true }).click();
+  // Reloading before the delete reaches the server would cancel it.
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") &&
+      response.request().method() === "POST" &&
+      (response.request().postData() ?? "").includes('"action":"delete"'),
+  );
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  expect((await deleted).status()).toBe(200);
   await expect(timeline.getByText("BP: 120/82", { exact: true })).toHaveCount(
     0,
   );
@@ -583,7 +591,15 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   ).toBeVisible();
 
   await timeline.getByText("Sleep: 1.5h", { exact: true }).click();
+  // Reloading before the delete reaches the server would cancel it.
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") &&
+      response.request().method() === "POST" &&
+      (response.request().postData() ?? "").includes('"action":"delete"'),
+  );
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  expect((await deleted).status()).toBe(200);
   await expect(timeline.getByText("Sleep: 1.5h", { exact: true })).toHaveCount(
     0,
   );
