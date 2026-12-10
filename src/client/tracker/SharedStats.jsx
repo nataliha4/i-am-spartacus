@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
+import HistoryRow, { DensitySwitch, useHistoryDensity } from "./HistoryRow";
 import { decimalToHoursMinutes } from "../../shared/units";
 import { historyItems, matchesHistorySearch } from "../../shared/selectors";
 import WeighInSwitch from "./WeighInSwitch";
@@ -34,6 +35,8 @@ export default function SharedStats({
   };
   const [search, setSearch] = useState("");
   const [editingKey, setEditingKey] = useState(null);
+  const [openKey, setOpenKey] = useState(null);
+  const [density, setDensity] = useHistoryDensity();
   const [dateFrom, setDateFrom] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
@@ -497,6 +500,9 @@ export default function SharedStats({
             );
           return (
             <div style={styles.card} id="shared-history-list">
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <DensitySwitch value={density} onChange={setDensity} />
+              </div>
               {groups.map((group) => (
                 <div key={group.date}>
                   <div
@@ -526,62 +532,24 @@ export default function SharedStats({
                         </div>
                       );
                     return (
-                      <div
+                      <HistoryRow
                         key={key}
-                        onClick={
-                          editable ? () => setEditingKey(key) : undefined
+                        item={item}
+                        time={formatTime12h(item.time)}
+                        full={density === "full"}
+                        open={openKey === key}
+                        onToggle={() =>
+                          setOpenKey((open) => (open === key ? null : key))
                         }
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.6rem",
-                          padding: "0.6rem 0",
-                          borderBottom: "1px solid #eee",
-                          cursor: editable ? "pointer" : "default",
-                        }}
-                      >
-                        <div style={{ fontSize: "16px", minWidth: "22px" }}>
-                          {item.icon}
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontSize: "15px",
-                              fontWeight: "600",
-                              color: "#333",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {item.label}
-                          </div>
-                          {item.detail && (
-                            <div
-                              style={{
-                                fontSize: "12px",
-                                color: "#999",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {item.detail}
-                            </div>
-                          )}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "13px",
-                            color: "#666",
-                            fontWeight: "600",
-                            whiteSpace: "nowrap",
-                            flexShrink: 0,
-                          }}
-                        >
-                          {formatTime12h(item.time)}
-                        </div>
-                      </div>
+                        onEdit={
+                          editable
+                            ? () => {
+                                setOpenKey(null);
+                                setEditingKey(key);
+                              }
+                            : undefined
+                        }
+                      />
                     );
                   })}
                 </div>

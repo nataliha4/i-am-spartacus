@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { localDate, scheduledOn } from "../../shared/model";
+import HistoryRow, { DensitySwitch, useHistoryDensity } from "./HistoryRow";
 import EntryEditPanel from "./EntryEditPanel";
 import WeighInSwitch from "./WeighInSwitch";
 import { weighInEmptyMessage } from "./weightChart";
@@ -40,6 +41,8 @@ export default function History({ model }) {
   } = model;
   const [search, setSearch] = useState("");
   const [editingKey, setEditingKey] = useState(null);
+  const [openKey, setOpenKey] = useState(null);
+  const [density, setDensity] = useHistoryDensity();
   return (
     <div style={styles.content}>
       <div
@@ -333,6 +336,9 @@ export default function History({ model }) {
           }
           return (
             <div style={styles.card}>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <DensitySwitch value={density} onChange={setDensity} />
+              </div>
               {dayGroups.map((group) => (
                 <div key={group.date}>
                   <div
@@ -373,77 +379,29 @@ export default function History({ model }) {
                         </div>
                       );
                     return (
-                      <div
+                      <HistoryRow
                         key={key}
-                        onClick={() => {
-                          if (!original) return;
-                          startEdit(item.category, original, group.date);
-                          // startEdit defaults the Date field to the viewed
-                          // day; keep the entry on its own day unless changed.
-                          setEditDate(group.date);
-                          setEditingKey(key);
-                        }}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.6rem",
-                          padding: "0.6rem 0",
-                          borderBottom: "1px solid #eee",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <div
-                          style={{
-                            fontSize: "16px",
-                            minWidth: "22px",
-                          }}
-                        >
-                          {item.icon}
-                        </div>
-                        <div
-                          style={{
-                            flex: 1,
-                            minWidth: 0,
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontSize: "15px",
-                              fontWeight: "600",
-                              color: "#333",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {item.label}
-                          </div>
-                          {item.detail && (
-                            <div
-                              style={{
-                                fontSize: "12px",
-                                color: "#999",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
-                              {item.detail}
-                            </div>
-                          )}
-                        </div>
-                        <div
-                          style={{
-                            fontSize: "13px",
-                            color: "#666",
-                            fontWeight: "600",
-                            whiteSpace: "nowrap",
-                            flexShrink: 0,
-                          }}
-                        >
-                          {formatTime12h(item.time)}
-                        </div>
-                      </div>
+                        item={item}
+                        time={formatTime12h(item.time)}
+                        full={density === "full"}
+                        open={openKey === key}
+                        onToggle={() =>
+                          setOpenKey((open) => (open === key ? null : key))
+                        }
+                        onEdit={
+                          original
+                            ? () => {
+                                startEdit(item.category, original, group.date);
+                                // startEdit defaults the Date field to the
+                                // viewed day; keep the entry on its own day
+                                // unless changed.
+                                setEditDate(group.date);
+                                setOpenKey(null);
+                                setEditingKey(key);
+                              }
+                            : undefined
+                        }
+                      />
                     );
                   })}
                 </div>

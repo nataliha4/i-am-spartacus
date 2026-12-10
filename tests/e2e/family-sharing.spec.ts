@@ -781,6 +781,7 @@ test("an editor can search the owner's History list and edit an entry in place",
   await expect(list.getByText("Tomato soup", { exact: true })).toHaveCount(0);
 
   await list.getByText("Buttered toast", { exact: true }).click();
+  await list.getByRole("button", { name: "✏️ Edit" }).click();
   await list
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
     .fill("Buttered rye toast");

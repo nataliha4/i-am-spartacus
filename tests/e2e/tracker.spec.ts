@@ -1012,7 +1012,10 @@ test("History list: search by name, and edit an older entry in place without lea
     0,
   );
 
+  // Tapping an entry opens it; ✏️ Edit then opens the editor in place.
   await page.getByText("Oatmeal with berries", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await page.getByRole("button", { name: "✏️ Edit" }).click();
   await page.locator("textarea").first().fill("Oatmeal with blueberries");
   await page.getByRole("button", { name: "Save", exact: true }).click();
 
@@ -1032,6 +1035,61 @@ test("History list: search by name, and edit an older entry in place without lea
     ),
   ).toMatchObject({ date: yesterday });
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("History list shows entries compact or in full, and one entry can be opened to read it all", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, await createAccount());
+  const long =
+    "Oat milk cappuccino, sourdough bread with olive oil and za'atar, two boiled eggs";
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page
+    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
+    .fill(long);
+  await page.getByRole("button", { name: "Log Food" }).click();
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /List/ }).click();
+
+  const label = page.getByText(long, { exact: true });
+  const cutOff = () =>
+    label.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  const compact = page.getByRole("button", { name: "Compact" });
+  const full = page.getByRole("button", { name: "Full" });
+  const edit = page.getByRole("button", { name: "✏️ Edit" });
+
+  // Compact by default: one line, cut off, no Edit link.
+  await expect(compact).toHaveAttribute("aria-pressed", "true");
+  expect(await cutOff()).toBe(true);
+  await expect(edit).toHaveCount(0);
+
+  // Tapping one entry shows it all, with an Edit link but no editor.
+  await label.click();
+  expect(await cutOff()).toBe(false);
+  await expect(label).toHaveCSS("white-space", "pre-line");
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await label.click();
+  expect(await cutOff()).toBe(true);
+  await expect(edit).toHaveCount(0);
+
+  // Full wraps every entry without Edit links, and is remembered.
+  await full.click();
+  expect(await cutOff()).toBe(false);
+  await expect(edit).toHaveCount(0);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /List/ }).click();
+  await expect(full).toHaveAttribute("aria-pressed", "true");
+  expect(await cutOff()).toBe(false);
+  await compact.click();
+  expect(await cutOff()).toBe(true);
 });
 
 test("Weight Trend switches between mornings, evenings and both, and remembers the pick", async ({

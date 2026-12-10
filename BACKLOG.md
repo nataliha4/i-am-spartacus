@@ -351,3 +351,16 @@ see the ongoing conversation for what's actively being worked on.
     (Timeline, Plan, Upcoming, recurring lists). Stored data is unchanged.
     The shared Add Entry's Weight tile now uses ⚖️ like one's own, instead
     of 🎯 (the Plan icon).
+
+## History (continued)
+
+40. **Compact or Full History list, and open one entry to read it.** A
+    Compact / Full switch above the List view (remembered on the device):
+    Compact keeps one cut-off line per entry; Full wraps every entry's text
+    and notes, e.g. for a screenshot. Tapping an entry opens it in place
+    with its full text and a ✏️ Edit link (tap again to close); editing now
+    goes through that link. Same on a shared History.
+
+41. **Flaky request-body unit test.** Its timer could feed data into a
+    fake request after the server had already cancelled it, throwing about
+    one full unit run in ten. Late data is now dropped in the test.
