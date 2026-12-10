@@ -19,7 +19,15 @@ function pending() {
   return {
     request,
     abort,
-    push: () => controller.enqueue(new Uint8Array([123])),
+    // A timer may still drip after the reader has cancelled the stream;
+    // enqueueing then throws, so late drips are simply dropped.
+    push: () => {
+      try {
+        controller.enqueue(new Uint8Array([123]));
+      } catch {
+        // Stream already cancelled or closed.
+      }
+    },
     close: () => controller.close(),
     cancelled: () => cancelled,
   };
