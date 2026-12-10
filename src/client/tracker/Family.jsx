@@ -765,16 +765,20 @@ function SharedTimeline({
   const isEditor = owner.role === "editor";
   const weightUnit = state?.appSettings.weightUnit || "kg";
 
+  // Raw rows are kept so a done/skipped mark can be found and removed.
+  const [rows, setRows] = useState([]);
   const refetch = () =>
-    api(`/shared/${owner.userId}/state`).then(({ rows }) =>
+    api(`/shared/${owner.userId}/state`).then(({ rows }) => {
+      setRows(rows);
       setState((previous) =>
         project(rows, previous ? previous.appSettings.timezone : "UTC"),
-      ),
-    );
+      );
+    });
 
   useEffect(() => {
     api(`/shared/${owner.userId}/state`)
       .then(({ rows }) => {
+        setRows(rows);
         const projected = project(rows, "UTC");
         setState(projected);
         setDate(localDate(Date.now(), projected.appSettings.timezone));
@@ -936,6 +940,63 @@ function SharedTimeline({
       setActionError(
         error instanceof ApiError ? error.message : "Unable to save",
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Undoes a skip ("failed") or a done tick on the owner's Plan for a day.
+  // A logged dose stays on the Timeline; only the checklist mark goes.
+  async function clearPlanMark(item, type, day, mark) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const key =
+        type === "supplement"
+          ? `recurring-${item.id}`
+          : `recurring-gym-${item.id}`;
+      const other = mark === "done" ? "failed" : "done";
+      const operations = rows
+        .filter(
+          (row) =>
+            row.kind === "checklist" &&
+            row.date === day &&
+            row.data?.key === key &&
+            row.data?.[mark],
+        )
+        .map((row) =>
+          row.data[other]
+            ? {
+                action: "put",
+                row: {
+                  id: row.id,
+                  kind: row.kind,
+                  date: row.date,
+                  category: row.category,
+                  revision: row.revision,
+                  data: { ...row.data, [mark]: false },
+                },
+              }
+            : {
+                action: "delete",
+                kind: "checklist",
+                id: row.id,
+                revision: row.revision,
+              },
+        );
+      if (operations.length > 0)
+        await api(
+          `/shared/${owner.userId}/commit`,
+          { operations },
+          crypto.randomUUID(),
+        );
+      await refetch();
+      return true;
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
+      );
+      return false;
     } finally {
       setBusy(false);
     }
@@ -1335,6 +1396,7 @@ function SharedTimeline({
               formatDateLocal={formatDateLocal}
               confirmUpcomingDone={confirmUpcomingDone}
               markUpcomingSkipped={markUpcomingSkipped}
+              clearPlanMark={clearPlanMark}
             />
           )}
 

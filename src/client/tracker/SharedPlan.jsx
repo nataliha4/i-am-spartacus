@@ -383,8 +383,10 @@ function PlanForToday({
   formatDateLocal,
   confirmUpcomingDone,
   markUpcomingSkipped,
+  clearPlanMark,
 }) {
   const [confirmingId, setConfirmingId] = useState(null);
+  const [confirmingUnmarkId, setConfirmingUnmarkId] = useState(null);
   const [confirmTime, setConfirmTime] = useState("");
   const [confirmNotes, setConfirmNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -407,6 +409,7 @@ function PlanForToday({
     const d = parseLocalDate(date);
     d.setDate(d.getDate() + days);
     setConfirmingId(null);
+    setConfirmingUnmarkId(null);
     setDate(formatDateLocal(d));
   };
   const dayLabel = (options) =>
@@ -612,10 +615,79 @@ function PlanForToday({
             </div>
           );
         }
+        if (isEditor && done && confirmingUnmarkId === item.id) {
+          return (
+            <div
+              key={item.id}
+              style={{
+                padding: "1rem 1.25rem",
+                backgroundColor: "#fff",
+                border: "2px solid #e74c3c",
+                borderRadius: "8px",
+                marginBottom: "0.75rem",
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: "600",
+                  fontSize: "17px",
+                  marginBottom: "0.5rem",
+                }}
+              >
+                Unmark {typeIcon} {item.name}?
+              </div>
+              <div
+                style={{
+                  fontSize: "14px",
+                  color: "#666",
+                  marginBottom: "0.75rem",
+                }}
+              >
+                This won't remove it from the Timeline log — you can delete that
+                entry separately if needed.
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      if (await clearPlanMark(item, type, date, "done"))
+                        setConfirmingUnmarkId(null);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                  style={styles.deleteButton}
+                >
+                  Yes, Unmark
+                </button>
+                <button
+                  onClick={() => setConfirmingUnmarkId(null)}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        }
         if (failed) {
           return (
             <div
               key={item.id}
+              onClick={
+                isEditor && !busy
+                  ? async () => {
+                      setBusy(true);
+                      try {
+                        await clearPlanMark(item, type, date, "failed");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }
+                  : undefined
+              }
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -625,6 +697,7 @@ function PlanForToday({
                 border: "2px solid #e74c3c",
                 borderRadius: "8px",
                 marginBottom: "0.75rem",
+                cursor: isEditor ? "pointer" : "default",
               }}
             >
               <div
@@ -675,16 +748,22 @@ function PlanForToday({
           <div
             key={item.id}
             onClick={
-              isEditor && !done
+              isEditor && done
                 ? () => {
-                    setConfirmingId(item.id);
-                    setConfirmTime(
-                      isToday || !item.time
-                        ? localTime(Date.now(), state.appSettings.timezone)
-                        : item.time,
-                    );
+                    setConfirmingId(null);
+                    setConfirmingUnmarkId(item.id);
                   }
-                : undefined
+                : isEditor
+                  ? () => {
+                      setConfirmingUnmarkId(null);
+                      setConfirmingId(item.id);
+                      setConfirmTime(
+                        isToday || !item.time
+                          ? localTime(Date.now(), state.appSettings.timezone)
+                          : item.time,
+                      );
+                    }
+                  : undefined
             }
             style={{
               display: "flex",
@@ -695,7 +774,7 @@ function PlanForToday({
               border: `2px solid ${done ? "#27ae60" : "#e0e0e0"}`,
               borderRadius: "8px",
               marginBottom: "0.75rem",
-              cursor: isEditor && !done ? "pointer" : "default",
+              cursor: isEditor ? "pointer" : "default",
             }}
           >
             <div
@@ -767,6 +846,7 @@ export default function SharedPlan({
   formatDateLocal,
   confirmUpcomingDone,
   markUpcomingSkipped,
+  clearPlanMark,
 }) {
   const isEditor = owner.role === "editor";
   return (
@@ -784,6 +864,7 @@ export default function SharedPlan({
         formatDateLocal={formatDateLocal}
         confirmUpcomingDone={confirmUpcomingDone}
         markUpcomingSkipped={markUpcomingSkipped}
+        clearPlanMark={clearPlanMark}
       />
       <ScheduleSection
         ownerUserId={owner.userId}

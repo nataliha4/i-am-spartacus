@@ -919,3 +919,103 @@ test("an editor can catch up yesterday's plan on a shared Timeline, saved to yes
 
   await editorContext.close();
 });
+
+test("an editor can un-skip and unmark the owner's Plan items, on any day", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: ["Magnesium", "Levadopa"].map((name, i) => ({
+        action: "put",
+        row: {
+          id: crypto.randomUUID(),
+          kind: "schedule",
+          date: null,
+          category: "supplements",
+          revision: 0,
+          data: { name, time: i ? "21:00" : "20:00", frequency: "daily" },
+        },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("plan-undo").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const plan = editorPage.locator("#shared-plan-for-today");
+  const magnesium = plan.getByText("Magnesium", { exact: true });
+  const levadopa = plan.getByText("Levadopa", { exact: true });
+
+  // Skip, then tap the skipped row to undo it.
+  await magnesium.click();
+  await editorPage.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(plan.getByText("Skipped", { exact: true })).toBeVisible();
+  await magnesium.click();
+  await expect(plan.getByText("Skipped", { exact: true })).toHaveCount(0);
+  await expect(magnesium).not.toHaveCSS("text-decoration-line", "line-through");
+
+  // Confirm, then tap the done row: Cancel keeps it, Yes, Unmark clears it.
+  await levadopa.click();
+  await plan.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(levadopa).toHaveCSS("text-decoration-line", "line-through");
+  await levadopa.click();
+  await expect(plan.getByText("Unmark 💊 Levadopa?")).toBeVisible();
+  await plan.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(levadopa).toHaveCSS("text-decoration-line", "line-through");
+  await levadopa.click();
+  await plan.getByRole("button", { name: "Yes, Unmark", exact: true }).click();
+  await expect(plan.getByText("Unmark 💊 Levadopa?")).toHaveCount(0);
+  await expect(levadopa).not.toHaveCSS("text-decoration-line", "line-through");
+
+  // The same works on an earlier day picked with the arrows.
+  await plan.getByRole("button", { name: "Previous day" }).click();
+  await magnesium.click();
+  await editorPage.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(plan.getByText("Skipped", { exact: true })).toBeVisible();
+  await magnesium.click();
+  await expect(plan.getByText("Skipped", { exact: true })).toHaveCount(0);
+
+  // No checklist marks remain; the dose logged by Confirm stays.
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([]);
+  expect(
+    snapshot.rows.filter(
+      (row: { kind: string; category: string }) =>
+        row.kind === "entry" && row.category === "supplements",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({ name: "Levadopa" }),
+    }),
+  ]);
+
+  await editorContext.close();
+});

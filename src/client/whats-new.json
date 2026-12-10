@@ -1,5 +1,9 @@
 [
   {
+    "id": 10,
+    "text": "Dad's Plan: tap a skipped item to un-skip it, or a done item to unmark it"
+  },
+  {
     "id": 9,
     "text": "Fasting card: the elapsed time is big beside \"You're Fasting!\", over a moving bar from start to goal"
   },

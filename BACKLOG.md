@@ -332,3 +332,12 @@ see the ongoing conversation for what's actively being worked on.
     large bold number on the right of "You're Fasting!" (green once the
     goal is met), and the "… in · … to go / over" line under the bar is
     gone: the bar and its goal time say how far there is to go.
+
+## Shared Timeline (continued 4)
+
+38. **Un-skip and unmark on a shared Plan.** Done and skipped items on
+    someone else's shared Plan couldn't be tapped. Now, for editors, as on
+    one's own Plan: tapping a skipped item un-skips it straight away, and
+    tapping a done item asks "Unmark …?" (Yes, Unmark / Cancel). It works
+    on whichever day the ‹ › arrows show. Unmarking leaves the logged dose
+    on the Timeline; view-only sharers still can't change anything.
