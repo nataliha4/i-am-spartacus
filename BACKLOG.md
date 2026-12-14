@@ -364,3 +364,13 @@ see the ongoing conversation for what's actively being worked on.
 41. **Flaky request-body unit test.** Its timer could feed data into a
     fake request after the server had already cancelled it, throwing about
     one full unit run in ten. Late data is now dropped in the test.
+
+## Fasting (continued 3)
+
+42. **"Edit end time" on the eating view of the Fasting card.** Mirrors
+    "Edit start time" during a fast: under the eating bar, it opens the
+    last fast's end date and time in the card (Start Now hides meanwhile),
+    with Save and Cancel. It won't accept a time in the future or before
+    the fast started. Saving updates the fast, so "Last fast …h" and the
+    bar recalculate. Shares the Day Timeline "Fast ended" row's save;
+    opening either closes the other.

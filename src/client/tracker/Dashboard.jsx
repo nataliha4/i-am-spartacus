@@ -1,6 +1,6 @@
 import { latestByTime } from "../../shared/selectors";
 import { formatWeight, toKg, weightInputValue } from "../../shared/units";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
 export default function Dashboard({ model }) {
   const {
@@ -65,9 +65,53 @@ export default function Dashboard({ model }) {
     setEditActiveFastDate,
     saveActiveFastStartTime,
     setTimelineEditingKey,
+    timelineEditingKey,
+    editingCategory,
+    editingId,
+    editData,
+    startEdit,
+    cancelEdit,
+    setEditFastEnd,
+    saveEdit,
   } = model;
   // The running fast's stats stay folded away until the header is tapped.
   const [fastDetailsOpen, setFastDetailsOpen] = useState(false);
+  // "Edit end time" on the eating view corrects when the last fast ended,
+  // through the same edit state as the Day Timeline's "Fast ended" row.
+  const lastFast = (todayData.fasting ?? [])
+    .slice()
+    .sort((a, b) => b.endTimestampMs - a.endTimestampMs)[0];
+  const [editingFastEnd, setEditingFastEnd] = useState(false);
+  const [fastEndError, setFastEndError] = useState("");
+  const fastEndEditing =
+    editingFastEnd &&
+    timelineEditingKey === null &&
+    editingCategory === "fasting" &&
+    Boolean(lastFast) &&
+    editingId === lastFast.id;
+  useEffect(() => {
+    // Another editor took over (or the fast moved days): close this one.
+    if (editingFastEnd && !fastEndEditing) setEditingFastEnd(false);
+  }, [editingFastEnd, fastEndEditing]);
+  const saveFastEnd = async () => {
+    const end = Number(editData.endTimestampMs);
+    if (!editData.endDate || !editData.end || !Number.isFinite(end)) {
+      setFastEndError("Enter the date and time the fast ended.");
+      return;
+    }
+    if (end > Date.now()) {
+      setFastEndError("The end time can't be in the future.");
+      return;
+    }
+    if (end <= Number(editData.startTimestampMs)) {
+      setFastEndError(
+        `The fast started at ${formatTime12h(editData.start)}; it has to end after that.`,
+      );
+      return;
+    }
+    setFastEndError("");
+    if (await saveEdit("fasting", { stay: true })) setEditingFastEnd(false);
+  };
   const weightDateWarning = !isViewingToday && (
     <div
       style={{
@@ -884,21 +928,23 @@ export default function Dashboard({ model }) {
                       >
                         🍽️ You're Eating!
                       </span>
-                      <button
-                        onClick={startFast}
-                        style={{
-                          backgroundColor: urgencyColor,
-                          color: "#fff",
-                          border: "none",
-                          borderRadius: "8px",
-                          padding: "0.75rem 1.5rem",
-                          fontSize: "16px",
-                          fontWeight: "700",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Start Now
-                      </button>
+                      {!fastEndEditing && (
+                        <button
+                          onClick={startFast}
+                          style={{
+                            backgroundColor: urgencyColor,
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "8px",
+                            padding: "0.75rem 1.5rem",
+                            fontSize: "16px",
+                            fontWeight: "700",
+                            cursor: "pointer",
+                          }}
+                        >
+                          Start Now
+                        </button>
+                      )}
                     </div>
                   );
                 })()}
@@ -907,6 +953,80 @@ export default function Dashboard({ model }) {
                   ? (() => {
                       const progress = getEatingWindowStatus();
                       if (!progress) return null;
+                      if (fastEndEditing)
+                        return (
+                          <div
+                            style={{
+                              padding: "1rem 1.25rem",
+                              backgroundColor: "#fff",
+                              border: "2px solid #333",
+                              borderRadius: "8px",
+                            }}
+                          >
+                            <label style={{ fontSize: "13px", color: "#666" }}>
+                              Actual fast end date
+                              <input
+                                type="date"
+                                value={editData.endDate}
+                                max={getTodayDateKey()}
+                                onChange={(e) =>
+                                  setEditFastEnd(e.target.value, editData.end)
+                                }
+                                style={styles.editInput}
+                              />
+                            </label>
+                            <label style={{ fontSize: "13px", color: "#666" }}>
+                              Actual fast end time
+                              <input
+                                type="time"
+                                value={editData.end}
+                                onChange={(e) =>
+                                  setEditFastEnd(
+                                    editData.endDate,
+                                    e.target.value,
+                                  )
+                                }
+                                style={styles.editInput}
+                              />
+                            </label>
+                            {fastEndError && (
+                              <div
+                                role="alert"
+                                style={{
+                                  fontSize: "13px",
+                                  marginBottom: "0.5rem",
+                                }}
+                              >
+                                {fastEndError}
+                              </div>
+                            )}
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "0.5rem",
+                                marginTop: "0.5rem",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <button
+                                onClick={saveFastEnd}
+                                style={styles.saveButton}
+                              >
+                                Save
+                              </button>
+                              <button
+                                onClick={() => {
+                                  cancelEdit();
+                                  setFastEndError("");
+                                  setEditingFastEnd(false);
+                                }}
+                                style={styles.cancelButton}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        );
                       const next = getNextFastPrediction();
                       const urgencyColors = {
                         gray: "#999",
@@ -986,6 +1106,30 @@ export default function Dashboard({ model }) {
                             }}
                           >
                             {summary}
+                          </div>
+                          <div
+                            style={{ textAlign: "center", marginTop: "0.5rem" }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTimelineEditingKey(null);
+                                startEdit("fasting", lastFast);
+                                setFastEndError("");
+                                setEditingFastEnd(true);
+                              }}
+                              style={{
+                                background: "none",
+                                border: "none",
+                                padding: "0.25rem 0.5rem",
+                                color: "#666",
+                                fontWeight: "600",
+                                fontSize: "13px",
+                                cursor: "pointer",
+                              }}
+                            >
+                              Edit end time
+                            </button>
                           </div>
                         </div>
                       );

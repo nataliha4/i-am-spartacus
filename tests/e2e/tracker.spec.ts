@@ -1380,6 +1380,108 @@ test("the Weight card moves down once today's weigh-in is logged or skipped", as
   expect(await comesBefore(weightCard, completion)).toBe(true);
 });
 
+test("the eating view of the Fasting card edits when the last fast ended", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const start = Date.parse("2026-03-09T20:00:00Z");
+  const end = Date.parse("2026-03-10T12:00:00Z");
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          kind: "settings",
+          date: null,
+          category: null,
+          data: {
+            targetWeight: "",
+            fastingGoalHours: 16,
+            fastingStartTime: "20:00",
+            timezone: "UTC",
+          },
+        },
+        {
+          // A finished fast lives on the day it ended.
+          kind: "fast",
+          date: "2026-03-10",
+          category: null,
+          data: {
+            startTimestampMs: start,
+            endTimestampMs: end,
+            timezone: "UTC",
+          },
+        },
+      ].map((row) => ({
+        action: "put",
+        row: { ...row, id: crypto.randomUUID(), revision: 0 },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.clock.setFixedTime(new Date("2026-03-10T15:00:00Z"));
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+  const fasting = page.locator("#fasting-card");
+  const startNow = fasting.getByRole("button", { name: "Start Now" });
+  await expect(fasting.getByText("Last fast 16h")).toBeVisible();
+  await expect(fasting.getByText("12:00 PM", { exact: true })).toBeVisible();
+
+  await fasting.getByRole("button", { name: "Edit end time" }).click();
+  await expect(startNow).toHaveCount(0);
+  const date = fasting.getByLabel("Actual fast end date");
+  const time = fasting.getByLabel("Actual fast end time");
+  await expect(date).toHaveValue("2026-03-10");
+  await expect(time).toHaveValue("12:00");
+
+  // Neither in the future nor before the fast started.
+  await time.fill("16:00");
+  await fasting.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(fasting.getByRole("alert")).toHaveText(
+    "The end time can't be in the future.",
+  );
+  await date.fill("2026-03-09");
+  await time.fill("19:00");
+  await fasting.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(fasting.getByRole("alert")).toContainText(
+    "it has to end after that",
+  );
+
+  // Cancel leaves it alone.
+  await fasting.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(startNow).toBeVisible();
+  await expect(fasting.getByText("Last fast 16h")).toBeVisible();
+
+  await fasting.getByRole("button", { name: "Edit end time" }).click();
+  await time.fill("13:30");
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") &&
+      response.request().method() === "POST",
+  );
+  await fasting.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(fasting.getByText("Last fast 17.5h")).toBeVisible();
+  await expect(fasting.getByText("1:30 PM", { exact: true })).toBeVisible();
+  await expect(startNow).toBeVisible();
+
+  await page.reload();
+  await expect(fasting.getByText("Last fast 17.5h")).toBeVisible();
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "fast"),
+  ).toMatchObject({
+    data: {
+      startTimestampMs: start,
+      endTimestampMs: Date.parse("2026-03-10T13:30:00Z"),
+    },
+  });
+});
+
 test("weight and fasting goals update accurately at completion, across DST, and after reload", async ({
   page,
 }) => {
