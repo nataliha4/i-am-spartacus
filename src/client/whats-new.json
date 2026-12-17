@@ -1,5 +1,9 @@
 [
   {
+    "id": 14,
+    "text": "Fasting card is shorter: \"You're Fasting!\" / \"You're Eating!\" is the title next to Stop Fast / Start Fast; tap it for details"
+  },
+  {
     "id": 13,
     "text": "Fasting card: \"Edit end time\" while you're eating, to fix when your last fast ended"
   },

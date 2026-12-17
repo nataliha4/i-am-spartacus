@@ -374,3 +374,11 @@ see the ongoing conversation for what's actively being worked on.
     the fast started. Saving updates the fast, so "Last fast …h" and the
     bar recalculate. Shares the Day Timeline "Fast ended" row's save;
     opening either closes the other.
+
+43. **Status as the Fasting card's title, details folded in both views.**
+    "⏳ Fasting" is gone: the title is the status, "⏳ You're Fasting!" or
+    "🍽️ You're Eating!", with Stop Fast / Start Fast (renamed from Start
+    Now) on the right. Fasting shows the big elapsed time between the start
+    and goal times above the bar. Eating shows just the bar; tapping the
+    title opens "… in · … to go", "Last fast …h" and Edit end time. With no
+    fast logged today, the eating view is unchanged apart from the title.

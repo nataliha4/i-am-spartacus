@@ -76,6 +76,7 @@ export default function Dashboard({ model }) {
   } = model;
   // The running fast's stats stay folded away until the header is tapped.
   const [fastDetailsOpen, setFastDetailsOpen] = useState(false);
+  const [eatDetailsOpen, setEatDetailsOpen] = useState(false);
   // "Edit end time" on the eating view corrects when the last fast ended,
   // through the same edit state as the Day Timeline's "Fast ended" row.
   const lastFast = (todayData.fasting ?? [])
@@ -519,32 +520,109 @@ export default function Dashboard({ model }) {
     >
       {!appSettings.hideFastingCard && (
         <div id="fasting-card" style={styles.card}>
-          <div style={styles.cardTitle}>
-            <span>⏳ Fasting</span>
-            {activeFast && !editingActiveFastStart && (
+          {(() => {
+            // The card's title is the current status; tapping it folds the
+            // details in or out, and the one action sits beside it.
+            const titleButton = (open, toggle, color, label) => (
               <button
-                onClick={stopFast}
+                type="button"
+                aria-expanded={open}
+                onClick={toggle}
                 style={{
-                  backgroundColor: getFastTargetEnd(
-                    activeFast.startTimestampMs,
-                    activeFast.timezone,
-                  ).goalMet
-                    ? "#27ae60"
-                    : "#3498db",
-                  color: "#fff",
+                  background: "none",
                   border: "none",
-                  borderRadius: "8px",
-                  padding: "0.5rem 1.1rem",
-                  fontSize: "15px",
-                  fontWeight: "700",
-                  letterSpacing: "normal",
+                  padding: 0,
                   cursor: "pointer",
+                  textAlign: "left",
+                  fontFamily: "inherit",
+                  fontSize: "19px",
+                  fontWeight: "700",
+                  letterSpacing: "-0.3px",
+                  whiteSpace: "nowrap",
+                  color,
                 }}
               >
-                Stop Fast
+                <span>{label}</span>{" "}
+                <span aria-hidden="true" style={{ color: "#999" }}>
+                  {open ? "⌄" : "›"}
+                </span>
               </button>
-            )}
-          </div>
+            );
+            const actionStyle = (backgroundColor) => ({
+              backgroundColor,
+              color: "#fff",
+              border: "none",
+              borderRadius: "8px",
+              padding: "0.5rem 1rem",
+              fontSize: "15px",
+              fontWeight: "700",
+              letterSpacing: "normal",
+              whiteSpace: "nowrap",
+              flexShrink: 0,
+              cursor: "pointer",
+            });
+            const urgencyColors = {
+              gray: "#999",
+              green: "#27ae60",
+              yellow: "#f39c12",
+              red: "#e74c3c",
+            };
+            return (
+              <div style={{ ...styles.cardTitle, gap: "0.5rem" }}>
+                {activeFast ? (
+                  titleButton(
+                    fastDetailsOpen,
+                    () => setFastDetailsOpen((open) => !open),
+                    "#3498db",
+                    "⏳ You're Fasting!",
+                  )
+                ) : fastingStatus ? (
+                  titleButton(
+                    eatDetailsOpen,
+                    () => setEatDetailsOpen((open) => !open),
+                    "#27ae60",
+                    "🍽️ You're Eating!",
+                  )
+                ) : (
+                  <span
+                    style={{
+                      fontSize: "19px",
+                      whiteSpace: "nowrap",
+                      color: "#27ae60",
+                    }}
+                  >
+                    🍽️ You're Eating!
+                  </span>
+                )}
+                {activeFast
+                  ? !editingActiveFastStart && (
+                      <button
+                        onClick={stopFast}
+                        style={actionStyle(
+                          getFastTargetEnd(
+                            activeFast.startTimestampMs,
+                            activeFast.timezone,
+                          ).goalMet
+                            ? "#27ae60"
+                            : "#3498db",
+                        )}
+                      >
+                        Stop Fast
+                      </button>
+                    )
+                  : !fastEndEditing && (
+                      <button
+                        onClick={startFast}
+                        style={actionStyle(
+                          urgencyColors[getNextFastPrediction().urgency],
+                        )}
+                      >
+                        Start Fast
+                      </button>
+                    )}
+              </div>
+            );
+          })()}
           <div
             style={{
               fontSize: "16px",
@@ -645,50 +723,6 @@ export default function Dashboard({ model }) {
                   return (
                     <div>
                       <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          flexWrap: "wrap",
-                          gap: "0.75rem",
-                          marginBottom: "0.75rem",
-                        }}
-                      >
-                        <button
-                          type="button"
-                          aria-expanded={fastDetailsOpen}
-                          onClick={() => setFastDetailsOpen((open) => !open)}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            padding: 0,
-                            cursor: "pointer",
-                            textAlign: "left",
-                            fontFamily: "inherit",
-                            fontSize: "19px",
-                            fontWeight: "700",
-                            color: "#3498db",
-                          }}
-                        >
-                          You're Fasting!{" "}
-                          <span aria-hidden="true" style={{ color: "#999" }}>
-                            {fastDetailsOpen ? "⌄" : "›"}
-                          </span>
-                        </button>
-                        <span
-                          data-testid="fasting-elapsed"
-                          style={{
-                            fontSize: "26px",
-                            fontWeight: "700",
-                            lineHeight: 1.2,
-                            color: isPastGoal ? "#27ae60" : "#333",
-                          }}
-                        >
-                          {getElapsedFastLabel()}
-                        </span>
-                      </div>
-
-                      <div
                         id="fasting-progress"
                         style={{
                           marginBottom: fastDetailsOpen ? "1.25rem" : 0,
@@ -698,12 +732,24 @@ export default function Dashboard({ model }) {
                           style={{
                             display: "flex",
                             justifyContent: "space-between",
+                            alignItems: "baseline",
                             fontSize: "11px",
                             color: "#999",
                             marginBottom: "4px",
                           }}
                         >
                           <span>{formatTime12h(activeFast.startTime)}</span>
+                          <span
+                            data-testid="fasting-elapsed"
+                            style={{
+                              fontSize: "26px",
+                              fontWeight: "700",
+                              lineHeight: 1.2,
+                              color: isPastGoal ? "#27ae60" : "#333",
+                            }}
+                          >
+                            {getElapsedFastLabel()}
+                          </span>
                           <span>{formatTime12h(target.time)} →</span>
                         </div>
                         <div
@@ -887,68 +933,6 @@ export default function Dashboard({ model }) {
               )
             ) : (
               <div>
-                {fastingStatus && (
-                  <div
-                    style={{
-                      textAlign: "right",
-                      fontSize: "12px",
-                      color: "#999",
-                      marginBottom: "0.25rem",
-                    }}
-                  >
-                    Last fast {fastingStatus.hours}h
-                  </div>
-                )}
-                {(() => {
-                  const next = getNextFastPrediction();
-                  const urgencyColors = {
-                    gray: "#999",
-                    green: "#27ae60",
-                    yellow: "#f39c12",
-                    red: "#e74c3c",
-                  };
-                  const urgencyColor = urgencyColors[next.urgency];
-                  return (
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: "0.75rem",
-                        marginBottom: "0.5rem",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: "19px",
-                          fontWeight: "700",
-                          color: "#27ae60",
-                        }}
-                      >
-                        🍽️ You're Eating!
-                      </span>
-                      {!fastEndEditing && (
-                        <button
-                          onClick={startFast}
-                          style={{
-                            backgroundColor: urgencyColor,
-                            color: "#fff",
-                            border: "none",
-                            borderRadius: "8px",
-                            padding: "0.75rem 1.5rem",
-                            fontSize: "16px",
-                            fontWeight: "700",
-                            cursor: "pointer",
-                          }}
-                        >
-                          Start Now
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-
                 {fastingStatus
                   ? (() => {
                       const progress = getEatingWindowStatus();
@@ -1059,7 +1043,7 @@ export default function Dashboard({ model }) {
                             style={{
                               position: "relative",
                               height: "14px",
-                              marginBottom: "10px",
+                              marginBottom: eatDetailsOpen ? "10px" : 0,
                             }}
                           >
                             <div
@@ -1098,39 +1082,55 @@ export default function Dashboard({ model }) {
                               }}
                             />
                           </div>
-                          <div
-                            style={{
-                              textAlign: "center",
-                              fontSize: "13px",
-                              color: "#666",
-                            }}
-                          >
-                            {summary}
-                          </div>
-                          <div
-                            style={{ textAlign: "center", marginTop: "0.5rem" }}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTimelineEditingKey(null);
-                                startEdit("fasting", lastFast);
-                                setFastEndError("");
-                                setEditingFastEnd(true);
-                              }}
-                              style={{
-                                background: "none",
-                                border: "none",
-                                padding: "0.25rem 0.5rem",
-                                color: "#666",
-                                fontWeight: "600",
-                                fontSize: "13px",
-                                cursor: "pointer",
-                              }}
-                            >
-                              Edit end time
-                            </button>
-                          </div>
+                          {eatDetailsOpen && (
+                            <>
+                              <div
+                                style={{
+                                  textAlign: "center",
+                                  fontSize: "13px",
+                                  color: "#666",
+                                }}
+                              >
+                                {summary}
+                              </div>
+                              <div
+                                style={{
+                                  textAlign: "center",
+                                  fontSize: "12px",
+                                  color: "#999",
+                                }}
+                              >
+                                Last fast {fastingStatus.hours}h
+                              </div>
+                              <div
+                                style={{
+                                  textAlign: "center",
+                                  marginTop: "0.5rem",
+                                }}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTimelineEditingKey(null);
+                                    startEdit("fasting", lastFast);
+                                    setFastEndError("");
+                                    setEditingFastEnd(true);
+                                  }}
+                                  style={{
+                                    background: "none",
+                                    border: "none",
+                                    padding: "0.25rem 0.5rem",
+                                    color: "#666",
+                                    fontWeight: "600",
+                                    fontSize: "13px",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  Edit end time
+                                </button>
+                              </div>
+                            </>
+                          )}
                         </div>
                       );
                     })()

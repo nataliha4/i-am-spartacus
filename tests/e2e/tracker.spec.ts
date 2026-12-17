@@ -407,7 +407,7 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   ).toHaveCount(0);
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await page.getByRole("button", { name: "Start Now", exact: true }).click();
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
   await timeline.getByText(/Fast started/).click();
   await timeline.locator('input[type="time"]').fill("00:00");
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
@@ -702,7 +702,7 @@ for (const target of [
   {
     cardId: "#fasting-goal-card",
     cardHeading: "⏳ Fasting Goal",
-    dashboardText: "⏳ Fasting",
+    dashboardText: "🍽️ You're Eating!",
     historyFilterName: /Fasting/,
     chartTitle: "⏳ Fasting Duration",
   },
@@ -1260,29 +1260,37 @@ test("the Fasting card edits a running fast's start time in place", async ({
   const email = await createAccount();
   await login(page, email);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await page.getByRole("button", { name: "Start Now", exact: true }).click();
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
   const fasting = page.locator("#fasting-card");
   const yesterday = new Date(Date.now() - 86_400_000)
     .toISOString()
     .slice(0, 10);
 
-  // Collapsed, the header carries the elapsed time; tapping it opens the
-  // stats and the Edit start time link.
+  // The status is the card's title; tapping it opens the stats and the
+  // Edit start time link.
   const header = fasting.getByRole("button", { name: /You're Fasting!/ });
-  await expect(header).toHaveText(/^You're Fasting!/);
+  await expect(header).toHaveText(/^⏳ You're Fasting!/);
   // A bar runs from the fast's start to its goal, with an arrow at "now".
   const progress = fasting.locator("#fasting-progress");
   // The elapsed time is the big number beside the status; no "to go" line.
   await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(/^0h \d+m$/);
   await expect(progress).not.toContainText("to go");
-  // Stop Fast sits in the card's title row, beside "⏳ Fasting".
+  // Stop Fast sits on the title row, to the right of the status.
   const stop = fasting.getByRole("button", { name: "Stop Fast" });
-  const title = fasting.getByText("⏳ Fasting", { exact: true });
-  const [stopBox, titleBox, headerBox] = await Promise.all(
-    [stop, title, header].map(async (el) => (await el.boundingBox())!),
+  const [stopBox, headerBox] = await Promise.all(
+    [stop, header].map(async (el) => (await el.boundingBox())!),
   );
-  expect(stopBox.y).toBeLessThan(headerBox.y);
-  expect(stopBox.x).toBeGreaterThan(titleBox.x + titleBox.width);
+  expect(
+    Math.abs(
+      stopBox.y + stopBox.height / 2 - (headerBox.y + headerBox.height / 2),
+    ),
+  ).toBeLessThan(8);
+  expect(stopBox.x).toBeGreaterThan(headerBox.x + headerBox.width);
+  // The big elapsed time sits above the bar, between start and goal times.
+  const elapsedBox = (await fasting
+    .getByTestId("fasting-elapsed")
+    .boundingBox())!;
+  expect(elapsedBox.y).toBeGreaterThan(headerBox.y + headerBox.height);
   await expect(
     fasting.getByRole("button", { name: "Edit start time" }),
   ).toHaveCount(0);
@@ -1427,9 +1435,20 @@ test("the eating view of the Fasting card edits when the last fast ended", async
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
   const fasting = page.locator("#fasting-card");
-  const startNow = fasting.getByRole("button", { name: "Start Now" });
-  await expect(fasting.getByText("Last fast 16h")).toBeVisible();
+  const startNow = fasting.getByRole("button", { name: "Start Fast" });
+  // The status is the title, beside Start Fast; the details are folded.
+  const eating = fasting.getByRole("button", { name: /You're Eating!/ });
+  await expect(eating).toHaveAttribute("aria-expanded", "false");
+  await expect(startNow).toBeVisible();
   await expect(fasting.getByText("12:00 PM", { exact: true })).toBeVisible();
+  await expect(fasting.getByText("Last fast 16h")).toHaveCount(0);
+  await expect(
+    fasting.getByRole("button", { name: "Edit end time" }),
+  ).toHaveCount(0);
+  await eating.click();
+  await expect(fasting.getByText("Last fast 16h")).toBeVisible();
+  await expect(fasting.getByText(/0h \d+m in · /)).toHaveCount(0);
+  await expect(fasting.getByText(/3h 0m in · /)).toBeVisible();
 
   await fasting.getByRole("button", { name: "Edit end time" }).click();
   await expect(startNow).toHaveCount(0);
@@ -1470,6 +1489,7 @@ test("the eating view of the Fasting card edits when the last fast ended", async
   await expect(startNow).toBeVisible();
 
   await page.reload();
+  await eating.click();
   await expect(fasting.getByText("Last fast 17.5h")).toBeVisible();
   const snapshot = await (await page.request.get("/api/v1/state")).json();
   expect(
