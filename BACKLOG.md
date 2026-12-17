@@ -382,3 +382,10 @@ see the ongoing conversation for what's actively being worked on.
     and goal times above the bar. Eating shows just the bar; tapping the
     title opens "… in · … to go", "Last fast …h" and Edit end time. With no
     fast logged today, the eating view is unchanged apart from the title.
+
+## Sleep tracking (continued 2)
+
+44. **Dates only under the Sleep Duration bars.** The labels read "Dec 10"
+    instead of "Dec 10, 11:56 AM", on one's own and a shared Stats tab. The
+    tap pop-up still shows the date and time, which tells a nap apart from
+    that night's sleep. The Blood Pressure chart keeps its times.

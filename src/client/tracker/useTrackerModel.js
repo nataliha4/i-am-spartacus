@@ -585,6 +585,7 @@ export default () => {
     // Every reading is its own bar, not just the day's latest, so a nap
     // shows up alongside that night's sleep instead of being collapsed.
     const labels = [];
+    const titles = [];
     const deepPoints = [];
     const remPoints = [];
     const otherPoints = [];
@@ -606,7 +607,9 @@ export default () => {
             entry.time && entry.time !== "No time set"
               ? formatTime12h(entry.time)
               : null;
-          labels.push(timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel);
+          // Dates only under the bars; the tap pop-up keeps the time.
+          labels.push(dateLabel);
+          titles.push(timeLabel ? `${dateLabel}, ${timeLabel}` : dateLabel);
           const total = Number(entry.totalHours);
           const deep = entry.deepHours ? Number(entry.deepHours) : 0;
           const rem = entry.remHours ? Number(entry.remHours) : 0;
@@ -657,6 +660,7 @@ export default () => {
             mode: "index",
             intersect: false,
             callbacks: {
+              title: (items) => titles[items[0].dataIndex],
               label: (item) =>
                 `${item.dataset.label}: ${formatSleepHM(item.parsed.y)}`,
               footer: (items) =>

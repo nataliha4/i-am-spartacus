@@ -1,5 +1,9 @@
 [
   {
+    "id": 15,
+    "text": "Sleep chart shows just the dates under the bars; tap a bar for the time"
+  },
+  {
     "id": 14,
     "text": "Fasting card is shorter: \"You're Fasting!\" / \"You're Eating!\" is the title next to Stop Fast / Start Fast; tap it for details"
   },
