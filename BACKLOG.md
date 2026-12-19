@@ -403,3 +403,10 @@ see the ongoing conversation for what's actively being worked on.
     Edit). The image is shrunk on the phone, never stored, rate-limited
     per editor, and the feature only appears when the server has an
     `ANTHROPIC_API_KEY`. Browser tests use canned readings.
+
+## Fasting (continued 4)
+
+46. **No second "Elapsed" in the opened Fasting card.** The big elapsed
+    time already sits above the bar (with the start time at its left end),
+    so the opened details drop their Elapsed column and show Goal Progress
+    and Fast Ends. The eating view is unchanged.

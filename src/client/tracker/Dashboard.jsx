@@ -814,35 +814,6 @@ export default function Dashboard({ model }) {
                                 style={{
                                   fontSize: "26px",
                                   fontWeight: "700",
-                                  color: "#333",
-                                }}
-                              >
-                                {getElapsedFastLabel()}
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: "12px",
-                                  color: "#666",
-                                  marginTop: "0.2rem",
-                                }}
-                              >
-                                Elapsed
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: "11px",
-                                  color: "#999",
-                                  marginTop: "0.1rem",
-                                }}
-                              >
-                                since {formatTime12h(activeFast.startTime)}
-                              </div>
-                            </div>
-                            <div>
-                              <div
-                                style={{
-                                  fontSize: "26px",
-                                  fontWeight: "700",
                                   color: percentColor,
                                 }}
                               >

@@ -1305,7 +1305,7 @@ test("the Fasting card edits a running fast's start time in place", async ({
   );
   await fasting.getByLabel("Actual fast start time").fill("20:00");
   await fasting.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
+  await expect(progress.getByText("8:00 PM", { exact: true })).toHaveCount(0);
 
   await fasting.getByRole("button", { name: "Edit start time" }).click();
   await fasting.getByLabel("Actual fast start date").fill(yesterday);
@@ -1317,7 +1317,11 @@ test("the Fasting card edits a running fast's start time in place", async ({
   );
   await fasting.getByRole("button", { name: "Save", exact: true }).click();
   expect((await saved).status()).toBe(200);
-  await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
+  await expect(progress.getByText("8:00 PM", { exact: true })).toBeVisible();
+  // Opened, the details show the goal and when the fast ends, not a second
+  // copy of the big elapsed time.
+  await expect(fasting.getByText("Fast Ends", { exact: true })).toBeVisible();
+  await expect(fasting.getByText("Elapsed", { exact: true })).toHaveCount(0);
   await expect(
     fasting.getByRole("button", { name: "Stop Fast" }),
   ).toBeVisible();
@@ -1328,11 +1332,11 @@ test("the Fasting card edits a running fast's start time in place", async ({
 
   await page.reload();
   await expect(progress.getByText("8:00 PM", { exact: true })).toBeVisible();
-  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
+  await expect(fasting.getByText("Fast Ends", { exact: true })).toHaveCount(0);
   await header.click();
-  await expect(fasting.getByText("since 8:00 PM")).toBeVisible();
+  await expect(fasting.getByText("Fast Ends", { exact: true })).toBeVisible();
   await header.click();
-  await expect(fasting.getByText("since 8:00 PM")).toHaveCount(0);
+  await expect(fasting.getByText("Fast Ends", { exact: true })).toHaveCount(0);
 });
 
 test("the Weight card moves down once today's weigh-in is logged or skipped", async ({
