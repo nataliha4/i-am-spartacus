@@ -1,0 +1,328 @@
+import { expect, test } from "bun:test";
+import {
+  fakeScreenshotReader,
+  screenshotReaderFromEnv,
+  screenshotRequestSchema,
+  toReadings,
+  type ModelOutput,
+} from "../../src/server/screenshot";
+import {
+  addOperations,
+  isAlreadyLogged,
+  namesMatch,
+  planOptions,
+  reviewItems,
+} from "../../src/client/tracker/screenshotReview";
+
+const blank = {
+  date: null,
+  time: null,
+  timeFrom: "none" as const,
+  text: null,
+  level: null,
+  weight: null,
+  weightUnit: null,
+  systolic: null,
+  diastolic: null,
+  pulse: null,
+  totalSleepMinutes: null,
+  deepSleepMinutes: null,
+  remSleepMinutes: null,
+  notes: null,
+};
+const reading = (fields: Partial<ModelOutput["readings"][number]>) => ({
+  ...blank,
+  category: "vitals" as const,
+  ...fields,
+});
+
+test("readings become entry data shaped like the Add Entry form's", () => {
+  const readings = toReadings({
+    readings: [
+      reading({
+        category: "vitals",
+        date: "2026-12-18",
+        time: "7:30",
+        timeFrom: "reading",
+        systolic: 134,
+        diastolic: 81,
+        pulse: 74,
+        notes: "left arm",
+      }),
+      reading({
+        category: "sleep",
+        totalSleepMinutes: 450,
+        deepSleepMinutes: 30,
+        remSleepMinutes: 108,
+      }),
+      reading({ category: "weight", weight: 181.7, weightUnit: "lb" }),
+      reading({ category: "supplements", text: " Levadopa ", time: "08:00" }),
+      reading({ category: "symptoms", text: "Dizzy", level: 9 }),
+    ],
+  });
+  expect(readings).toEqual([
+    {
+      category: "vitals",
+      date: "2026-12-18",
+      time: "07:30",
+      timeFrom: "reading",
+      data: {
+        time: "07:30",
+        systolic: 134,
+        diastolic: 81,
+        pulse: 74,
+        notes: "left arm",
+      },
+    },
+    {
+      category: "sleep",
+      date: null,
+      time: "",
+      timeFrom: "none",
+      data: { time: "", totalHours: 7.5, deepHours: 0.5, remHours: 1.8 },
+    },
+    {
+      category: "weight",
+      date: null,
+      time: "",
+      timeFrom: "none",
+      data: { time: "", weight: 82.42 },
+    },
+    {
+      category: "supplements",
+      date: null,
+      time: "08:00",
+      timeFrom: "none",
+      data: { time: "08:00", name: "Levadopa" },
+    },
+    {
+      category: "symptoms",
+      date: null,
+      time: "",
+      timeFrom: "none",
+      // An out-of-range severity falls back to the form's default.
+      data: { time: "", symptom: "Dizzy", level: 3 },
+    },
+  ]);
+});
+
+test("missing or implausible values drop a reading instead of guessing", () => {
+  expect(
+    toReadings({
+      readings: [
+        reading({ category: "vitals", systolic: 134 }),
+        reading({ category: "vitals", systolic: 900, diastolic: 80 }),
+        reading({ category: "weight", weight: 2 }),
+        reading({ category: "sleep", totalSleepMinutes: 0 }),
+        reading({ category: "food", text: "   " }),
+        reading({
+          category: "vitals",
+          systolic: 120,
+          diastolic: 80,
+          date: "18/12",
+          time: "25:00",
+        }),
+      ],
+    }),
+  ).toEqual([
+    {
+      category: "vitals",
+      date: null,
+      time: "",
+      timeFrom: "none",
+      data: { time: "", systolic: 120, diastolic: 80 },
+    },
+  ]);
+});
+
+test("the request schema bounds the image and requires real dates", () => {
+  const ok = {
+    image: "iVBORw0KGgoAAAANSUhEUg==",
+    mediaType: "image/jpeg",
+    today: "2026-12-18",
+    viewedDate: "2026-12-17",
+  };
+  expect(screenshotRequestSchema.safeParse(ok).success).toBe(true);
+  expect(
+    screenshotRequestSchema.safeParse({ ...ok, mediaType: "image/tiff" })
+      .success,
+  ).toBe(false);
+  expect(
+    screenshotRequestSchema.safeParse({ ...ok, image: "not base64!" }).success,
+  ).toBe(false);
+  expect(
+    screenshotRequestSchema.safeParse({ ...ok, viewedDate: "Dec 17" }).success,
+  ).toBe(false);
+  expect(screenshotRequestSchema.safeParse({ ...ok, extra: 1 }).success).toBe(
+    false,
+  );
+});
+
+test("the real reader needs a key; the canned one only runs in tests", async () => {
+  expect(screenshotReaderFromEnv({})).toBeUndefined();
+  expect(
+    screenshotReaderFromEnv({
+      NODE_ENV: "production",
+      SCREENSHOT_IMPORT_FAKE: "true",
+    }),
+  ).toBeUndefined();
+  expect(
+    screenshotReaderFromEnv({
+      NODE_ENV: "test",
+      SCREENSHOT_IMPORT_FAKE: "true",
+    }),
+  ).toBe(fakeScreenshotReader);
+  expect(typeof screenshotReaderFromEnv({ ANTHROPIC_API_KEY: "sk-test" })).toBe(
+    "function",
+  );
+});
+
+const state = {
+  entries: {
+    "2026-12-18": {
+      vitals: [{ id: "v1", systolic: 128, diastolic: 79, time: "21:15" }],
+      dueDismissed: ["recurring-night1"],
+    },
+  },
+  recurringSupps: {
+    night1: {
+      id: "night1",
+      name: "Levadopa NIGHT #1",
+      time: "02:00",
+      frequency: "daily",
+    },
+    day3: {
+      id: "day3",
+      name: "Levadopa DAY #3",
+      time: "13:00",
+      frequency: "daily",
+    },
+    morning: {
+      id: "morning",
+      name: "Levadopa DAY #1",
+      time: "07:00",
+      frequency: "daily",
+    },
+    vitd: { id: "vitd", name: "Vitamin D", time: "09:00", frequency: "daily" },
+  },
+  recurringGym: {
+    walk: { id: "walk", name: "Light walk", time: "10:00", frequency: "daily" },
+  },
+};
+
+test("pill and activity names match planned items by their leading words", () => {
+  expect(namesMatch("Levadopa DAY #3", "levadopa")).toBe(true);
+  expect(namesMatch("Vitamin D", "vitamin d3")).toBe(true);
+  expect(namesMatch("Magnesium", "Melatonin")).toBe(false);
+  expect(namesMatch("Vitamin D", "")).toBe(false);
+});
+
+test("a dose ticks off the nearest matching planned pill not yet done", () => {
+  const options = planOptions(
+    state,
+    "supplements",
+    { name: "levadopa", time: "08:00" },
+    "2026-12-18",
+  );
+  // NIGHT #1 is already ticked that day, so it isn't offered.
+  expect(options.map((option) => option.key)).toEqual([
+    "recurring-morning",
+    "recurring-day3",
+  ]);
+  expect(
+    planOptions(
+      state,
+      "gym",
+      { activity: "light walk", time: "" },
+      "2026-12-18",
+    ).map((option) => option.key),
+  ).toEqual(["recurring-gym-walk"]);
+  expect(planOptions(state, "vitals", { time: "08:00" }, "2026-12-18")).toEqual(
+    [],
+  );
+});
+
+test("a reading already logged that day starts unticked", () => {
+  expect(
+    isAlreadyLogged(
+      state,
+      "vitals",
+      { systolic: 128, diastolic: 79, time: "" },
+      "2026-12-18",
+    ),
+  ).toBe(true);
+  expect(
+    isAlreadyLogged(
+      state,
+      "vitals",
+      { systolic: 134, diastolic: 81, time: "07:30" },
+      "2026-12-18",
+    ),
+  ).toBe(false);
+
+  const items = reviewItems(
+    [
+      {
+        category: "vitals",
+        date: "2026-12-18",
+        time: "21:15",
+        timeFrom: "reading",
+        data: { time: "21:15", systolic: 128, diastolic: 79 },
+      },
+      {
+        category: "supplements",
+        date: null,
+        time: "08:00",
+        timeFrom: "reading",
+        data: { time: "08:00", name: "Levadopa" },
+      },
+    ],
+    state,
+    "2026-12-18",
+  );
+  expect(
+    items.map((item: { checked: boolean; duplicate: boolean }) => [
+      item.checked,
+      item.duplicate,
+    ]),
+  ).toEqual([
+    [false, true],
+    [true, false],
+  ]);
+  // No date in the screenshot: the viewed day.
+  expect(items[1]).toMatchObject({
+    date: "2026-12-18",
+    dateFromScreenshot: false,
+    planKey: "recurring-morning",
+  });
+
+  let n = 0;
+  const operations = addOperations(
+    items,
+    () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` as const,
+  );
+  expect(operations).toEqual([
+    {
+      action: "put",
+      row: {
+        id: "00000000-0000-4000-8000-000000000001",
+        kind: "entry",
+        date: "2026-12-18",
+        category: "supplements",
+        revision: 0,
+        data: { time: "08:00", name: "Levadopa" },
+      },
+    },
+    {
+      action: "put",
+      row: {
+        id: "00000000-0000-4000-8000-000000000002",
+        kind: "checklist",
+        date: "2026-12-18",
+        category: null,
+        revision: 0,
+        data: { key: "recurring-morning", done: true, failed: false },
+      },
+    },
+  ]);
+});

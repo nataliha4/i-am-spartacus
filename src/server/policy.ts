@@ -30,6 +30,12 @@ export async function policyPage(path: string) {
           memory while you use the app. Exports you download and data in the old
           browser-only tracker remain under your control.
         </p>
+        <p>
+          If you use "From a screenshot" on a Timeline shared with you, the
+          picture you choose is sent to Anthropic's Claude API to read the
+          readings in it. Spartacus does not store the picture; only the
+          readings you review and add are saved.
+        </p>
         <h2>Access and retention</h2>
         <p>
           Your tracker is private to your account. The service operator and

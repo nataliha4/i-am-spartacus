@@ -389,3 +389,17 @@ see the ongoing conversation for what's actively being worked on.
     instead of "Dec 10, 11:56 AM", on one's own and a shared Stats tab. The
     tap pop-up still shows the date and time, which tells a nap apart from
     that night's sleep. The Blood Pressure chart keeps its times.
+
+## Shared Timeline (continued 5)
+
+45. **Add readings from a screenshot.** On someone else's shared Timeline,
+    an editor's Add Entry has a "📷 From a screenshot" tile: pick or paste
+    a picture (Mom's message, a monitor, a sleep app), and the Claude API
+    reads every reading in it (all entry types). Nothing is saved until
+    the editor reviews the list: each reading can be unticked or edited;
+    one already logged that day starts unticked; one without a date goes
+    on the day being viewed; a pill or activity that matches a planned one
+    also ticks it off on the Plan (nearest scheduled time; changeable in
+    Edit). The image is shrunk on the phone, never stored, rate-limited
+    per editor, and the feature only appears when the server has an
+    `ANTHROPIC_API_KEY`. Browser tests use canned readings.

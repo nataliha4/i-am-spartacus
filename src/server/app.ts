@@ -5,6 +5,11 @@ import { cacheReadiness } from "./readiness";
 import { Hono } from "hono";
 import { BodyReader, ConcurrencyGate } from "./request-body";
 import {
+  screenshotReaderFromEnv,
+  screenshotRequestSchema,
+  type ReadScreenshot,
+} from "./screenshot";
+import {
   IMPORT_BODY_BYTES,
   REQUEST_BODY_BYTES,
   isImportPath,
@@ -48,7 +53,12 @@ type Variables = {
 const importSchema = z
   .object({ file: z.unknown(), timezone: settingsSchema.shape.timezone })
   .strict();
-export function createApp(database: Database) {
+export function createApp(
+  database: Database,
+  {
+    readScreenshot = screenshotReaderFromEnv(),
+  }: { readScreenshot?: ReadScreenshot } = {},
+) {
   const auth = createAuth(database);
   const expectedMigrations = readMigrationFiles({
     migrationsFolder: "drizzle",
@@ -335,6 +345,48 @@ export function createApp(database: Database) {
       ),
     }),
   );
+  app.get("/api/v1/features", (c) =>
+    c.json({ screenshotImport: Boolean(readScreenshot) }),
+  );
+  // Reads readings out of a screenshot for an editor of someone's shared
+  // Timeline. Nothing is saved: the editor reviews the readings and saves
+  // them through the shared-commit route below.
+  const screenshotReads = new ConcurrencyGate(4, 1);
+  const screenshotBudget = new MemoryLimiter();
+  app.post("/api/v1/shared/:ownerUserId/screenshot", async (c) => {
+    if (!readScreenshot)
+      throw new AppError(
+        503,
+        "NOT_CONFIGURED",
+        "Reading screenshots isn't set up on this server.",
+      );
+    const viewerUserId = c.get("userId");
+    await requireEditorShare(
+      database,
+      c.req.param("ownerUserId"),
+      viewerUserId,
+    );
+    const request = screenshotRequestSchema.parse(await c.req.json());
+    const retry = screenshotBudget.consume(
+      `screenshot:${viewerUserId}`,
+      30,
+      60 * 60 * 1000,
+    );
+    if (retry) {
+      c.header("Retry-After", String(retry));
+      throw new AppError(
+        429,
+        "RATE_LIMITED",
+        "That's a lot of screenshots for one hour. Please try again later.",
+      );
+    }
+    const release = screenshotReads.acquire(viewerUserId);
+    try {
+      return c.json({ readings: await readScreenshot(request) });
+    } finally {
+      release();
+    }
+  });
   app.post("/api/v1/shared/:ownerUserId/commit", async (c) => {
     const ownerUserId = c.req.param("ownerUserId");
     const viewerUserId = c.get("userId");

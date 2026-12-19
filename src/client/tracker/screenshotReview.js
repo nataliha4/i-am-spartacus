@@ -1,0 +1,206 @@
+import { scheduledOn } from "../../shared/model";
+
+// Turning readings read from a screenshot into a review list for someone's
+// shared Timeline: which day each goes on, whether it's already logged, and
+// which planned pill or activity it ticks off.
+
+const minutes = (time) => {
+  const match = /^(\d{2}):(\d{2})$/.exec(time || "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+const normalize = (text) =>
+  String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Whether a planned item's name and a logged name refer to the same thing. */
+export function namesMatch(planned, logged) {
+  const a = normalize(planned);
+  const b = normalize(logged);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // "Levadopa DAY #3" vs "levadopa": one name's words start the other's.
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  return shorter.length >= 3 && longer.startsWith(shorter);
+}
+
+const PLAN_TYPES = {
+  supplements: {
+    schedules: "recurringSupps",
+    prefix: "recurring-",
+    field: "name",
+  },
+  gym: {
+    schedules: "recurringGym",
+    prefix: "recurring-gym-",
+    field: "activity",
+  },
+};
+
+/**
+ * Planned items on that day that this reading could tick off, nearest to the
+ * reading's time first. Items already done or skipped that day are left out.
+ */
+export function planOptions(state, category, data, date) {
+  const type = PLAN_TYPES[category];
+  if (!type) return [];
+  const day = state.entries[date] || {};
+  const done = new Set([
+    ...(day.dueDismissed || []),
+    ...(day.failedRecurring || []),
+  ]);
+  const at = minutes(data.time);
+  return Object.values(state[type.schedules] || {})
+    .filter(
+      (item) =>
+        scheduledOn(item, date) &&
+        !done.has(`${type.prefix}${item.id}`) &&
+        namesMatch(item.name, data[type.field]),
+    )
+    .map((item) => ({
+      key: `${type.prefix}${item.id}`,
+      name: item.name,
+      time: item.time || "",
+      distance:
+        at === null || minutes(item.time) === null
+          ? Number.MAX_SAFE_INTEGER
+          : Math.abs(minutes(item.time) - at),
+    }))
+    .sort((a, b) => a.distance - b.distance || a.time.localeCompare(b.time));
+}
+
+const MAIN_TEXT = {
+  symptoms: "symptom",
+  food: "note",
+  supplements: "name",
+  gym: "activity",
+  medical: "event",
+};
+
+/** Whether the same reading is already logged on that day. */
+export function isAlreadyLogged(state, category, data, date) {
+  const existing = (state.entries[date] || {})[category] || [];
+  return existing.some((entry) => {
+    switch (category) {
+      case "vitals":
+        return (
+          Number(entry.systolic) === data.systolic &&
+          Number(entry.diastolic) === data.diastolic
+        );
+      case "sleep":
+        return Math.abs(Number(entry.totalHours) - data.totalHours) < 0.05;
+      case "weight":
+        return Math.abs(Number(entry.weight) - data.weight) < 0.05;
+      default: {
+        const field = MAIN_TEXT[category];
+        return (
+          field !== undefined &&
+          normalize(entry[field]) === normalize(data[field]) &&
+          (!entry.time || !data.time || entry.time === data.time)
+        );
+      }
+    }
+  });
+}
+
+/**
+ * The review list for a screenshot's readings. Each item starts ticked unless
+ * it's already logged, and ticks off the nearest matching planned item.
+ */
+export function reviewItems(readings, state, viewedDate) {
+  return readings.map((reading, index) => {
+    const date = reading.date || viewedDate;
+    const data = { ...reading.data };
+    const duplicate = isAlreadyLogged(state, reading.category, data, date);
+    const options = planOptions(state, reading.category, data, date);
+    return {
+      id: `reading-${index}`,
+      category: reading.category,
+      date,
+      data,
+      dateFromScreenshot: Boolean(reading.date),
+      timeFrom: reading.timeFrom,
+      duplicate,
+      checked: !duplicate,
+      planKey: options[0]?.key ?? null,
+    };
+  });
+}
+
+/** Re-checks an item after its date or values were edited. */
+export function refreshItem(item, state) {
+  const options = planOptions(state, item.category, item.data, item.date);
+  return {
+    ...item,
+    duplicate: isAlreadyLogged(state, item.category, item.data, item.date),
+    planKey: options.some((option) => option.key === item.planKey)
+      ? item.planKey
+      : (options[0]?.key ?? null),
+  };
+}
+
+/** The shared-commit operations that add the ticked items. */
+export function addOperations(items, newId = () => crypto.randomUUID()) {
+  const operations = [];
+  for (const item of items) {
+    if (!item.checked) continue;
+    operations.push({
+      action: "put",
+      row: {
+        id: newId(),
+        kind: "entry",
+        date: item.date,
+        category: item.category,
+        revision: 0,
+        data: item.data,
+      },
+    });
+    if (item.planKey)
+      operations.push({
+        action: "put",
+        row: {
+          id: newId(),
+          kind: "checklist",
+          date: item.date,
+          category: null,
+          revision: 0,
+          data: { key: item.planKey, done: true, failed: false },
+        },
+      });
+  }
+  return operations;
+}
+
+/**
+ * Shrinks a picked or pasted image to at most 1600 px on its longest side and
+ * re-encodes it as JPEG, so it stays well under the request size limit.
+ */
+export async function shrinkImage(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise((resolve) =>
+    canvas.toBlob(resolve, "image/jpeg", 0.85),
+  );
+  if (!blob) throw new Error("Couldn't prepare that image");
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return {
+    image: dataUrl.slice(dataUrl.indexOf(",") + 1),
+    mediaType: "image/jpeg",
+    preview: dataUrl,
+  };
+}

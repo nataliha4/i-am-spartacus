@@ -1020,3 +1020,140 @@ test("an editor can un-skip and unmark the owner's Plan items, on any day", asyn
 
   await editorContext.close();
 });
+
+test("an editor adds readings from a screenshot after reviewing them, ticking off the Plan", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  const today = new Date().toISOString().slice(0, 10);
+  const scheduleId = crypto.randomUUID();
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: scheduleId,
+            kind: "schedule",
+            date: null,
+            category: "supplements",
+            revision: 0,
+            data: {
+              name: "Levadopa DAY #1",
+              time: "07:00",
+              frequency: "daily",
+            },
+          },
+        },
+        {
+          // Already logged: the matching reading starts unticked.
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "entry",
+            date: today,
+            category: "vitals",
+            revision: 0,
+            data: { systolic: 134, diastolic: 81, time: "07:30" },
+          },
+        },
+      ],
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("screenshot-import").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+
+  // A 1×1 PNG stands in for Mom's screenshot; the test server reads it with
+  // canned readings instead of calling the model.
+  await editorPage.getByLabel("Pick a screenshot").setInputFiles({
+    name: "message.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const review = editorPage.locator("#screenshot-review");
+  await expect(review.getByText("Found 4 readings")).toBeVisible();
+  const rows = review.getByTestId("screenshot-reading");
+  await expect(rows).toHaveCount(4);
+  // The category buttons step aside while reviewing.
+  await expect(editorPage.getByRole("button", { name: "🍎 Food" })).toHaveCount(
+    0,
+  );
+
+  const bp = rows.filter({ hasText: "134/81" });
+  await expect(bp.getByRole("checkbox")).not.toBeChecked();
+  await expect(bp).toContainText("Already logged on that day");
+  await expect(rows.filter({ hasText: "Sleep" })).toContainText(
+    "Time is when the message was sent.",
+  );
+  await expect(rows.filter({ hasText: "Levadopa" })).toContainText(
+    "Also ticks off “Levadopa DAY #1” (7:00 AM) on the Plan.",
+  );
+  const weight = rows.filter({ hasText: "Weight" });
+  await expect(weight).toContainText("No date in the screenshot");
+
+  // Fix the weight before adding it.
+  await weight.getByRole("button", { name: "✏️ Edit" }).click();
+  await review.locator('input[type="number"]').first().fill("82");
+  await review.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(weight).toContainText("Weight: 82 kg");
+
+  const added = editorPage.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/commit`) &&
+      response.request().method() === "POST",
+  );
+  await review.getByRole("button", { name: "Add 3 entries" }).click();
+  expect((await added).status()).toBe(200);
+  await expect(
+    editorPage.getByText("Added 3 entries from the screenshot."),
+  ).toBeVisible();
+  await expect(editorPage.locator("#screenshot-review")).toHaveCount(0);
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const entries = snapshot.rows.filter(
+    (row: { kind: string }) => row.kind === "entry",
+  );
+  expect(
+    entries.map((row: { category: string }) => row.category).sort(),
+  ).toEqual(["sleep", "supplements", "vitals", "weight"]);
+  expect(
+    entries.find((row: { category: string }) => row.category === "weight"),
+  ).toMatchObject({ date: today, data: { weight: 82 } });
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "checklist"),
+  ).toMatchObject({
+    date: today,
+    data: { key: `recurring-${scheduleId}`, done: true, failed: false },
+  });
+
+  await editorContext.close();
+});

@@ -13,6 +13,7 @@ import {
 import NoteLine from "./NoteLine";
 import SharedStats from "./SharedStats";
 import SharedPlan from "./SharedPlan";
+import ScreenshotImport from "./ScreenshotImport";
 
 const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
 
@@ -755,6 +756,10 @@ function SharedTimeline({
   const [adding, setAdding] = useState(null); // category string | null
   const [editingId, setEditingId] = useState(null);
   const [revealedId, setRevealedId] = useState(null);
+  // Reading entries from a screenshot is offered only when the server has it.
+  const [screenshotImport, setScreenshotImport] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [confirmingUpcomingId, setConfirmingUpcomingId] = useState(null);
@@ -774,6 +779,14 @@ function SharedTimeline({
         project(rows, previous ? previous.appSettings.timezone : "UTC"),
       );
     });
+
+  useEffect(() => {
+    api("/features")
+      .then((features) =>
+        setScreenshotImport(Boolean(features.screenshotImport)),
+      )
+      .catch(() => setScreenshotImport(false));
+  }, []);
 
   useEffect(() => {
     api(`/shared/${owner.userId}/state`)
@@ -1536,7 +1549,55 @@ function SharedTimeline({
                       }
                     />
                   )}
-                  {!adding && (
+                  {importNotice && !adding && !importing && (
+                    <div
+                      role="status"
+                      style={{
+                        backgroundColor: "#eafaf1",
+                        border: "1px solid #27ae60",
+                        borderRadius: "8px",
+                        padding: "0.6rem 0.9rem",
+                        fontSize: "14px",
+                        color: "#1e7e4f",
+                        marginBottom: "0.75rem",
+                      }}
+                    >
+                      {importNotice}
+                    </div>
+                  )}
+                  {screenshotImport && !adding && (
+                    <ScreenshotImport
+                      owner={owner}
+                      state={state}
+                      styles={styles}
+                      viewedDate={date}
+                      today={today}
+                      weightUnit={weightUnit}
+                      formatTime12h={formatTime12h}
+                      parseLocalDate={parseLocalDate}
+                      onActiveChange={setImporting}
+                      onSaved={async (count) => {
+                        await refetch();
+                        setImportNotice(
+                          `Added ${count} ${count === 1 ? "entry" : "entries"} from the screenshot.`,
+                        );
+                      }}
+                      renderEditor={(item, onSubmit, onCancel) => (
+                        <EntryForm
+                          styles={styles}
+                          category={item.category}
+                          initial={item.data}
+                          initialDate={item.date}
+                          busy={false}
+                          weightUnit={weightUnit}
+                          targetWeight={state.appSettings.targetWeight}
+                          onCancel={onCancel}
+                          onSubmit={onSubmit}
+                        />
+                      )}
+                    />
+                  )}
+                  {!adding && !importing && (
                     <div
                       style={{
                         display: "flex",
@@ -1548,7 +1609,10 @@ function SharedTimeline({
                         <button
                           key={opt.category}
                           style={styles.button}
-                          onClick={() => setAdding(opt.category)}
+                          onClick={() => {
+                            setImportNotice("");
+                            setAdding(opt.category);
+                          }}
                         >
                           {opt.icon} {opt.label}
                         </button>

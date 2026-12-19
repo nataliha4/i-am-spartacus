@@ -43,6 +43,8 @@ export default defineConfig({
       // Browser tests model separate clients via X-Forwarded-For. Only the
       // local test runner is trusted; production rate limits remain enabled.
       TRUST_PROXY: "true",
+      // Canned screenshot readings, so browser tests never call the real model.
+      SCREENSHOT_IMPORT_FAKE: "true",
       TRUSTED_PROXY_CIDRS: "127.0.0.1/32,::1/128",
     },
   },

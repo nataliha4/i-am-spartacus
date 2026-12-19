@@ -81,6 +81,8 @@ After the first deployment, open the old URL in the browser that contains the or
 
 Keep credentials out of Git and frontend builds. Every instance's pool counts against the cluster connection budget. Connect to CNPG's writer service, not a read replica.
 
+`ANTHROPIC_API_KEY` (optional, a runtime secret like the Google one) switches on "From a screenshot" on shared Timelines: an editor's screenshot is sent to the Claude API (model `claude-opus-5-5`) and the readings come back for review; nothing is saved until the editor adds them, and the image is not stored. Unset, the feature is hidden and the route returns 503. Create the key in the Claude Console under API keys, ideally in a workspace with a monthly spend limit.
+
 Google setup and launch checks are in [GOOGLE_AUTH_SETUP.md](GOOGLE_AUTH_SETUP.md). The runtime also accepts `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `OPERATOR_NAME`, `PRIVACY_CONTACT`, `BACKUP_RETENTION_DAYS`, and `LOG_RETENTION_DAYS`. Both Google variables may be absent during initial setup; partial credentials or incomplete production policy settings fail startup. Retention values must match the actual infrastructure policy. `/privacy` and `/terms` are public, server-rendered and excluded from the PWA navigation cache.
 
 ## Database account

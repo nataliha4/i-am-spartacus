@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 import { createApp } from "../../src/server/app";
+import { fakeScreenshotReader } from "../../src/server/screenshot";
 import { migrateDatabase } from "../../scripts/migrate";
 import type { Row } from "../../src/shared/model";
 
@@ -15,7 +16,11 @@ process.env.BETTER_AUTH_URL = "http://localhost:5173";
 process.env.BETTER_AUTH_SECRET =
   "shares-tests-only-secret-at-least-32-characters";
 const database = connect(url);
-const { app } = createApp(database);
+const { app } = createApp(database, { readScreenshot: undefined });
+// The same server with screenshot reading switched on, using canned readings.
+const { app: readerApp } = createApp(database, {
+  readScreenshot: fakeScreenshotReader,
+});
 const operator = createOperatorAuth(database);
 const users: string[] = [];
 let ownerEmail = "",
@@ -58,8 +63,9 @@ async function request(
   cookie: string,
   body?: unknown,
   key = crypto.randomUUID(),
+  server = app,
 ) {
-  return app.request(
+  return server.request(
     `/api/v1${path}`,
     {
       method: body === undefined ? "GET" : "POST",
@@ -381,5 +387,82 @@ describe("editor-role sharing", () => {
     expect(
       (await request(`/shared/${ownerId}/state`, viewerCookie)).status,
     ).toBe(200);
+  });
+});
+
+describe("reading a screenshot for a shared Timeline", () => {
+  const screenshot = {
+    image: "iVBORw0KGgoAAAANSUhEUg==",
+    mediaType: "image/png",
+    today: "2026-12-18",
+    viewedDate: "2026-12-17",
+  };
+  const read = (cookie: string, body: unknown = screenshot) =>
+    request(
+      `/shared/${ownerId}/screenshot`,
+      cookie,
+      body,
+      crypto.randomUUID(),
+      readerApp,
+    );
+  test("the app is told whether screenshot reading is switched on", async () => {
+    expect(await (await request("/features", viewerCookie)).json()).toEqual({
+      screenshotImport: false,
+    });
+    expect(
+      await (
+        await request(
+          "/features",
+          viewerCookie,
+          undefined,
+          undefined,
+          readerApp,
+        )
+      ).json(),
+    ).toEqual({ screenshotImport: true });
+    const off = await request(
+      `/shared/${ownerId}/screenshot`,
+      viewerCookie,
+      screenshot,
+    );
+    expect(off.status).toBe(503);
+  });
+  test("only an editor of that Timeline can have a screenshot read", async () => {
+    // The previous block left the viewer view-only.
+    expect((await read(viewerCookie)).status).toBe(403);
+    expect((await read(strangerCookie)).status).toBe(403);
+    await request("/shares", ownerCookie, {
+      email: viewerEmail,
+      role: "editor",
+    });
+    const res = await read(viewerCookie);
+    expect(res.status).toBe(200);
+    const { readings } = (await res.json()) as {
+      readings: { category: string; date: string | null }[];
+    };
+    expect(readings.map((reading) => reading.category)).toEqual([
+      "vitals",
+      "sleep",
+      "supplements",
+      "weight",
+    ]);
+    // Reading saves nothing on the owner's Timeline.
+    const state = (await (await request("/state", ownerCookie)).json()) as {
+      rows: Row[];
+    };
+    expect(
+      state.rows.some(
+        (row) => row.kind === "entry" && row.category === "vitals",
+      ),
+    ).toBe(false);
+  });
+  test("a malformed request is rejected before anything is read", async () => {
+    expect(
+      (await read(viewerCookie, { ...screenshot, mediaType: "image/tiff" }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await read(viewerCookie, { ...screenshot, image: "<script>" })).status,
+    ).toBe(400);
   });
 });
