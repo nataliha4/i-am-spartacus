@@ -420,3 +420,11 @@ see the ongoing conversation for what's actively being worked on.
     Upcoming card and overdue colours follow the new time. Tapping a moved
     item offers "Back to" its usual time. Works on any day reached with
     ‹ ›; viewers see the move read-only.
+
+48. **Recurring Meals.** Meals can be scheduled like pills: 🍽️ Recurring
+    Meals in Settings (and on Dad's shared Plan tab, for editors), each
+    with a name, a time, and daily or weekly repeats. They show on the Plan
+    and in Upcoming; confirming one logs a Food entry named after the meal
+    (with any notes) and ticks it off; skip, unmark and Move to later work
+    as for pills. Not included yet: ticking meals off from a screenshot,
+    any link to the Fasting card, or matching hand-logged Food entries.

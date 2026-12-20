@@ -224,3 +224,51 @@ test("marking a moved item done updates that day's row instead of adding a secon
     },
   });
 });
+
+test("confirming a planned meal logs a Food entry named after it and ticks it off", () => {
+  const meal = { id: crypto.randomUUID(), name: "Lunch" };
+  const result = completeChecklist(
+    {},
+    "2026-12-20",
+    meal,
+    "food",
+    "13:05",
+    "soup",
+  );
+  const day = result["2026-12-20"];
+  expect(day.food).toEqual([
+    { id: expect.any(String), note: "Lunch", time: "13:05", notes: "soup" },
+  ]);
+  expect(day.dueDismissed).toEqual([`recurring-meal-${meal.id}`]);
+  expect(actualCompletionTime(day, meal, "food")).toBe("13:05");
+});
+
+test("meal schedules round-trip through storage and their checklist keys are valid", () => {
+  const id = crypto.randomUUID();
+  const before = project([]);
+  const after = structuredClone(before);
+  after.recurringMeals[id] = {
+    id,
+    name: "Lunch",
+    time: "13:00",
+    frequency: "daily",
+  };
+  after.entries["2026-12-20"] = {
+    dueDismissed: [`recurring-meal-${id}`],
+  };
+  const ops = diffState(before, after, []).filter(
+    (op) => op.action === "put" && op.row.kind !== "settings",
+  );
+  expect(ops).toHaveLength(2);
+  const rows = ops.map((op) => ({
+    ...(op as { row: Parameters<typeof project>[0][number] }).row,
+    revision: 1,
+  }));
+  expect(rows.find((row) => row.kind === "schedule")?.category).toBe("food");
+  const state = project(rows);
+  expect(state.recurringMeals[id]).toMatchObject({ name: "Lunch" });
+  expect(state.recurringSupps).toEqual({});
+  expect(state.entries["2026-12-20"].dueDismissed).toEqual([
+    `recurring-meal-${id}`,
+  ]);
+});

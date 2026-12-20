@@ -29,8 +29,17 @@ export default function Dashboard({ model }) {
     recurringSupps,
     isSuppScheduledToday,
     recurringGym,
+    recurringMeals,
     isRecurringDone,
     isRecurringGymDone,
+    isRecurringMealDone,
+    confirmingMealId,
+    setConfirmingMealId,
+    confirmMealTime,
+    setConfirmMealTime,
+    confirmMealDate,
+    setConfirmMealDate,
+    confirmRecurringMealDone,
     isRecurringFailed,
     confirmingSuppId,
     confirmingGymId,
@@ -75,6 +84,45 @@ export default function Dashboard({ model }) {
     setEditFastEnd,
     saveEdit,
   } = model;
+  // Each kind of planned item: how it shows, and its own confirm state.
+  const planKinds = {
+    supplement: {
+      icon: "💊",
+      prefix: "recurring-",
+      isDone: isRecurringDone,
+      confirmingId: confirmingSuppId,
+      setConfirmingId: setConfirmingSuppId,
+      confirmTimeVal: confirmTime,
+      setConfirmTimeVal: setConfirmTime,
+      confirmDateVal: confirmDate,
+      setConfirmDateVal: setConfirmDate,
+      onConfirmDone: confirmRecurringDone,
+    },
+    gym: {
+      icon: "🤸",
+      prefix: "recurring-gym-",
+      isDone: isRecurringGymDone,
+      confirmingId: confirmingGymId,
+      setConfirmingId: setConfirmingGymId,
+      confirmTimeVal: confirmGymTime,
+      setConfirmTimeVal: setConfirmGymTime,
+      confirmDateVal: confirmGymDate,
+      setConfirmDateVal: setConfirmGymDate,
+      onConfirmDone: confirmRecurringGymDone,
+    },
+    meal: {
+      icon: "🍽️",
+      prefix: "recurring-meal-",
+      isDone: isRecurringMealDone,
+      confirmingId: confirmingMealId,
+      setConfirmingId: setConfirmingMealId,
+      confirmTimeVal: confirmMealTime,
+      setConfirmTimeVal: setConfirmMealTime,
+      confirmDateVal: confirmMealDate,
+      setConfirmDateVal: setConfirmMealDate,
+      onConfirmDone: confirmRecurringMealDone,
+    },
+  };
   // The running fast's stats stay folded away until the header is tapped.
   const [fastDetailsOpen, setFastDetailsOpen] = useState(false);
   const [eatDetailsOpen, setEatDetailsOpen] = useState(false);
@@ -1190,16 +1238,17 @@ export default function Dashboard({ model }) {
               item: onDay(g, `recurring-gym-${g.id}`, todayData),
               type: "gym",
             })),
+          ...Object.values(recurringMeals)
+            .filter(isSuppScheduledToday)
+            .map((m) => ({
+              item: onDay(m, `recurring-meal-${m.id}`, todayData),
+              type: "meal",
+            })),
         ]
           .filter(({ item, type }) => {
-            const isSupp = type === "supplement";
-            const done = isSupp
-              ? isRecurringDone(item)
-              : isRecurringGymDone(item);
-            const failedKey = isSupp
-              ? `recurring-${item.id}`
-              : `recurring-gym-${item.id}`;
-            const failed = isRecurringFailed(failedKey);
+            const kind = planKinds[type];
+            const done = kind.isDone(item);
+            const failed = isRecurringFailed(`${kind.prefix}${item.id}`);
             if (done || failed) return false;
             if (!item.time) return false;
             return true;
@@ -1216,26 +1265,18 @@ export default function Dashboard({ model }) {
           <div id="upcoming-card" style={styles.card}>
             <div style={styles.cardTitle}>🔔 Upcoming</div>
             {upcomingItems.map(({ item, type }) => {
-              const isSupp = type === "supplement";
-              const typeIcon = isSupp ? "💊" : "🤸";
-              const failedKey = isSupp
-                ? `recurring-${item.id}`
-                : `recurring-gym-${item.id}`;
-              const confirmingId = isSupp ? confirmingSuppId : confirmingGymId;
-              const setConfirmingId = isSupp
-                ? setConfirmingSuppId
-                : setConfirmingGymId;
-              const confirmTimeVal = isSupp ? confirmTime : confirmGymTime;
-              const setConfirmTimeVal = isSupp
-                ? setConfirmTime
-                : setConfirmGymTime;
-              const confirmDateVal = isSupp ? confirmDate : confirmGymDate;
-              const setConfirmDateVal = isSupp
-                ? setConfirmDate
-                : setConfirmGymDate;
-              const onConfirmDone = isSupp
-                ? confirmRecurringDone
-                : confirmRecurringGymDone;
+              const kind = planKinds[type];
+              const typeIcon = kind.icon;
+              const failedKey = `${kind.prefix}${item.id}`;
+              const {
+                confirmingId,
+                setConfirmingId,
+                confirmTimeVal,
+                setConfirmTimeVal,
+                confirmDateVal,
+                setConfirmDateVal,
+                onConfirmDone,
+              } = kind;
               const isConfirming = confirmingId === item.id;
               const [h, m] = item.time.split(":").map(Number);
               const scheduledMin = h * 60 + m;
@@ -1458,23 +1499,20 @@ export default function Dashboard({ model }) {
               item: g,
               type: "gym",
             })),
+          ...Object.values(recurringMeals)
+            .filter(isSuppScheduledToday)
+            .map((m) => ({ item: m, type: "meal" })),
         ];
         if (planItems.length === 0) return null;
         let doneCount = 0;
         let failedCount = 0;
         planItems.forEach(({ item, type }) => {
-          const isSupp = type === "supplement";
-          const done = isSupp
-            ? isRecurringDone(item)
-            : isRecurringGymDone(item);
-          if (done) {
+          const kind = planKinds[type];
+          if (kind.isDone(item)) {
             doneCount++;
             return;
           }
-          const failedKey = isSupp
-            ? `recurring-${item.id}`
-            : `recurring-gym-${item.id}`;
-          if (isRecurringFailed(failedKey)) failedCount++;
+          if (isRecurringFailed(`${kind.prefix}${item.id}`)) failedCount++;
         });
         const total = planItems.length;
         const pendingCount = total - doneCount - failedCount;

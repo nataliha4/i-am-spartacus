@@ -1265,3 +1265,77 @@ test("an editor moves one of the owner's planned items for that day, and back", 
 
   await editorContext.close();
 });
+
+test("an editor schedules a meal for the owner and confirms it, logging a Food entry", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("plan-meal").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const meals = editorPage.locator("#shared-schedule-food");
+  await expect(meals.getByText("No recurring meals set up yet.")).toBeVisible();
+  await meals.getByText("+ Add Recurring Meals").click();
+  await meals.getByPlaceholder("e.g., Lunch").fill("Dinner");
+  await meals.locator('input[type="time"]').fill("00:00");
+  await editorPage
+    .getByRole("button", { name: "Add Recurring Meals", exact: true })
+    .click();
+  await expect(meals.getByText("Daily at 12:00 AM")).toBeVisible();
+
+  const plan = editorPage.locator("#shared-plan-for-today");
+  await plan.getByText("Dinner", { exact: true }).click();
+  await plan.getByRole("button", { name: "Confirm", exact: true }).click();
+  await expect(plan.getByText("Dinner", { exact: true })).toHaveCSS(
+    "text-decoration-line",
+    "line-through",
+  );
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const meal = snapshot.rows.find(
+    (row: { kind: string }) => row.kind === "schedule",
+  );
+  expect(meal.category).toBe("food");
+  expect(
+    snapshot.rows.filter(
+      (row: { kind: string; category: string }) =>
+        row.kind === "entry" && row.category === "food",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({ note: "Dinner" }),
+    }),
+  ]);
+  expect(
+    snapshot.rows
+      .filter((row: { kind: string }) => row.kind === "checklist")
+      .map((row: { data: unknown }) => row.data),
+  ).toEqual([{ key: `recurring-meal-${meal.id}`, done: true, failed: false }]);
+
+  // The owner sees the meal in their own Settings too.
+  await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
+
+  await editorContext.close();
+});

@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { localTime, scheduledOn } from "../../shared/model";
-import { actualCompletionTime, onDay } from "../../shared/checklist";
+import {
+  actualCompletionTime,
+  onDay,
+  PLAN_CATEGORY,
+  PLAN_ICON,
+  planKey,
+} from "../../shared/checklist";
 import MoveTime from "./MoveTime";
 
 const dayNames = [
@@ -412,6 +418,12 @@ function PlanForToday({
         item: onDay(g, `recurring-gym-${g.id}`, dayData),
         type: "gym",
       })),
+    ...Object.values(state.recurringMeals ?? {})
+      .filter((m) => scheduledOn(m, date))
+      .map((m) => ({
+        item: onDay(m, `recurring-meal-${m.id}`, dayData),
+        type: "meal",
+      })),
   ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
   const shiftDay = (days) => {
     const d = parseLocalDate(date);
@@ -512,11 +524,9 @@ function PlanForToday({
         </div>
       )}
       {planItems.map(({ item, type }) => {
-        const isSupp = type === "supplement";
-        const typeIcon = isSupp ? "💊" : "🤸";
-        const key = isSupp
-          ? `recurring-${item.id}`
-          : `recurring-gym-${item.id}`;
+        const category = PLAN_CATEGORY[type];
+        const typeIcon = PLAN_ICON[category];
+        const key = planKey(type, item.id);
         const done = isDone(key);
         const failed = isFailed(key);
         if (isEditor && confirmingId === item.id) {
@@ -846,12 +856,7 @@ function PlanForToday({
               }}
             >
               {formatTime12h(
-                (done &&
-                  actualCompletionTime(
-                    dayData,
-                    item,
-                    isSupp ? "supplements" : "gym",
-                  )) ||
+                (done && actualCompletionTime(dayData, item, category)) ||
                   item.time,
               )}
             </div>
@@ -917,6 +922,18 @@ export default function SharedPlan({
         icon="🤸"
         label="Activities"
         placeholder="e.g., Light walk"
+        styles={styles}
+        formatTime12h={formatTime12h}
+        onChanged={onChanged}
+      />
+      <ScheduleSection
+        ownerUserId={owner.userId}
+        isEditor={isEditor}
+        items={state.recurringMeals ?? {}}
+        category="food"
+        icon="🍽️"
+        label="Meals"
+        placeholder="e.g., Lunch"
         styles={styles}
         formatTime12h={formatTime12h}
         onChanged={onChanged}

@@ -2,6 +2,41 @@ import type { LegacyEntry, LegacyState } from "./legacy";
 
 type Day = LegacyState["entries"][string];
 
+/** What a planned item logs when it's confirmed. */
+export type PlanCategory = "supplements" | "gym" | "food";
+
+/** The checklist key of a planned item: `recurring-<id>` for pills, etc. */
+export const PLAN_PREFIX: Record<PlanCategory, string> = {
+  supplements: "recurring-",
+  gym: "recurring-gym-",
+  food: "recurring-meal-",
+};
+
+/** Plan item types as the Plan screens name them, and what each logs. */
+export const PLAN_CATEGORY = {
+  supplement: "supplements",
+  gym: "gym",
+  meal: "food",
+} as const satisfies Record<string, PlanCategory>;
+
+export const PLAN_ICON: Record<PlanCategory, string> = {
+  supplements: "💊",
+  gym: "🤸",
+  food: "🍽️",
+};
+
+/** The checklist key of a Plan item of that type. */
+export function planKey(type: keyof typeof PLAN_CATEGORY, id: string) {
+  return `${PLAN_PREFIX[PLAN_CATEGORY[type]]}${id}`;
+}
+
+/** The field of the logged entry that holds the planned item's name. */
+export const LOG_FIELD: Record<PlanCategory, string> = {
+  supplements: "name",
+  gym: "activity",
+  food: "note",
+};
+
 /**
  * Planned items moved to another time for one day only, by checklist key.
  * Stored on the day as `movedRecurring: ["<key>@HH:MM", ...]`.
@@ -107,9 +142,9 @@ export function checklistMark(
 export function actualCompletionTime(
   day: LegacyState["entries"][string] | undefined,
   schedule: { name: unknown },
-  category: "supplements" | "gym",
+  category: PlanCategory,
 ): string | null {
-  const field = category === "gym" ? "activity" : "name";
+  const field = LOG_FIELD[category];
   const dismissed = (day?.dueDismissed ?? []) as string[];
   const matches = ((day?.[category] ?? []) as LegacyEntry[]).filter(
     (entry) =>
@@ -127,7 +162,7 @@ export function completeChecklist(
   entries: LegacyState["entries"],
   date: string,
   schedule: { id: string; name: unknown },
-  category: "supplements" | "gym",
+  category: PlanCategory,
   time: string,
   notes: string,
   // When a missed dose is taken on another day, the scheduled day is still
@@ -137,13 +172,13 @@ export function completeChecklist(
   logDate: string = date,
 ): LegacyState["entries"] {
   const day = entries[date] ?? {};
-  const key = `${category === "gym" ? "recurring-gym" : "recurring"}-${schedule.id}`;
+  const key = `${PLAN_PREFIX[category]}${schedule.id}`;
   const dismissed = (day.dueDismissed ?? []) as string[];
   if (dismissed.includes(key)) return entries;
   const id = crypto.randomUUID();
   const log = {
     id,
-    [category === "gym" ? "activity" : "name"]: schedule.name,
+    [LOG_FIELD[category]]: schedule.name,
     time,
     notes: notes || "",
   };

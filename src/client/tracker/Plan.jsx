@@ -8,6 +8,7 @@ export default function Plan({ model }) {
     recurringSupps,
     isSuppScheduledToday,
     recurringGym,
+    recurringMeals,
     currentDate,
     appSettings,
     parseLocalDate,
@@ -40,9 +41,71 @@ export default function Plan({ model }) {
     markRecurringFailed,
     clearRecurringFailed,
     moveRecurring,
+    isRecurringMealDone,
+    confirmRecurringMealDone,
+    uncheckRecurringMeal,
+    confirmingMealId,
+    setConfirmingMealId,
+    confirmMealTime,
+    setConfirmMealTime,
+    confirmMealDate,
+    setConfirmMealDate,
+    confirmingUncheckMealId,
+    setConfirmingUncheckMealId,
     getCurrentTimeHHMM,
     formatTime12h,
   } = model;
+  // Each kind of planned item: how it shows, and its own confirm state.
+  const kinds = {
+    supplement: {
+      icon: "💊",
+      prefix: "recurring-",
+      category: "supplements",
+      isDone: isRecurringDone,
+      confirmingId: confirmingSuppId,
+      setConfirmingId: setConfirmingSuppId,
+      confirmTimeVal: confirmTime,
+      setConfirmTimeVal: setConfirmTime,
+      confirmDateVal: confirmDate,
+      setConfirmDateVal: setConfirmDate,
+      confirmingUncheckId: confirmingUncheckSuppId,
+      setConfirmingUncheckId: setConfirmingUncheckSuppId,
+      onConfirmDone: confirmRecurringDone,
+      onUncheck: uncheckRecurring,
+    },
+    gym: {
+      icon: "🤸",
+      prefix: "recurring-gym-",
+      category: "gym",
+      isDone: isRecurringGymDone,
+      confirmingId: confirmingGymId,
+      setConfirmingId: setConfirmingGymId,
+      confirmTimeVal: confirmGymTime,
+      setConfirmTimeVal: setConfirmGymTime,
+      confirmDateVal: confirmGymDate,
+      setConfirmDateVal: setConfirmGymDate,
+      confirmingUncheckId: confirmingUncheckGymId,
+      setConfirmingUncheckId: setConfirmingUncheckGymId,
+      onConfirmDone: confirmRecurringGymDone,
+      onUncheck: uncheckRecurringGym,
+    },
+    meal: {
+      icon: "🍽️",
+      prefix: "recurring-meal-",
+      category: "food",
+      isDone: isRecurringMealDone,
+      confirmingId: confirmingMealId,
+      setConfirmingId: setConfirmingMealId,
+      confirmTimeVal: confirmMealTime,
+      setConfirmTimeVal: setConfirmMealTime,
+      confirmDateVal: confirmMealDate,
+      setConfirmDateVal: setConfirmMealDate,
+      confirmingUncheckId: confirmingUncheckMealId,
+      setConfirmingUncheckId: setConfirmingUncheckMealId,
+      onConfirmDone: confirmRecurringMealDone,
+      onUncheck: uncheckRecurringMeal,
+    },
+  };
   return (
     <div style={styles.content}>
       {(() => {
@@ -58,6 +121,12 @@ export default function Plan({ model }) {
             .map((g) => ({
               item: onDay(g, `recurring-gym-${g.id}`, todayData),
               type: "gym",
+            })),
+          ...Object.values(recurringMeals)
+            .filter(isSuppScheduledToday)
+            .map((m) => ({
+              item: onDay(m, `recurring-meal-${m.id}`, todayData),
+              type: "meal",
             })),
         ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
         const isToday =
@@ -75,41 +144,23 @@ export default function Plan({ model }) {
             )}
             <div>
               {planItems.map(({ item, type }) => {
-                const isSupp = type === "supplement";
-                const typeIcon = isSupp ? "💊" : "🤸";
-                const done = isSupp
-                  ? isRecurringDone(item)
-                  : isRecurringGymDone(item);
-                const failedKey = isSupp
-                  ? `recurring-${item.id}`
-                  : `recurring-gym-${item.id}`;
+                const kind = kinds[type];
+                const typeIcon = kind.icon;
+                const done = kind.isDone(item);
+                const failedKey = `${kind.prefix}${item.id}`;
                 const failed = isRecurringFailed(failedKey);
-                const confirmingId = isSupp
-                  ? confirmingSuppId
-                  : confirmingGymId;
-                const setConfirmingId = isSupp
-                  ? setConfirmingSuppId
-                  : setConfirmingGymId;
-                const confirmTimeVal = isSupp ? confirmTime : confirmGymTime;
-                const setConfirmTimeVal = isSupp
-                  ? setConfirmTime
-                  : setConfirmGymTime;
-                const confirmDateVal = isSupp ? confirmDate : confirmGymDate;
-                const setConfirmDateVal = isSupp
-                  ? setConfirmDate
-                  : setConfirmGymDate;
-                const confirmingUncheckId = isSupp
-                  ? confirmingUncheckSuppId
-                  : confirmingUncheckGymId;
-                const setConfirmingUncheckId = isSupp
-                  ? setConfirmingUncheckSuppId
-                  : setConfirmingUncheckGymId;
-                const onConfirmDone = isSupp
-                  ? confirmRecurringDone
-                  : confirmRecurringGymDone;
-                const onUncheck = isSupp
-                  ? uncheckRecurring
-                  : uncheckRecurringGym;
+                const {
+                  confirmingId,
+                  setConfirmingId,
+                  confirmTimeVal,
+                  setConfirmTimeVal,
+                  confirmDateVal,
+                  setConfirmDateVal,
+                  confirmingUncheckId,
+                  setConfirmingUncheckId,
+                  onConfirmDone,
+                  onUncheck,
+                } = kind;
                 const isConfirming = confirmingId === item.id;
                 if (isConfirming) {
                   return (
@@ -473,7 +524,7 @@ export default function Plan({ model }) {
                           actualCompletionTime(
                             todayData,
                             item,
-                            isSupp ? "supplements" : "gym",
+                            kind.category,
                           )) ||
                           item.time,
                       )}

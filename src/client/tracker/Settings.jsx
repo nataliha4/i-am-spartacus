@@ -33,6 +33,17 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     showAddRecurringGym,
     setShowAddRecurringGym,
     setRecurringGym,
+    recurringMeals,
+    editingMealRecurringId,
+    editMealRecurringData,
+    setEditMealRecurringData,
+    saveEditRecurringMeal,
+    cancelEditRecurringMeal,
+    deleteRecurringMeal,
+    startEditRecurringMeal,
+    showAddRecurringMeal,
+    setShowAddRecurringMeal,
+    setRecurringMeals,
     getTodayDateKey,
   } = model;
   const [appSettings, setDraftSettings] = useState(savedSettings);
@@ -1099,6 +1110,353 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             </button>
             <button
               onClick={() => setShowAddRecurringGym(false)}
+              style={styles.cancelButton}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div style={styles.card}>
+        <div style={styles.cardTitle}>🍽️ Recurring Meals</div>
+        {Object.keys(recurringMeals).length === 0 && !showAddRecurringMeal && (
+          <div style={styles.emptyState}>No recurring meals yet.</div>
+        )}
+        {Object.keys(recurringMeals).length > 0 && (
+          <>
+            {Object.values(recurringMeals)
+              .slice()
+              .sort((a, b) => (a.time || "").localeCompare(b.time || ""))
+              .map((item) => {
+                const isEditingThis = editingMealRecurringId === item.id;
+                if (isEditingThis) {
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: "1rem 1.25rem",
+                        backgroundColor: "#fff",
+                        border: "2px solid #333",
+                        borderRadius: "8px",
+                        marginBottom: "0.75rem",
+                      }}
+                    >
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Meal name
+                      </label>
+                      <input
+                        type="text"
+                        value={editMealRecurringData.name}
+                        onChange={(e) =>
+                          setEditMealRecurringData({
+                            ...editMealRecurringData,
+                            name: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Frequency
+                      </label>
+                      <select
+                        value={editMealRecurringData.frequency || "daily"}
+                        onChange={(e) =>
+                          setEditMealRecurringData({
+                            ...editMealRecurringData,
+                            frequency: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      >
+                        <option value="daily">Daily</option>
+                        <option value="weekly">Weekly</option>
+                      </select>
+                      {editMealRecurringData.frequency === "weekly" && (
+                        <>
+                          <label
+                            style={{
+                              fontSize: "13px",
+                              color: "#666",
+                            }}
+                          >
+                            Day of week
+                          </label>
+                          <select
+                            value={editMealRecurringData.dayOfWeek ?? "1"}
+                            onChange={(e) =>
+                              setEditMealRecurringData({
+                                ...editMealRecurringData,
+                                dayOfWeek: e.target.value,
+                              })
+                            }
+                            style={styles.editInput}
+                          >
+                            {dayNames.map((day, idx) => (
+                              <option key={idx} value={idx}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Time to remind me
+                      </label>
+                      <input
+                        type="time"
+                        value={editMealRecurringData.time}
+                        onChange={(e) =>
+                          setEditMealRecurringData({
+                            ...editMealRecurringData,
+                            time: e.target.value,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Created on (leave blank if it's always applied)
+                      </label>
+                      <input
+                        type="date"
+                        value={editMealRecurringData.createdDate || ""}
+                        onChange={(e) =>
+                          setEditMealRecurringData({
+                            ...editMealRecurringData,
+                            createdDate: e.target.value || undefined,
+                          })
+                        }
+                        style={styles.editInput}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "0.5rem",
+                          marginTop: "0.5rem",
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <button
+                          onClick={saveEditRecurringMeal}
+                          style={styles.saveButton}
+                        >
+                          Save
+                        </button>
+                        <button
+                          onClick={cancelEditRecurringMeal}
+                          style={styles.cancelButton}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          onClick={async () =>
+                            await deleteRecurringMeal(item.id, item._revision)
+                          }
+                          style={styles.deleteButton}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => startEditRecurringMeal(item)}
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      gap: "0.75rem",
+                      padding: "1rem 1.25rem",
+                      backgroundColor: "#fff",
+                      border: "2px solid #e0e0e0",
+                      borderRadius: "8px",
+                      marginBottom: "0.75rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <div
+                      style={{
+                        flex: "1 1 10rem",
+                        minWidth: 0,
+                        fontWeight: "600",
+                        fontSize: "17px",
+                        color: "#333",
+                      }}
+                    >
+                      {item.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "15px",
+                        color: "#666",
+                        fontWeight: "600",
+                        flexShrink: 1,
+                      }}
+                    >
+                      {item.frequency === "weekly"
+                        ? `Weekly (${dayNames[parseInt(item.dayOfWeek, 10)]}) at ${formatTime12h(item.time)}`
+                        : `Daily at ${formatTime12h(item.time)}`}
+                    </div>
+                  </div>
+                );
+              })}
+          </>
+        )}
+        {!showAddRecurringMeal && (
+          <div
+            onClick={() => setShowAddRecurringMeal(true)}
+            style={{
+              textAlign: "center",
+              color: "#666",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer",
+              marginTop: "0.5rem",
+            }}
+          >
+            + Add Recurring Meal
+          </div>
+        )}
+      </div>
+
+      {showAddRecurringMeal && (
+        <div id="add-recurring-meal-card" style={styles.card}>
+          <div style={styles.cardTitle}>🍽️ Add Recurring Meal</div>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Meal name</label>
+            <input
+              type="text"
+              placeholder="e.g., Lunch"
+              value={formData.recurringMealName}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  recurringMealName: e.target.value,
+                })
+              }
+              style={styles.input}
+            />
+          </div>
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Frequency</label>
+            <select
+              value={formData.recurringMealFrequency}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  recurringMealFrequency: e.target.value,
+                })
+              }
+              style={styles.select}
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </div>
+          {formData.recurringMealFrequency === "weekly" && (
+            <div style={styles.formGroup}>
+              <label style={styles.label}>Day of week</label>
+              <select
+                value={formData.recurringMealDayOfWeek}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    recurringMealDayOfWeek: e.target.value,
+                  })
+                }
+                style={styles.select}
+              >
+                {dayNames.map((day, idx) => (
+                  <option key={idx} value={idx}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div style={styles.formGroup}>
+            <label style={styles.label}>Time to remind me</label>
+            <input
+              type="time"
+              value={formData.recurringMealTime}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  recurringMealTime: e.target.value,
+                })
+              }
+              style={styles.input}
+            />
+          </div>
+          <div
+            style={{
+              display: "flex",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <button
+              onClick={async () => {
+                if (formData.recurringMealName && formData.recurringMealTime) {
+                  if (
+                    !(await setRecurringMeals((prev) => {
+                      const id = crypto.randomUUID();
+                      return {
+                        ...prev,
+                        [id]: {
+                          id,
+                          name: formData.recurringMealName,
+                          time: formData.recurringMealTime,
+                          frequency: formData.recurringMealFrequency,
+                          dayOfWeek:
+                            formData.recurringMealFrequency === "weekly"
+                              ? formData.recurringMealDayOfWeek
+                              : undefined,
+                          createdDate: getTodayDateKey(),
+                        },
+                      };
+                    }))
+                  )
+                    return false;
+                  setFormData({
+                    ...formData,
+                    recurringMealName: "",
+                    recurringMealTime: "",
+                    recurringMealFrequency: "daily",
+                    recurringMealDayOfWeek: "1",
+                  });
+                  setShowAddRecurringMeal(false);
+                }
+              }}
+              style={styles.button}
+            >
+              Add Recurring Meal
+            </button>
+            <button
+              onClick={() => setShowAddRecurringMeal(false)}
               style={styles.cancelButton}
             >
               Cancel

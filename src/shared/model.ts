@@ -274,7 +274,7 @@ export function validateRow(input: Row): Row {
       break;
     }
     case "schedule":
-      z.enum(["supplements", "gym"]).parse(row.category);
+      z.enum(["supplements", "gym", "food"]).parse(row.category);
       z.null().parse(row.date);
       data = scheduleSchema.parse(row.data);
       break;
@@ -288,11 +288,16 @@ export function validateRow(input: Row): Row {
             .refine(
               (key) =>
                 key === WEIGHT_CHECKLIST_KEY ||
-                (/^(recurring-gym|recurring|logged)-/.test(key) &&
+                (/^(recurring-gym|recurring-meal|recurring|logged)-/.test(
+                  key,
+                ) &&
                   z
                     .uuid()
                     .safeParse(
-                      key.replace(/^(recurring-gym|recurring|logged)-/, ""),
+                      key.replace(
+                        /^(recurring-gym|recurring-meal|recurring|logged)-/,
+                        "",
+                      ),
                     ).success),
               "Checklist key must end in a UUID",
             ),

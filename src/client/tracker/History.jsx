@@ -33,6 +33,7 @@ export default function History({ model }) {
     planCompletionChartRef,
     recurringSupps,
     recurringGym,
+    recurringMeals,
     correlationWindowHours,
     setCorrelationWindowHours,
     minSeverityFilter,
@@ -545,7 +546,8 @@ export default function History({ model }) {
               if (historyDateTo && d > historyDateTo) return false;
               const planned =
                 Object.values(recurringSupps).some((s) => scheduledOn(s, d)) ||
-                Object.values(recurringGym).some((g) => scheduledOn(g, d));
+                Object.values(recurringGym).some((g) => scheduledOn(g, d)) ||
+                Object.values(recurringMeals).some((m) => scheduledOn(m, d));
               return planned;
             });
             if (!hasData) {

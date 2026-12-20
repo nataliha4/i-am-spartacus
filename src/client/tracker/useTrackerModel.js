@@ -37,10 +37,18 @@ const formatSleepHM = (decimalHours) => {
 };
 export default () => {
   const {
-    state: { entries, recurringSupps, recurringGym, appSettings, activeFast },
+    state: {
+      entries,
+      recurringSupps,
+      recurringGym,
+      recurringMeals = {},
+      appSettings,
+      activeFast,
+    },
     setEntries,
     setRecurringSupps,
     setRecurringGym,
+    setRecurringMeals,
     setAppSettings,
     setActiveFast,
     startFastRemote,
@@ -119,6 +127,10 @@ export default () => {
     recurringGymTime: "",
     recurringGymFrequency: "daily",
     recurringGymDayOfWeek: "1",
+    recurringMealName: "",
+    recurringMealTime: "",
+    recurringMealFrequency: "daily",
+    recurringMealDayOfWeek: "1",
   });
 
   // Tick every 30s so the live elapsed-fasting display stays current
@@ -365,6 +377,10 @@ export default () => {
       recurringGymTime: "",
       recurringGymFrequency: "daily",
       recurringGymDayOfWeek: "1",
+      recurringMealName: "",
+      recurringMealTime: "",
+      recurringMealFrequency: "daily",
+      recurringMealDayOfWeek: "1",
     });
     if (category === "weight") {
       // Land on the half of the day this reading belongs to, so it's in
@@ -399,6 +415,7 @@ export default () => {
   const [showWeightEntryForm, setShowWeightEntryForm] = useState(false);
   const [showAddRecurringSupp, setShowAddRecurringSupp] = useState(false);
   const [showAddRecurringGym, setShowAddRecurringGym] = useState(false);
+  const [showAddRecurringMeal, setShowAddRecurringMeal] = useState(false);
   const [historyTypeFilters, setHistoryTypeFilters] = useState([]);
   const [historyDateFrom, setHistoryDateFrom] = useState(() => {
     const d = new Date();
@@ -818,6 +835,9 @@ export default () => {
         ...Object.values(recurringGym)
           .filter((g) => scheduledOn(g, d))
           .map((g) => `recurring-gym-${g.id}`),
+        ...Object.values(recurringMeals)
+          .filter((m) => scheduledOn(m, d))
+          .map((m) => `recurring-meal-${m.id}`),
       ];
       if (planKeys.length === 0) return;
       const dismissed = dayData.dueDismissed || [];
@@ -943,6 +963,7 @@ export default () => {
     historyDateTo,
     recurringSupps,
     recurringGym,
+    recurringMeals,
   ]);
   const [editActiveFastTime, setEditActiveFastTime] = useState("");
   const [editActiveFastDate, setEditActiveFastDate] = useState("");
@@ -1351,6 +1372,68 @@ export default () => {
     if (editingGymRecurringId === id) cancelEditRecurringGym();
     return true;
   };
+  // Scheduled meals work like recurring pills: confirming one logs a Food
+  // entry named after the meal and ticks it off that day's Plan.
+  const isRecurringMealDone = (item) =>
+    (todayData.dueDismissed || []).includes(`recurring-meal-${item.id}`);
+  const uncheckRecurringMeal = (item) => {
+    const key = `recurring-meal-${item.id}`;
+    return setEntries((prev) => {
+      const prevDay = prev[dateKey] || {};
+      return {
+        ...prev,
+        [dateKey]: {
+          ...prevDay,
+          dueDismissed: (prevDay.dueDismissed || []).filter((k) => k !== key),
+        },
+      };
+    });
+  };
+  const confirmRecurringMealDone = (item, time, notes, logDate = dateKey) =>
+    setEntries((prev) =>
+      completeChecklist(prev, dateKey, item, "food", time, notes, logDate),
+    );
+  const [confirmingMealId, setConfirmingMealId] = useState(null);
+  const [confirmMealTime, setConfirmMealTime] = useState("");
+  const [confirmMealDate, setConfirmMealDate] = useState("");
+  const [confirmingUncheckMealId, setConfirmingUncheckMealId] = useState(null);
+  const [editingMealRecurringId, setEditingMealRecurringId] = useState(null);
+  const [editMealRecurringData, setEditMealRecurringData] = useState({});
+  const startEditRecurringMeal = (item) => {
+    setEditingMealRecurringId(item.id);
+    setEditMealRecurringData({ ...item });
+  };
+  const cancelEditRecurringMeal = () => {
+    setEditingMealRecurringId(null);
+    setEditMealRecurringData({});
+  };
+  const saveEditRecurringMeal = async () => {
+    if (
+      !(await setRecurringMeals((prev) => ({
+        ...prev,
+        [editingMealRecurringId]: {
+          ...prev[editingMealRecurringId],
+          _revision: editMealRecurringData._revision,
+          name: editMealRecurringData.name,
+          time: editMealRecurringData.time,
+          frequency: editMealRecurringData.frequency || "daily",
+          dayOfWeek:
+            editMealRecurringData.frequency === "weekly"
+              ? editMealRecurringData.dayOfWeek
+              : undefined,
+          createdDate: editMealRecurringData.createdDate || undefined,
+        },
+      })))
+    )
+      return false;
+    cancelEditRecurringMeal();
+    return true;
+  };
+  const deleteRecurringMeal = async (id, revision) => {
+    if (!(await removeEntity("schedule", id, revision))) return false;
+    if (editingMealRecurringId === id) cancelEditRecurringMeal();
+    return true;
+  };
   const fastingStatus = getFastingStatus();
   const getDayTimeline = () => {
     const weightUnit = appSettings.weightUnit || "kg";
@@ -1573,6 +1656,7 @@ export default () => {
     setEntries,
     setRecurringSupps,
     setRecurringGym,
+    setRecurringMeals,
     setAppSettings,
     setActiveFast,
     startFastRemote,
@@ -1580,6 +1664,7 @@ export default () => {
     entries,
     recurringSupps,
     recurringGym,
+    recurringMeals,
     appSettings,
     activeFast,
     nowTick,
@@ -1630,6 +1715,8 @@ export default () => {
     setShowAddRecurringSupp,
     showAddRecurringGym,
     setShowAddRecurringGym,
+    showAddRecurringMeal,
+    setShowAddRecurringMeal,
     historyTypeFilters,
     setHistoryTypeFilters,
     historyDateFrom,
@@ -1721,6 +1808,25 @@ export default () => {
     cancelEditRecurringGym,
     saveEditRecurringGym,
     deleteRecurringGym,
+    isRecurringMealDone,
+    uncheckRecurringMeal,
+    confirmRecurringMealDone,
+    confirmingMealId,
+    setConfirmingMealId,
+    confirmMealTime,
+    setConfirmMealTime,
+    confirmMealDate,
+    setConfirmMealDate,
+    confirmingUncheckMealId,
+    setConfirmingUncheckMealId,
+    editingMealRecurringId,
+    setEditingMealRecurringId,
+    editMealRecurringData,
+    setEditMealRecurringData,
+    startEditRecurringMeal,
+    cancelEditRecurringMeal,
+    saveEditRecurringMeal,
+    deleteRecurringMeal,
     fastingStatus,
     getDayTimeline,
     dayTimeline,

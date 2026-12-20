@@ -33,6 +33,9 @@ type Context = {
   setRecurringGym: (
     update: Update<LegacyState["recurringGym"]>,
   ) => Promise<boolean>;
+  setRecurringMeals: (
+    update: Update<LegacyState["recurringMeals"]>,
+  ) => Promise<boolean>;
   setAppSettings: (
     update: Update<LegacyState["appSettings"]>,
   ) => Promise<boolean>;
@@ -288,6 +291,7 @@ export function TrackerProvider({
     setEntries: update("entries"),
     setRecurringSupps: update("recurringSupps"),
     setRecurringGym: update("recurringGym"),
+    setRecurringMeals: update("recurringMeals"),
     setAppSettings: update("appSettings"),
     setActiveFast: update("activeFast"),
     save,

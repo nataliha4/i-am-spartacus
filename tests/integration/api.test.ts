@@ -163,6 +163,50 @@ describe("authenticated PostgreSQL API", () => {
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
   });
+  test("a meal schedule can't be saved back as a pill by an out-of-date app", async () => {
+    const meal: Row = {
+      id: crypto.randomUUID(),
+      kind: "schedule",
+      date: null,
+      category: "food",
+      revision: 0,
+      data: { name: "Lunch", time: "13:00", frequency: "daily" },
+    };
+    expect(
+      (
+        await request("/commit", cookieA, {
+          operations: [{ action: "put", row: meal }],
+        })
+      ).status,
+    ).toBe(200);
+    const asPill = { ...meal, category: "supplements", revision: 1 };
+    expect(
+      (
+        await request("/commit", cookieA, {
+          operations: [{ action: "put", row: asPill }],
+        })
+      ).status,
+    ).toBe(409);
+    const renamed = {
+      ...meal,
+      revision: 1,
+      data: { ...meal.data, name: "Late lunch" },
+    };
+    expect(
+      (
+        await request("/commit", cookieA, {
+          operations: [{ action: "put", row: renamed }],
+        })
+      ).status,
+    ).toBe(200);
+    const saved = (
+      (await (await request("/state", cookieA)).json()) as Snapshot
+    ).rows.find((r) => r.id === meal.id);
+    expect(saved).toMatchObject({
+      category: "food",
+      data: { name: "Late lunch" },
+    });
+  });
   test("a batch rolls back when any revision conflicts", async () => {
     const row = food();
     expect(

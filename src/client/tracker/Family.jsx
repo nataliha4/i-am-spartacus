@@ -3,7 +3,14 @@ import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
 import { localDate, localTime, scheduledOn } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
-import { checklistMark, onDay } from "../../shared/checklist";
+import {
+  checklistMark,
+  LOG_FIELD,
+  onDay,
+  PLAN_CATEGORY,
+  PLAN_ICON,
+  planKey,
+} from "../../shared/checklist";
 import {
   toKg,
   weightInputValue,
@@ -912,20 +919,20 @@ function SharedTimeline({
     setBusy(true);
     setActionError("");
     try {
-      const isSupp = type === "supplement";
+      const category = PLAN_CATEGORY[type];
       const entryRow = {
         id: crypto.randomUUID(),
         kind: "entry",
         date: day,
-        category: isSupp ? "supplements" : "gym",
+        category,
         revision: 0,
         data: {
-          [isSupp ? "name" : "activity"]: item.name,
+          [LOG_FIELD[category]]: item.name,
           time,
           notes: notes || "",
         },
       };
-      const key = isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`;
+      const key = planKey(type, item.id);
       await api(
         `/shared/${owner.userId}/commit`,
         {
@@ -954,10 +961,7 @@ function SharedTimeline({
     setBusy(true);
     setActionError("");
     try {
-      const key =
-        type === "supplement"
-          ? `recurring-${item.id}`
-          : `recurring-gym-${item.id}`;
+      const key = planKey(type, item.id);
       const other = mark === "done" ? "failed" : "done";
       const operations = rows
         .filter(
@@ -1011,10 +1015,7 @@ function SharedTimeline({
     setBusy(true);
     setActionError("");
     try {
-      const key =
-        type === "supplement"
-          ? `recurring-${item.id}`
-          : `recurring-gym-${item.id}`;
+      const key = planKey(type, item.id);
       const existing = rows.filter(
         (row) =>
           row.kind === "checklist" && row.date === day && row.data?.key === key,
@@ -1074,8 +1075,7 @@ function SharedTimeline({
     setBusy(true);
     setActionError("");
     try {
-      const isSupp = type === "supplement";
-      const key = isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`;
+      const key = planKey(type, item.id);
       await api(
         `/shared/${owner.userId}/commit`,
         { operations: [checklistMark(rows, day, key, { failed: true })] },
@@ -1217,12 +1217,15 @@ function SharedTimeline({
                     item: onDay(g, `recurring-gym-${g.id}`, todayData),
                     type: "gym",
                   })),
+                ...Object.values(state.recurringMeals ?? {})
+                  .filter((m) => scheduledOn(m, today))
+                  .map((m) => ({
+                    item: onDay(m, `recurring-meal-${m.id}`, todayData),
+                    type: "meal",
+                  })),
               ]
                 .filter(({ item, type }) => {
-                  const key =
-                    type === "supplement"
-                      ? `recurring-${item.id}`
-                      : `recurring-gym-${item.id}`;
+                  const key = planKey(type, item.id);
                   if (isDone(key) || isFailed(key)) return false;
                   if (!item.time) return false;
                   return true;
@@ -1239,7 +1242,7 @@ function SharedTimeline({
                 <div id="shared-upcoming-card" style={styles.card}>
                   <div style={styles.cardTitle}>🔔 Upcoming</div>
                   {upcomingItems.map(({ item, type }) => {
-                    const typeIcon = type === "supplement" ? "💊" : "🤸";
+                    const typeIcon = PLAN_ICON[PLAN_CATEGORY[type]];
                     const [h, m] = item.time.split(":").map(Number);
                     const scheduledMin = h * 60 + m;
                     const diffMin = scheduledMin - nowTotalMin;

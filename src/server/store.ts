@@ -136,8 +136,13 @@ export async function applyOperations(
         if (row.revision === 0) {
           pending.push(row);
         } else {
+          // A schedule never changes what it is (pill, activity, meal): an
+          // out-of-date app that doesn't know meals would otherwise save one
+          // back as a pill. It gets the reload-and-review conflict instead.
+          const sameCategory =
+            kind === "schedule" ? sql`AND category=${row.category}` : sql``;
           const result =
-            await sql`UPDATE ${sql(tables[kind])} SET date=${row.date}, category=${row.category}, data=${JSON.stringify(row.data)}::jsonb, revision=revision+1, updated_at=now() WHERE id=${id} AND user_id=${userId} AND revision=${row.revision} RETURNING id`;
+            await sql`UPDATE ${sql(tables[kind])} SET date=${row.date}, category=${row.category}, data=${JSON.stringify(row.data)}::jsonb, revision=revision+1, updated_at=now() WHERE id=${id} AND user_id=${userId} AND revision=${row.revision} ${sameCategory} RETURNING id`;
           if (!result.length)
             throw new AppError(
               409,

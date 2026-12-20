@@ -1958,3 +1958,60 @@ test("a planned item moves to a later time for today only, and can go back", asy
   ).toEqual([]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("a recurring meal shows on the Plan and Upcoming, and confirming it logs a Food entry", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByText("No recurring meals yet.")).toBeVisible();
+  await page.getByText("+ Add Recurring Meal", { exact: true }).click();
+  const addCard = page.locator("#add-recurring-meal-card");
+  await addCard.getByPlaceholder("e.g., Lunch").fill("Lunch");
+  await addCard.locator('input[type="time"]').fill("00:00");
+  await page
+    .getByRole("button", { name: "Add Recurring Meal", exact: true })
+    .click();
+  await expect(page.getByText("Lunch", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#upcoming-card")).toContainText("🍽️");
+  await expect(page.locator("#upcoming-card")).toContainText("Lunch");
+
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByText("Lunch", { exact: true }).click();
+  await page.getByPlaceholder("e.g., dosage, duration...").fill("soup");
+  await page.getByRole("button", { name: "Confirm", exact: true }).click();
+  // Ticked off: tapping it now offers to unmark it.
+  await page.getByText("Lunch", { exact: true }).click();
+  await expect(page.getByText("Unmark 🍽️ Lunch?")).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const meal = snapshot.rows.find(
+    (row: { kind: string }) => row.kind === "schedule",
+  );
+  expect(meal).toMatchObject({
+    category: "food",
+    data: expect.objectContaining({ name: "Lunch", time: "00:00" }),
+  });
+  expect(
+    snapshot.rows.filter(
+      (row: { kind: string; category: string }) =>
+        row.kind === "entry" && row.category === "food",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({ note: "Lunch", notes: "soup" }),
+    }),
+  ]);
+  expect(
+    snapshot.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([
+    expect.objectContaining({
+      data: { key: `recurring-meal-${meal.id}`, done: true, failed: false },
+    }),
+  ]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
