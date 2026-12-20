@@ -1,4 +1,4 @@
-import { completeChecklist } from "../../shared/checklist";
+import { completeChecklist, withMovedTime } from "../../shared/checklist";
 import {
   historyItems,
   symptomFoodContext,
@@ -1162,6 +1162,13 @@ export default () => {
     const failed = todayData.failedRecurring || [];
     return failed.includes(key);
   };
+  // Moves a planned item to another time for the viewed day only, or puts
+  // it back to its usual time when `time` is null.
+  const moveRecurring = (key, time) =>
+    setEntries((prev) => ({
+      ...prev,
+      [dateKey]: withMovedTime(prev[dateKey], key, time),
+    }));
   const markRecurringFailed = async (key) => {
     if (
       !(await setEntries((prev) => {
@@ -1669,6 +1676,7 @@ export default () => {
     getEatingWindowStatus,
     isRecurringFailed,
     markRecurringFailed,
+    moveRecurring,
     clearRecurringFailed,
     isWeightFailed,
     markWeightFailed,

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { api, ApiError } from "../api";
 import { localTime, scheduledOn } from "../../shared/model";
-import { actualCompletionTime } from "../../shared/checklist";
+import { actualCompletionTime, onDay } from "../../shared/checklist";
+import MoveTime from "./MoveTime";
 
 const dayNames = [
   "Sunday",
@@ -384,6 +385,7 @@ function PlanForToday({
   confirmUpcomingDone,
   markUpcomingSkipped,
   clearPlanMark,
+  movePlanItem,
 }) {
   const [confirmingId, setConfirmingId] = useState(null);
   const [confirmingUnmarkId, setConfirmingUnmarkId] = useState(null);
@@ -400,10 +402,16 @@ function PlanForToday({
   const planItems = [
     ...Object.values(state.recurringSupps)
       .filter((s) => scheduledOn(s, date))
-      .map((s) => ({ item: s, type: "supplement" })),
+      .map((s) => ({
+        item: onDay(s, `recurring-${s.id}`, dayData),
+        type: "supplement",
+      })),
     ...Object.values(state.recurringGym)
       .filter((g) => scheduledOn(g, date))
-      .map((g) => ({ item: g, type: "gym" })),
+      .map((g) => ({
+        item: onDay(g, `recurring-gym-${g.id}`, dayData),
+        type: "gym",
+      })),
   ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
   const shiftDay = (days) => {
     const d = parseLocalDate(date);
@@ -612,6 +620,20 @@ function PlanForToday({
                   Mark as Skipped
                 </span>
               </div>
+              <MoveTime
+                item={item}
+                styles={styles}
+                formatTime12h={formatTime12h}
+                onMove={async (time) => {
+                  const back = !time || time === item.scheduledTime;
+                  if (
+                    await movePlanItem(item, type, date, back ? null : time)
+                  ) {
+                    setConfirmingId(null);
+                    setConfirmNotes("");
+                  }
+                }}
+              />
             </div>
           );
         }
@@ -807,6 +829,13 @@ function PlanForToday({
               >
                 {item.name}
               </div>
+              {item.moved && !done && (
+                <div
+                  style={{ fontSize: "13px", color: "#888", marginTop: "2px" }}
+                >
+                  moved from {formatTime12h(item.scheduledTime)}
+                </div>
+              )}
             </div>
             <div
               style={{
@@ -847,6 +876,7 @@ export default function SharedPlan({
   confirmUpcomingDone,
   markUpcomingSkipped,
   clearPlanMark,
+  movePlanItem,
 }) {
   const isEditor = owner.role === "editor";
   return (
@@ -865,6 +895,7 @@ export default function SharedPlan({
         confirmUpcomingDone={confirmUpcomingDone}
         markUpcomingSkipped={markUpcomingSkipped}
         clearPlanMark={clearPlanMark}
+        movePlanItem={movePlanItem}
       />
       <ScheduleSection
         ownerUserId={owner.userId}

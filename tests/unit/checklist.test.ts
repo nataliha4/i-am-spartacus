@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
 import {
   actualCompletionTime,
+  checklistMark,
   completeChecklist,
+  movedTimes,
+  onDay,
+  withMovedTime,
 } from "../../src/shared/checklist";
+import { diffState, project } from "../../src/shared/legacy";
 test("a confirmation left open during another device completion does not duplicate its log", () => {
   const schedule = { id: crypto.randomUUID(), name: "Vitamin D" };
   const first = completeChecklist(
@@ -113,4 +118,109 @@ test("gym logs match by activity, and untimed logs are ignored", () => {
       "gym",
     ),
   ).toBe(null);
+});
+
+test("a planned item moved for one day stands at its new time and can go back", () => {
+  const schedule = {
+    id: crypto.randomUUID(),
+    name: "Vitamin D",
+    time: "13:00",
+  };
+  const key = `recurring-${schedule.id}`;
+  const moved = withMovedTime({}, key, "14:30");
+  expect(movedTimes(moved).get(key)).toBe("14:30");
+  expect(onDay(schedule, key, moved)).toMatchObject({
+    time: "14:30",
+    scheduledTime: "13:00",
+    moved: true,
+  });
+  // Moving again replaces the earlier move instead of stacking it.
+  const again = withMovedTime(moved, key, "15:00");
+  expect(again.movedRecurring).toEqual([`${key}@15:00`]);
+  const back = withMovedTime(again, key, null);
+  expect(back.movedRecurring).toBeUndefined();
+  expect(onDay(schedule, key, back)).toMatchObject({
+    time: "13:00",
+    moved: false,
+  });
+  // Other days are untouched.
+  expect(onDay(schedule, key, undefined).time).toBe("13:00");
+});
+
+const checklistOps = (...args: Parameters<typeof diffState>) =>
+  diffState(...args).filter((op) =>
+    op.action === "delete"
+      ? op.kind === "checklist"
+      : op.row.kind === "checklist",
+  );
+
+test("a moved time is saved on that day's checklist row and survives a done tick", () => {
+  const id = crypto.randomUUID();
+  const key = `recurring-${id}`;
+  const before = project([]);
+  const after = structuredClone(before);
+  after.entries["2026-12-20"] = withMovedTime({}, key, "14:30");
+  const [put] = checklistOps(before, after, []);
+  expect(put).toMatchObject({
+    action: "put",
+    row: {
+      kind: "checklist",
+      date: "2026-12-20",
+      data: { key, done: false, failed: false, movedTo: "14:30" },
+    },
+  });
+  if (put?.action !== "put") throw new Error("expected a put");
+  const row = { ...put.row, revision: 1 };
+  const state = project([row]);
+  expect(state.entries["2026-12-20"].movedRecurring).toEqual([`${key}@14:30`]);
+  expect(checklistOps(state, state, [row])).toEqual([]);
+  const done = structuredClone(state);
+  done.entries["2026-12-20"].dueDismissed = [key];
+  expect(checklistOps(state, done, [row])[0]).toMatchObject({
+    row: { data: { key, done: true, movedTo: "14:30" } },
+  });
+  const unmoved = structuredClone(state);
+  unmoved.entries["2026-12-20"] = withMovedTime(
+    unmoved.entries["2026-12-20"],
+    key,
+    null,
+  );
+  expect(checklistOps(state, unmoved, [row])).toEqual([
+    {
+      action: "delete",
+      kind: "checklist",
+      id: row.id,
+      revision: 1,
+    },
+  ]);
+});
+
+test("marking a moved item done updates that day's row instead of adding a second", () => {
+  const key = `recurring-${crypto.randomUUID()}`;
+  const moved = {
+    id: crypto.randomUUID(),
+    kind: "checklist",
+    date: "2026-12-20",
+    category: null,
+    revision: 2,
+    data: { key, done: false, failed: false, movedTo: "14:30" },
+  };
+  expect(checklistMark([moved], "2026-12-20", key, { done: true })).toEqual({
+    action: "put",
+    row: { ...moved, data: { ...moved.data, done: true } },
+  });
+  // Another day has no row yet, so a new one is made.
+  expect(
+    checklistMark([moved], "2026-12-21", key, { failed: true }, () => "new"),
+  ).toEqual({
+    action: "put",
+    row: {
+      id: "new",
+      kind: "checklist",
+      date: "2026-12-21",
+      category: null,
+      revision: 0,
+      data: { key, done: false, failed: true },
+    },
+  });
 });

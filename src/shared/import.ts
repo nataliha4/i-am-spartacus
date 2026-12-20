@@ -129,7 +129,12 @@ export function prepareImport(file: unknown, timezone: string): ImportPreview {
       for (const [date, value] of Object.entries(data.trackerData)) {
         const day = object.parse(value);
         for (const [category, values] of Object.entries(day)) {
-          if (["dueDismissed", "failedRecurring"].includes(category)) continue;
+          if (
+            ["dueDismissed", "failedRecurring", "movedRecurring"].includes(
+              category,
+            )
+          )
+            continue;
           for (const value of records.parse(values)) {
             const { id: oldId, ...fields } = object.parse(value);
             if (typeof oldId !== "string" && typeof oldId !== "number")

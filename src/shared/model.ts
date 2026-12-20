@@ -298,6 +298,8 @@ export function validateRow(input: Row): Row {
             ),
           done: z.boolean(),
           failed: z.boolean(),
+          // A planned item moved to another time for this day only.
+          movedTo: timeSchema.optional(),
         })
         .strict()
         .parse(row.data);

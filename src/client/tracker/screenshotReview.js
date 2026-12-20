@@ -1,4 +1,5 @@
 import { scheduledOn } from "../../shared/model";
+import { checklistMark, onDay } from "../../shared/checklist";
 
 // Turning readings read from a screenshot into a review list for someone's
 // shared Timeline: which day each goes on, whether it's already logged, and
@@ -59,6 +60,7 @@ export function planOptions(state, category, data, date) {
         !done.has(`${type.prefix}${item.id}`) &&
         namesMatch(item.name, data[type.field]),
     )
+    .map((item) => onDay(item, `${type.prefix}${item.id}`, day))
     .map((item) => ({
       key: `${type.prefix}${item.id}`,
       name: item.name,
@@ -142,7 +144,11 @@ export function refreshItem(item, state) {
 }
 
 /** The shared-commit operations that add the ticked items. */
-export function addOperations(items, newId = () => crypto.randomUUID()) {
+export function addOperations(
+  items,
+  newId = () => crypto.randomUUID(),
+  rows = [],
+) {
   const operations = [];
   for (const item of items) {
     if (!item.checked) continue;
@@ -158,17 +164,9 @@ export function addOperations(items, newId = () => crypto.randomUUID()) {
       },
     });
     if (item.planKey)
-      operations.push({
-        action: "put",
-        row: {
-          id: newId(),
-          kind: "checklist",
-          date: item.date,
-          category: null,
-          revision: 0,
-          data: { key: item.planKey, done: true, failed: false },
-        },
-      });
+      operations.push(
+        checklistMark(rows, item.date, item.planKey, { done: true }, newId),
+      );
   }
   return operations;
 }

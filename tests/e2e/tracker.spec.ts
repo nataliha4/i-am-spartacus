@@ -1863,3 +1863,89 @@ test("public policies and permanent deletion return to Google login", async ({
   expect(requests.length).toBeLessThan(15); // No session-expiry refetch storm.
   await other.close();
 });
+
+test("a planned item moves to a later time for today only, and can go back", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const morningId = crypto.randomUUID();
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        ["Morning pill", "08:00", morningId],
+        ["Afternoon pill", "13:00", crypto.randomUUID()],
+      ].map(([name, time, id]) => ({
+        action: "put",
+        row: {
+          id,
+          kind: "schedule",
+          date: null,
+          category: "supplements",
+          revision: 0,
+          data: { name, time, frequency: "daily" },
+        },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await expect(page.locator("#upcoming-card")).toContainText("Morning pill");
+
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByText("Morning pill", { exact: true }).click();
+  await page.getByRole("button", { name: "🕒 Move to later" }).click();
+  await page.getByLabel("New time for this day").fill("14:30");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+
+  // It now stands at 2:30 PM, after the 1:00 PM item, and says where it was.
+  await expect(page.getByText("moved from 8:00 AM")).toBeVisible();
+  await expect(page.getByText("2:30 PM", { exact: true })).toBeVisible();
+  const text = await page.locator("body").innerText();
+  expect(text.indexOf("Afternoon pill")).toBeLessThan(
+    text.indexOf("Morning pill"),
+  );
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([
+    expect.objectContaining({
+      data: {
+        key: `recurring-${morningId}`,
+        done: false,
+        failed: false,
+        movedTo: "14:30",
+      },
+    }),
+  ]);
+  // The recurring schedule itself keeps its usual time.
+  expect(
+    snapshot.rows.find((row: { id: string }) => row.id === morningId).data.time,
+  ).toBe("08:00");
+
+  // Upcoming now leads with the 1:00 PM item.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#upcoming-card")).toContainText("Afternoon pill");
+  await expect(page.locator("#upcoming-card")).not.toContainText(
+    "Morning pill",
+  );
+
+  // Back to its usual time: the note and the stored move both go.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByText("Morning pill", { exact: true }).click();
+  await page.getByRole("button", { name: "Back to 8:00 AM" }).click();
+  await expect(page.getByText("moved from 8:00 AM")).toHaveCount(0);
+  await expect(page.getByText("8:00 AM", { exact: true })).toBeVisible();
+  const after = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    after.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

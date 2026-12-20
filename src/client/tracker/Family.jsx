@@ -3,6 +3,7 @@ import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
 import { localDate, localTime, scheduledOn } from "../../shared/model";
 import { historyItems } from "../../shared/selectors";
+import { checklistMark, onDay } from "../../shared/checklist";
 import {
   toKg,
   weightInputValue,
@@ -924,24 +925,13 @@ function SharedTimeline({
           notes: notes || "",
         },
       };
-      const checklistRow = {
-        id: crypto.randomUUID(),
-        kind: "checklist",
-        date: day,
-        category: null,
-        revision: 0,
-        data: {
-          key: isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`,
-          done: true,
-          failed: false,
-        },
-      };
+      const key = isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`;
       await api(
         `/shared/${owner.userId}/commit`,
         {
           operations: [
             { action: "put", row: entryRow },
-            { action: "put", row: checklistRow },
+            checklistMark(rows, day, key, { done: true }),
           ],
         },
         crypto.randomUUID(),
@@ -978,7 +968,7 @@ function SharedTimeline({
             row.data?.[mark],
         )
         .map((row) =>
-          row.data[other]
+          row.data[other] || row.data.movedTo
             ? {
                 action: "put",
                 row: {
@@ -1015,26 +1005,80 @@ function SharedTimeline({
     }
   }
 
+  // Moves one planned item to another time on one day only, or back to its
+  // usual time when `time` is null. The recurring schedule is untouched.
+  async function movePlanItem(item, type, day, time) {
+    setBusy(true);
+    setActionError("");
+    try {
+      const key =
+        type === "supplement"
+          ? `recurring-${item.id}`
+          : `recurring-gym-${item.id}`;
+      const existing = rows.filter(
+        (row) =>
+          row.kind === "checklist" && row.date === day && row.data?.key === key,
+      );
+      const operations = existing.map((row) => {
+        const { movedTo: _old, ...data } = row.data;
+        if (!time && !data.done && !data.failed)
+          return {
+            action: "delete",
+            kind: "checklist",
+            id: row.id,
+            revision: row.revision,
+          };
+        return {
+          action: "put",
+          row: {
+            id: row.id,
+            kind: row.kind,
+            date: row.date,
+            category: row.category,
+            revision: row.revision,
+            data: time ? { ...data, movedTo: time } : data,
+          },
+        };
+      });
+      if (time && existing.length === 0)
+        operations.push({
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "checklist",
+            date: day,
+            category: null,
+            revision: 0,
+            data: { key, done: false, failed: false, movedTo: time },
+          },
+        });
+      if (operations.length > 0)
+        await api(
+          `/shared/${owner.userId}/commit`,
+          { operations },
+          crypto.randomUUID(),
+        );
+      await refetch();
+      return true;
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
+      );
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function markUpcomingSkipped(item, type, day = today) {
     setBusy(true);
     setActionError("");
     try {
       const isSupp = type === "supplement";
-      const checklistRow = {
-        id: crypto.randomUUID(),
-        kind: "checklist",
-        date: day,
-        category: null,
-        revision: 0,
-        data: {
-          key: isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`,
-          done: false,
-          failed: true,
-        },
-      };
+      const key = isSupp ? `recurring-${item.id}` : `recurring-gym-${item.id}`;
       await api(
         `/shared/${owner.userId}/commit`,
-        { operations: [{ action: "put", row: checklistRow }] },
+        { operations: [checklistMark(rows, day, key, { failed: true })] },
         crypto.randomUUID(),
       );
       await refetch();
@@ -1163,10 +1207,16 @@ function SharedTimeline({
               const allPendingItems = [
                 ...Object.values(state.recurringSupps)
                   .filter((s) => scheduledOn(s, today))
-                  .map((s) => ({ item: s, type: "supplement" })),
+                  .map((s) => ({
+                    item: onDay(s, `recurring-${s.id}`, todayData),
+                    type: "supplement",
+                  })),
                 ...Object.values(state.recurringGym)
                   .filter((g) => scheduledOn(g, today))
-                  .map((g) => ({ item: g, type: "gym" })),
+                  .map((g) => ({
+                    item: onDay(g, `recurring-gym-${g.id}`, todayData),
+                    type: "gym",
+                  })),
               ]
                 .filter(({ item, type }) => {
                   const key =
@@ -1410,6 +1460,7 @@ function SharedTimeline({
               confirmUpcomingDone={confirmUpcomingDone}
               markUpcomingSkipped={markUpcomingSkipped}
               clearPlanMark={clearPlanMark}
+              movePlanItem={movePlanItem}
             />
           )}
 
@@ -1569,6 +1620,7 @@ function SharedTimeline({
                     <ScreenshotImport
                       owner={owner}
                       state={state}
+                      rows={rows}
                       styles={styles}
                       viewedDate={date}
                       today={today}

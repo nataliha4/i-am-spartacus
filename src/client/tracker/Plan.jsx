@@ -1,5 +1,6 @@
 import { localDate } from "../../shared/model";
-import { actualCompletionTime } from "../../shared/checklist";
+import { actualCompletionTime, onDay } from "../../shared/checklist";
+import MoveTime from "./MoveTime";
 export default function Plan({ model }) {
   const {
     styles,
@@ -38,6 +39,7 @@ export default function Plan({ model }) {
     setConfirmNotes,
     markRecurringFailed,
     clearRecurringFailed,
+    moveRecurring,
     getCurrentTimeHHMM,
     formatTime12h,
   } = model;
@@ -48,13 +50,13 @@ export default function Plan({ model }) {
           ...Object.values(recurringSupps)
             .filter(isSuppScheduledToday)
             .map((s) => ({
-              item: s,
+              item: onDay(s, `recurring-${s.id}`, todayData),
               type: "supplement",
             })),
           ...Object.values(recurringGym)
             .filter(isSuppScheduledToday)
             .map((g) => ({
-              item: g,
+              item: onDay(g, `recurring-gym-${g.id}`, todayData),
               type: "gym",
             })),
         ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
@@ -230,6 +232,23 @@ export default function Plan({ model }) {
                           Mark as Skipped
                         </span>
                       </div>
+                      <MoveTime
+                        item={item}
+                        styles={styles}
+                        formatTime12h={formatTime12h}
+                        onMove={async (time) => {
+                          const back = !time || time === item.scheduledTime;
+                          if (
+                            !(await moveRecurring(
+                              failedKey,
+                              back ? null : time,
+                            ))
+                          )
+                            return;
+                          setConfirmingId(null);
+                          setConfirmNotes("");
+                        }}
+                      />
                     </div>
                   );
                 }
@@ -429,6 +448,17 @@ export default function Plan({ model }) {
                       >
                         {item.name}
                       </div>
+                      {item.moved && !done && (
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            color: "#888",
+                            marginTop: "2px",
+                          }}
+                        >
+                          moved from {formatTime12h(item.scheduledTime)}
+                        </div>
+                      )}
                     </div>
                     <div
                       style={{

@@ -33,6 +33,7 @@ const tileStyle = {
 export default function ScreenshotImport({
   owner,
   state,
+  rows = [],
   styles,
   viewedDate,
   today,
@@ -127,7 +128,7 @@ export default function ScreenshotImport({
     );
 
   async function add() {
-    const operations = addOperations(items);
+    const operations = addOperations(items, undefined, rows);
     if (operations.length === 0) return;
     setBusy(true);
     setError("");

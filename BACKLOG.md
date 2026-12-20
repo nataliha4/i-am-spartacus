@@ -410,3 +410,13 @@ see the ongoing conversation for what's actively being worked on.
     time already sits above the bar (with the start time at its left end),
     so the opened details drop their Elapsed column and show Goal Progress
     and Fast Ends. The eating view is unchanged.
+
+## Plan (continued)
+
+47. **Move one planned item to later, for that day only.** Tap a pending
+    item on your Plan (or Dad's, as an editor) and choose 🕒 Move to later
+    to pick a new time. The recurring schedule is untouched: only that day
+    changes. The item re-sorts, shows "moved from" its usual time, and the
+    Upcoming card and overdue colours follow the new time. Tapping a moved
+    item offers "Back to" its usual time. Works on any day reached with
+    ‹ ›; viewers see the move read-only.

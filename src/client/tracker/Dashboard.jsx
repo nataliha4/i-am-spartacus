@@ -1,4 +1,5 @@
 import { latestByTime } from "../../shared/selectors";
+import { onDay } from "../../shared/checklist";
 import { formatWeight, toKg, weightInputValue } from "../../shared/units";
 import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
@@ -1180,13 +1181,13 @@ export default function Dashboard({ model }) {
           ...Object.values(recurringSupps)
             .filter(isSuppScheduledToday)
             .map((s) => ({
-              item: s,
+              item: onDay(s, `recurring-${s.id}`, todayData),
               type: "supplement",
             })),
           ...Object.values(recurringGym)
             .filter(isSuppScheduledToday)
             .map((g) => ({
-              item: g,
+              item: onDay(g, `recurring-gym-${g.id}`, todayData),
               type: "gym",
             })),
         ]

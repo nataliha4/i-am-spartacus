@@ -1157,3 +1157,111 @@ test("an editor adds readings from a screenshot after reviewing them, ticking of
 
   await editorContext.close();
 });
+
+test("an editor moves one of the owner's planned items for that day, and back", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  const magnesiumId = crypto.randomUUID();
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        ["Magnesium", "20:00", magnesiumId],
+        ["Levadopa", "21:00", crypto.randomUUID()],
+      ].map(([name, time, id]) => ({
+        action: "put",
+        row: {
+          id,
+          kind: "schedule",
+          date: null,
+          category: "supplements",
+          revision: 0,
+          data: { name, time, frequency: "daily" },
+        },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("plan-move").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const plan = editorPage.locator("#shared-plan-for-today");
+  const magnesium = plan.getByText("Magnesium", { exact: true });
+
+  await magnesium.click();
+  await plan.getByRole("button", { name: "🕒 Move to later" }).click();
+  await plan.getByLabel("New time for this day").fill("22:00");
+  await plan.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(plan.getByText("moved from 8:00 PM")).toBeVisible();
+  await expect(plan.getByText("10:00 PM", { exact: true })).toBeVisible();
+  const text = await plan.innerText();
+  expect(text.indexOf("Levadopa")).toBeLessThan(text.indexOf("Magnesium"));
+
+  // Upcoming on the shared Timeline now leads with Levadopa.
+  await editorPage.getByRole("button", { name: "🧾 Timeline" }).click();
+  const upcoming = editorPage.locator("#shared-upcoming-card");
+  await expect(upcoming).toContainText("Levadopa");
+  await expect(upcoming).not.toContainText("Magnesium");
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+
+  // Skipping and un-skipping keeps the move.
+  await magnesium.click();
+  await editorPage.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(plan.getByText("Skipped", { exact: true })).toBeVisible();
+  await magnesium.click();
+  await expect(plan.getByText("Skipped", { exact: true })).toHaveCount(0);
+  await expect(plan.getByText("moved from 8:00 PM")).toBeVisible();
+
+  const moved = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    moved.rows
+      .filter((row: { kind: string }) => row.kind === "checklist")
+      .map((row: { data: unknown }) => row.data),
+  ).toEqual([
+    {
+      key: `recurring-${magnesiumId}`,
+      done: false,
+      failed: false,
+      movedTo: "22:00",
+    },
+  ]);
+
+  // Back to its usual time removes the move altogether.
+  await magnesium.click();
+  await plan.getByRole("button", { name: "Back to 8:00 PM" }).click();
+  await expect(plan.getByText("moved from 8:00 PM")).toHaveCount(0);
+  const back = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    back.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([]);
+  expect(
+    back.rows.find((row: { id: string }) => row.id === magnesiumId).data.time,
+  ).toBe("20:00");
+
+  await editorContext.close();
+});
