@@ -283,7 +283,16 @@ for (const entry of [
       .first()
       .fill(`${name} edited`);
     await timeline.locator('input[type="time"]').fill("12:34");
+    // The edit shows at once, before the server has it; wait for the save
+    // itself so the reload can't race ahead of it.
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/v1/commit") &&
+        response.request().method() === "POST" &&
+        (response.request().postData() ?? "").includes(`${name} edited`),
+    );
     await timeline.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await saved).status()).toBe(200);
     await expect(
       timeline.getByText(`${name} edited`, { exact: true }),
     ).toBeVisible();
