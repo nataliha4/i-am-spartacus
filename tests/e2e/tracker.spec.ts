@@ -376,23 +376,31 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  // A skipped weigh-in can be skipped, which persists, and undone.
+  // A weigh-in can be skipped, which persists, and undone. Once skipped,
+  // the Weight card lives on Stats rather than the Dashboard.
+  const openStats = () =>
+    page
+      .getByRole("button", { name: "Stats and History", exact: true })
+      .click();
   await page.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(page.getByPlaceholder("e.g., 75.5")).toHaveCount(0);
+  await openStats();
   const skipped = page.getByText("Today's weigh-in", { exact: true });
   await expect(skipped).toBeVisible();
-  await expect(page.getByPlaceholder("e.g., 75.5")).toHaveCount(0);
   await page.reload();
+  await openStats();
   await expect(skipped).toBeVisible();
   await skipped.click();
   await expect(skipped).toHaveCount(0);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   for (const weight of ["70", "71"]) {
+    // The second one is logged from the card's new home on Stats.
     if (weight === "71")
       await page.getByText("+ Log another entry", { exact: true }).click();
     await page.getByPlaceholder("e.g., 75.5").fill(weight);
     await page.getByRole("button", { name: "Log", exact: true }).click();
     // Logging a weight lands on the Charts so the new entry is seen in context.
     await expect(page.locator("canvas").first()).toBeVisible();
-    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   }
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
@@ -665,8 +673,8 @@ test("switching to lbs converts target and logged weight for storage and back fo
   await page.getByPlaceholder("e.g., 75.5").fill("160");
   await page.getByRole("button", { name: "Log", exact: true }).click();
   // Logging a weight lands on the Charts so the new entry is seen in context.
+  // ...where the Weight card now sits, today's weigh-in being done.
   await expect(page.locator("canvas").first()).toBeVisible();
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(
     page.getByText(formatWeight(toKg(160, "lbs"), "lbs"), { exact: true }),
   ).toBeVisible();
@@ -701,7 +709,11 @@ test("switching to lbs converts target and logged weight for storage and back fo
   await targetWeightCard
     .getByRole("button", { name: "Save", exact: true })
     .click();
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  // The Weight card sits with the Charts (the List was picked above).
+  await page.getByRole("button", { name: /Charts/ }).click();
   await expect(
     page.getByText(formatWeight(toKg(160, "lbs"), "kg"), { exact: true }),
   ).toBeVisible();
@@ -1348,57 +1360,59 @@ test("the Fasting card edits a running fast's start time in place", async ({
   await expect(fasting.getByText("Fast Ends", { exact: true })).toHaveCount(0);
 });
 
-test("the Weight card moves down once today's weigh-in is logged or skipped", async ({
+test("the Weight card moves to Stats, above Weight Trend, once today's weigh-in is logged or skipped", async ({
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
-  const addCard = page.locator("#add-recurring-pills-card");
-  await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
-  await addCard.locator('input[type="time"]').fill("00:00");
-  await page
-    .getByRole("button", { name: "Add Recurring Pills", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-
-  const weightCard = page.getByText("⚖️ Weight", { exact: true });
+  const dashboardWeight = page.getByText("⚖️ Weight", { exact: true });
   const addEntry = page.getByText("➕ Add Entry", { exact: true });
-  const completion = page.getByText("🎯 Today's Plan Completion", {
-    exact: true,
-  });
   const comesBefore = async (first: Locator, second: Locator) =>
     first.evaluate(
       (a, b) =>
         !!(a.compareDocumentPosition(b!) & Node.DOCUMENT_POSITION_FOLLOWING),
       await second.elementHandle(),
     );
+  const openStats = () =>
+    page
+      .getByRole("button", { name: "Stats and History", exact: true })
+      .click();
+  const openDashboard = () =>
+    page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
-  // Pending: near the top, before Add Entry.
-  await expect(weightCard).toBeVisible();
-  expect(await comesBefore(weightCard, addEntry)).toBe(true);
+  // Pending: a reminder near the top of the Dashboard, not on Stats.
+  await expect(dashboardWeight).toBeVisible();
+  expect(await comesBefore(dashboardWeight, addEntry)).toBe(true);
+  await openStats();
+  await expect(page.getByText("⚖️ Weight Trend")).toBeVisible();
+  await expect(page.getByText("⚖️ Weight", { exact: true })).toHaveCount(0);
 
-  // Skipped: moved below Add Entry, still above Plan Completion.
+  // Skipped: gone from the Dashboard, on Stats above Weight Trend.
+  await openDashboard();
   await page.getByText("Mark as Skipped", { exact: true }).click();
-  await expect(
-    page.getByText("Today's weigh-in", { exact: true }),
-  ).toBeVisible();
-  expect(await comesBefore(addEntry, weightCard)).toBe(true);
-  expect(await comesBefore(weightCard, completion)).toBe(true);
+  await expect(dashboardWeight).toHaveCount(0);
+  await openStats();
+  const statsWeight = page.getByText("⚖️ Weight", { exact: true });
+  await expect(statsWeight).toBeVisible();
+  expect(
+    await comesBefore(statsWeight, page.getByText("⚖️ Weight Trend")),
+  ).toBe(true);
 
-  // Undoing the skip brings it back up.
+  // Undoing the skip from Stats puts the reminder back on the Dashboard.
   await page.getByText("Today's weigh-in", { exact: true }).click();
+  await expect(statsWeight).toHaveCount(0);
+  await openDashboard();
   await expect(page.getByPlaceholder("e.g., 75.5")).toBeVisible();
-  expect(await comesBefore(weightCard, addEntry)).toBe(true);
 
-  // Logged: after the Day Timeline, before Plan Completion.
+  // Logged: the card with today's weight is on Stats, not the Dashboard.
   await page.getByPlaceholder("e.g., 75.5").fill("70");
   await page.getByRole("button", { name: "Log", exact: true }).click();
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  const timeline = page.locator("#day-timeline-card");
-  await expect(timeline).toBeVisible();
-  expect(await comesBefore(timeline, weightCard)).toBe(true);
-  expect(await comesBefore(weightCard, completion)).toBe(true);
+  await openDashboard();
+  await expect(page.locator("#day-timeline-card")).toBeVisible();
+  await expect(dashboardWeight).toHaveCount(0);
+  await openStats();
+  await expect(statsWeight).toBeVisible();
+  await expect(page.getByText("Today's Weight", { exact: true })).toBeVisible();
+  await expect(page.getByText("+ Log another entry")).toBeVisible();
 });
 
 test("the eating view of the Fasting card edits when the last fast ended", async ({
@@ -1590,6 +1604,10 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   ).toBeVisible();
   await expect(page.getByText("99%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toHaveCount(0);
+  // Today's weigh-in is logged, so the Weight card is on Stats.
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
   await expect(
     page
       .getByText("Today's Weight", { exact: true })
@@ -1602,6 +1620,7 @@ test("weight and fasting goals update accurately at completion, across DST, and 
       .locator("..")
       .getByText("+4.0", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.clock.setFixedTime(new Date(end));
   await page.reload();
   await expect(elapsed).toHaveText("16h 0m");
@@ -1627,6 +1646,10 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   await expect(goalEnd.getByText("11:00 AM", { exact: true })).toBeVisible();
   await expect(page.getByText("88%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toHaveCount(0);
+  // Today's weigh-in is logged, so the Weight card is on Stats.
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
   await expect(
     page
       .getByText("Delta (kg)", { exact: true })
@@ -1654,6 +1677,10 @@ test("weight and fasting goals update accurately at completion, across DST, and 
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.reload();
+  // Today's weigh-in is logged, so the Weight card is on Stats.
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
   await expect(
     page
       .getByText("Target", { exact: true })

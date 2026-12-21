@@ -5,6 +5,8 @@ import EntryEditPanel from "./EntryEditPanel";
 import WeighInSwitch from "./WeighInSwitch";
 import { weighInEmptyMessage } from "./weightChart";
 import { matchesHistorySearch } from "../../shared/selectors";
+import WeightCard, { isWeightDone } from "./WeightCard";
+
 export default function History({ model }) {
   const {
     styles,
@@ -411,6 +413,10 @@ export default function History({ model }) {
           );
         })()}
 
+      {historyView === "charts" && isWeightDone(model) && (
+        // Today's weigh-in is done: its card lives here, not on the Dashboard.
+        <WeightCard model={model} />
+      )}
       {historyView === "charts" && !appSettings.hideWeightCard && (
         <div style={styles.card}>
           <div style={{ ...styles.cardTitle, flexWrap: "wrap", gap: "0.5rem" }}>

@@ -445,3 +445,9 @@ see the ongoing conversation for what's actively being worked on.
     just the move fields with Move and Cancel side by side; Cancel goes
     back to the confirm part. Same on the Plan and Upcoming, yours and
     Dad's.
+
+51. **Weight card moves to Stats once today's weigh-in is done.** Before
+    weighing in, the Weight card stays near the top of the Dashboard as a
+    reminder. Once today's weight is logged or skipped, it moves to 📊
+    Stats, just above ⚖️ Weight Trend, instead of the bottom of the
+    Dashboard; "+ Log another entry" and undoing a skip work there.
