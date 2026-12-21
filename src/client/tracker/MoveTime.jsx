@@ -1,19 +1,58 @@
 import { useState } from "react";
 
+/** "Tue, Dec 22" for a YYYY-MM-DD date. */
+export function dayLabel(date) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function addDays(date, days) {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** How far ahead an item can be moved, so a typo can't send it months away. */
+export const MAX_MOVE_DAYS = 7;
+
+/** The short note under a moved item's name on the Plan. */
+export function movedNote(item, formatTime12h) {
+  if (item.movedAway)
+    return `→ moved to ${dayLabel(item.movedToDate)} · ${formatTime12h(item.movedToTime)}`;
+  if (item.fromDate) return `moved from ${dayLabel(item.fromDate)}`;
+  if (item.moved) return `moved from ${formatTime12h(item.scheduledTime)}`;
+  return "";
+}
+
 /**
- * Inside a planned item's panel: move it to another time for this day only,
- * or put it back to its usual time. The recurring schedule never changes.
- * `item.time` is the time it stands at that day; `item.scheduledTime` is
- * its usual time when it was moved.
+ * Inside a planned item's panel: move it to another time, on its own day or
+ * up to a week later, or put it back. The recurring schedule never changes.
+ * `scheduledDate` is the item's own day; `viewedDate` the day on screen.
+ * `onMove(time, date)` moves it; `onMove(null, null)` puts it back.
  */
-export default function MoveTime({ item, styles, formatTime12h, onMove }) {
+export default function MoveTime({
+  item,
+  styles,
+  formatTime12h,
+  scheduledDate,
+  viewedDate,
+  onMove,
+}) {
+  const usualTime = item.scheduledTime || item.time || "";
+  const latest = addDays(scheduledDate, MAX_MOVE_DAYS);
   const [open, setOpen] = useState(false);
-  const [time, setTime] = useState(item.time || "");
+  const [date, setDate] = useState(item.movedToDate || viewedDate);
+  const [time, setTime] = useState(item.movedToTime || item.time || "");
   const [busy, setBusy] = useState(false);
-  const run = async (value) => {
+  const run = async (newTime, newDate) => {
     setBusy(true);
     try {
-      await onMove(value);
+      const back =
+        !newTime || (newDate === scheduledDate && newTime === usualTime);
+      await onMove(back ? null : newTime, back ? null : newDate);
     } finally {
       setBusy(false);
     }
@@ -28,6 +67,13 @@ export default function MoveTime({ item, styles, formatTime12h, onMove }) {
     color: "#3d5a80",
     cursor: "pointer",
   };
+  const usual = `${scheduledDate !== viewedDate || item.movedAway ? `${dayLabel(scheduledDate)} · ` : ""}${formatTime12h(usualTime)}`;
+  const note = item.movedAway
+    ? `Moved to ${dayLabel(item.movedToDate)} · ${formatTime12h(item.movedToTime)}.`
+    : item.fromDate
+      ? `Moved here from ${dayLabel(item.fromDate)} · ${formatTime12h(usualTime)}.`
+      : `Moved from ${formatTime12h(usualTime)} for this day.`;
+  const field = { fontSize: "13px", color: "#666", flex: "1 1 140px" };
   return (
     <div
       style={{
@@ -48,16 +94,14 @@ export default function MoveTime({ item, styles, formatTime12h, onMove }) {
             flexWrap: "wrap",
           }}
         >
-          <span style={{ fontSize: "13px", color: "#666" }}>
-            Moved from {formatTime12h(item.scheduledTime)} for this day.
-          </span>
+          <span style={{ fontSize: "13px", color: "#666" }}>{note}</span>
           <button
             type="button"
             disabled={busy}
-            onClick={() => void run(null)}
+            onClick={() => void run(null, null)}
             style={linkStyle}
           >
-            Back to {formatTime12h(item.scheduledTime)}
+            Back to {usual}
           </button>
         </div>
       )}
@@ -70,8 +114,19 @@ export default function MoveTime({ item, styles, formatTime12h, onMove }) {
             flexWrap: "wrap",
           }}
         >
-          <label style={{ fontSize: "13px", color: "#666", flex: "1 1 140px" }}>
-            New time for this day
+          <label style={field}>
+            Move to date
+            <input
+              type="date"
+              value={date}
+              min={scheduledDate}
+              max={latest}
+              onChange={(event) => setDate(event.target.value)}
+              style={{ ...styles.editInput, marginBottom: 0 }}
+            />
+          </label>
+          <label style={field}>
+            Move to time
             <input
               type="time"
               value={time}
@@ -81,8 +136,10 @@ export default function MoveTime({ item, styles, formatTime12h, onMove }) {
           </label>
           <button
             type="button"
-            disabled={busy || !time}
-            onClick={() => void run(time)}
+            disabled={
+              busy || !time || !date || date < scheduledDate || date > latest
+            }
+            onClick={() => void run(time, date)}
             style={styles.saveButton}
           >
             Move

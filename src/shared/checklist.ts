@@ -37,53 +37,181 @@ export const LOG_FIELD: Record<PlanCategory, string> = {
   food: "note",
 };
 
+/** Where a planned item was moved to: a time, and another day if not its own. */
+export type Move = { time: string; date?: string };
+
 /**
- * Planned items moved to another time for one day only, by checklist key.
- * Stored on the day as `movedRecurring: ["<key>@HH:MM", ...]`.
+ * Planned items moved for one day only, by checklist key. Stored on the
+ * item's own day as `movedRecurring: ["<key>@HH:MM", ...]`, or
+ * `"<key>@YYYY-MM-DD@HH:MM"` when it was moved to another day.
  */
-export function movedTimes(day: Day | undefined): Map<string, string> {
-  const moved = new Map<string, string>();
+export function moves(day: Day | undefined): Map<string, Move> {
+  const moved = new Map<string, Move>();
   for (const marker of (day?.movedRecurring ?? []) as string[]) {
-    const at = marker.lastIndexOf("@");
-    if (at > 0) moved.set(marker.slice(0, at), marker.slice(at + 1));
+    const [key, first, second] = marker.split("@");
+    if (!key || !first) continue;
+    moved.set(key, second ? { date: first, time: second } : { time: first });
   }
   return moved;
 }
 
-/** The day with that item moved to `time`, or put back when `time` is null. */
+/** Moved times by checklist key, ignoring which day they were moved to. */
+export function movedTimes(day: Day | undefined): Map<string, string> {
+  return new Map([...moves(day)].map(([key, move]) => [key, move.time]));
+}
+
+/**
+ * The day with that item moved to `time` (on `date`, when that's another
+ * day), or put back when `time` is null.
+ */
 export function withMovedTime(
   day: Day | undefined,
   key: string,
   time: string | null,
+  date?: string,
 ): Day {
   const rest = ((day?.movedRecurring ?? []) as string[]).filter(
     (marker) => !marker.startsWith(`${key}@`),
   );
-  const movedRecurring = time ? [...rest, `${key}@${time}`] : rest;
+  const marker = date ? `${key}@${date}@${time}` : `${key}@${time}`;
+  const movedRecurring = time ? [...rest, marker] : rest;
   const next: Day = { ...(day ?? {}) };
   if (movedRecurring.length) next.movedRecurring = movedRecurring as never;
   else delete next.movedRecurring;
   return next;
 }
 
+export type MovedItem = {
+  time?: unknown;
+  scheduledTime?: string;
+  moved: boolean;
+  movedAway?: boolean;
+  movedToDate?: string;
+  movedToTime?: string;
+};
+
 /**
- * A planned item as it stands on one day: `time` is the moved time when it
- * was moved, with the usual time kept in `scheduledTime`.
+ * A planned item as it stands on its own day (`date`): `time` is the moved
+ * time when it was moved within that day, with the usual time kept in
+ * `scheduledTime`. Moved to another day, it keeps its usual time here and is
+ * marked `movedAway`, with where it went.
  */
 export function onDay<T extends { time?: unknown }>(
   item: T,
   key: string,
   day: Day | undefined,
-): T & { scheduledTime?: string; moved: boolean } {
-  const moved = movedTimes(day).get(key);
-  return moved
-    ? {
-        ...item,
-        time: moved,
-        scheduledTime: String(item.time ?? ""),
-        moved: true,
-      }
-    : { ...item, moved: false };
+  date?: string,
+): T & MovedItem {
+  const move = moves(day).get(key);
+  if (!move) return { ...item, moved: false };
+  const scheduledTime = String(item.time ?? "");
+  if (move.date && move.date !== date)
+    return {
+      ...item,
+      scheduledTime,
+      moved: true,
+      movedAway: true,
+      movedToDate: move.date,
+      movedToTime: move.time,
+    };
+  return { ...item, time: move.time, scheduledTime, moved: true };
+}
+
+type Schedule = LegacyEntry & { time?: unknown };
+type PlanState = {
+  entries: LegacyState["entries"];
+  recurringSupps: Record<string, Schedule>;
+  recurringGym: Record<string, Schedule>;
+  recurringMeals?: Record<string, Schedule>;
+};
+export type PlanType = keyof typeof PLAN_CATEGORY;
+
+/** One row of a day's Plan. */
+export type PlanRow = {
+  type: PlanType;
+  key: string;
+  // The day the item belongs to: the day shown, or for an item moved in
+  // from another day, that day. Its done/skipped mark lives there.
+  scheduledDate: string;
+  // Unique per row, since a daily item moved in from yesterday can sit
+  // next to today's own one.
+  rowId: string;
+  item: Schedule & MovedItem & { fromDate?: string };
+  done: boolean;
+  failed: boolean;
+};
+
+const PLAN_SCHEDULES = {
+  supplement: "recurringSupps",
+  gym: "recurringGym",
+  meal: "recurringMeals",
+} as const;
+
+/**
+ * Everything on one day's Plan, sorted by time: the items scheduled that
+ * day (including ones moved away to another day, which stay listed there),
+ * plus items moved in from other days.
+ */
+export function planForDay(
+  state: PlanState,
+  date: string,
+  isScheduled: (schedule: Schedule, date: string) => boolean,
+): PlanRow[] {
+  const status = (day: string, key: string) => ({
+    done: ((state.entries[day]?.dueDismissed ?? []) as string[]).includes(key),
+    failed: ((state.entries[day]?.failedRecurring ?? []) as string[]).includes(
+      key,
+    ),
+  });
+  const rows: PlanRow[] = [];
+  for (const type of Object.keys(PLAN_SCHEDULES) as PlanType[]) {
+    for (const schedule of Object.values(state[PLAN_SCHEDULES[type]] ?? {})) {
+      if (!isScheduled(schedule, date)) continue;
+      const key = planKey(type, schedule.id);
+      rows.push({
+        type,
+        key,
+        scheduledDate: date,
+        rowId: schedule.id,
+        item: onDay(schedule, key, state.entries[date], date),
+        ...status(date, key),
+      });
+    }
+  }
+  for (const [fromDate, day] of Object.entries(state.entries)) {
+    if (fromDate === date) continue;
+    for (const [key, move] of moves(day)) {
+      if (move.date !== date) continue;
+      const type = (Object.keys(PLAN_SCHEDULES) as PlanType[])
+        .filter((t) => key.startsWith(PLAN_PREFIX[PLAN_CATEGORY[t]]))
+        .sort(
+          (a, b) =>
+            PLAN_PREFIX[PLAN_CATEGORY[b]].length -
+            PLAN_PREFIX[PLAN_CATEGORY[a]].length,
+        )[0];
+      if (!type) continue;
+      const id = key.slice(PLAN_PREFIX[PLAN_CATEGORY[type]].length);
+      const schedule = state[PLAN_SCHEDULES[type]]?.[id];
+      if (!schedule) continue;
+      rows.push({
+        type,
+        key,
+        scheduledDate: fromDate,
+        rowId: `${id}@${fromDate}`,
+        item: {
+          ...schedule,
+          time: move.time,
+          scheduledTime: String(schedule.time ?? ""),
+          moved: true,
+          fromDate,
+        },
+        ...status(fromDate, key),
+      });
+    }
+  }
+  return rows.sort((a, b) =>
+    String(a.item.time ?? "").localeCompare(String(b.item.time ?? "")),
+  );
 }
 
 type ChecklistRow = {

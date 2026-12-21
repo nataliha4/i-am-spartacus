@@ -1179,24 +1179,31 @@ export default () => {
       isOverdue: next.isOverdue,
     };
   };
-  const isRecurringFailed = (key) => {
-    const failed = todayData.failedRecurring || [];
+  // Plan actions take `day`, the day the item belongs to: the viewed day,
+  // or for an item moved in from another day, that day.
+  const isRecurringFailed = (key, day = dateKey) => {
+    const failed = (entries[day] || {}).failedRecurring || [];
     return failed.includes(key);
   };
-  // Moves a planned item to another time for the viewed day only, or puts
-  // it back to its usual time when `time` is null.
-  const moveRecurring = (key, time) =>
+  // Moves a planned item to another time, on its own day or (with `date`)
+  // another day, or puts it back to its usual time when `time` is null.
+  const moveRecurring = (key, time, date = null, day = dateKey) =>
     setEntries((prev) => ({
       ...prev,
-      [dateKey]: withMovedTime(prev[dateKey], key, time),
+      [day]: withMovedTime(
+        prev[day],
+        key,
+        time,
+        date && date !== day ? date : undefined,
+      ),
     }));
-  const markRecurringFailed = async (key) => {
+  const markRecurringFailed = async (key, day = dateKey) => {
     if (
       !(await setEntries((prev) => {
-        const prevDay = prev[dateKey] || {};
+        const prevDay = prev[day] || {};
         return {
           ...prev,
-          [dateKey]: {
+          [day]: {
             ...prevDay,
             failedRecurring: [...(prevDay.failedRecurring || []), key],
           },
@@ -1206,13 +1213,13 @@ export default () => {
       return false;
     return true;
   };
-  const clearRecurringFailed = async (key) => {
+  const clearRecurringFailed = async (key, day = dateKey) => {
     if (
       !(await setEntries((prev) => {
-        const prevDay = prev[dateKey] || {};
+        const prevDay = prev[day] || {};
         return {
           ...prev,
-          [dateKey]: {
+          [day]: {
             ...prevDay,
             failedRecurring: (prevDay.failedRecurring || []).filter(
               (k) => k !== key,
@@ -1231,14 +1238,14 @@ export default () => {
     const dismissed = todayData.dueDismissed || [];
     return dismissed.includes(`recurring-${supp.id}`);
   };
-  const uncheckRecurring = async (supp) => {
+  const uncheckRecurring = async (supp, day = dateKey) => {
     const key = `recurring-${supp.id}`;
     if (
       !(await setEntries((prev) => {
-        const prevDay = prev[dateKey] || {};
+        const prevDay = prev[day] || {};
         return {
           ...prev,
-          [dateKey]: {
+          [day]: {
             ...prevDay,
             dueDismissed: (prevDay.dueDismissed || []).filter((k) => k !== key),
           },
@@ -1248,17 +1255,15 @@ export default () => {
       return false;
     return true;
   };
-  const confirmRecurringDone = (supp, time, notes, logDate = dateKey) =>
+  const confirmRecurringDone = (
+    supp,
+    time,
+    notes,
+    logDate = dateKey,
+    day = dateKey,
+  ) =>
     setEntries((prev) =>
-      completeChecklist(
-        prev,
-        dateKey,
-        supp,
-        "supplements",
-        time,
-        notes,
-        logDate,
-      ),
+      completeChecklist(prev, day, supp, "supplements", time, notes, logDate),
     );
   const [confirmingSuppId, setConfirmingSuppId] = useState(null);
   const [confirmNotes, setConfirmNotes] = useState("");
@@ -1309,14 +1314,14 @@ export default () => {
     const dismissed = todayData.dueDismissed || [];
     return dismissed.includes(`recurring-gym-${item.id}`);
   };
-  const uncheckRecurringGym = async (item) => {
+  const uncheckRecurringGym = async (item, day = dateKey) => {
     const key = `recurring-gym-${item.id}`;
     if (
       !(await setEntries((prev) => {
-        const prevDay = prev[dateKey] || {};
+        const prevDay = prev[day] || {};
         return {
           ...prev,
-          [dateKey]: {
+          [day]: {
             ...prevDay,
             dueDismissed: (prevDay.dueDismissed || []).filter((k) => k !== key),
           },
@@ -1326,9 +1331,15 @@ export default () => {
       return false;
     return true;
   };
-  const confirmRecurringGymDone = (item, time, notes, logDate = dateKey) =>
+  const confirmRecurringGymDone = (
+    item,
+    time,
+    notes,
+    logDate = dateKey,
+    day = dateKey,
+  ) =>
     setEntries((prev) =>
-      completeChecklist(prev, dateKey, item, "gym", time, notes, logDate),
+      completeChecklist(prev, day, item, "gym", time, notes, logDate),
     );
   const [confirmingGymId, setConfirmingGymId] = useState(null);
   const [confirmGymTime, setConfirmGymTime] = useState("");
@@ -1376,22 +1387,28 @@ export default () => {
   // entry named after the meal and ticks it off that day's Plan.
   const isRecurringMealDone = (item) =>
     (todayData.dueDismissed || []).includes(`recurring-meal-${item.id}`);
-  const uncheckRecurringMeal = (item) => {
+  const uncheckRecurringMeal = (item, day = dateKey) => {
     const key = `recurring-meal-${item.id}`;
     return setEntries((prev) => {
-      const prevDay = prev[dateKey] || {};
+      const prevDay = prev[day] || {};
       return {
         ...prev,
-        [dateKey]: {
+        [day]: {
           ...prevDay,
           dueDismissed: (prevDay.dueDismissed || []).filter((k) => k !== key),
         },
       };
     });
   };
-  const confirmRecurringMealDone = (item, time, notes, logDate = dateKey) =>
+  const confirmRecurringMealDone = (
+    item,
+    time,
+    notes,
+    logDate = dateKey,
+    day = dateKey,
+  ) =>
     setEntries((prev) =>
-      completeChecklist(prev, dateKey, item, "food", time, notes, logDate),
+      completeChecklist(prev, day, item, "food", time, notes, logDate),
     );
   const [confirmingMealId, setConfirmingMealId] = useState(null);
   const [confirmMealTime, setConfirmMealTime] = useState("");

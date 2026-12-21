@@ -428,3 +428,14 @@ see the ongoing conversation for what's actively being worked on.
     (with any notes) and ticks it off; skip, unmark and Move to later work
     as for pills. Not included yet: ticking meals off from a screenshot,
     any link to the Fasting card, or matching hand-logged Food entries.
+
+49. **Move to later, to another day too — and from Upcoming.** 🕒 Move to
+    later now asks for a date and a time (from the item's own day up to a
+    week ahead), and is also in the Upcoming panel (yours and Dad's). Moved
+    to another day, the item stays on its own day's Plan, greyed out with
+    "→ moved to Tue, Dec 22 · 9:00 AM", and leaves Upcoming there; on the
+    new day it shows at the new time with "moved from Mon, Dec 21", in the
+    Plan and Upcoming. Confirming or skipping it there marks the original
+    day's item (the entry is logged on the day it was done). "Back to"
+    returns it to its own day and time. Dad's Plan tab doesn't step into
+    future days, so his moved item appears there once its day arrives.

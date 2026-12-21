@@ -1,5 +1,7 @@
 import { latestByTime } from "../../shared/selectors";
-import { onDay } from "../../shared/checklist";
+import { planForDay } from "../../shared/checklist";
+import { scheduledOn } from "../../shared/model";
+import MoveTime, { movedNote } from "./MoveTime";
 import { formatWeight, toKg, weightInputValue } from "../../shared/units";
 import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
@@ -30,6 +32,8 @@ export default function Dashboard({ model }) {
     isSuppScheduledToday,
     recurringGym,
     recurringMeals,
+    entries,
+    moveRecurring,
     isRecurringDone,
     isRecurringGymDone,
     isRecurringMealDone,
@@ -1225,35 +1229,16 @@ export default function Dashboard({ model }) {
       {(() => {
         const now = new Date();
         const nowTotalMin = now.getHours() * 60 + now.getMinutes();
-        const allPendingItems = [
-          ...Object.values(recurringSupps)
-            .filter(isSuppScheduledToday)
-            .map((s) => ({
-              item: onDay(s, `recurring-${s.id}`, todayData),
-              type: "supplement",
-            })),
-          ...Object.values(recurringGym)
-            .filter(isSuppScheduledToday)
-            .map((g) => ({
-              item: onDay(g, `recurring-gym-${g.id}`, todayData),
-              type: "gym",
-            })),
-          ...Object.values(recurringMeals)
-            .filter(isSuppScheduledToday)
-            .map((m) => ({
-              item: onDay(m, `recurring-meal-${m.id}`, todayData),
-              type: "meal",
-            })),
-        ]
-          .filter(({ item, type }) => {
-            const kind = planKinds[type];
-            const done = kind.isDone(item);
-            const failed = isRecurringFailed(`${kind.prefix}${item.id}`);
-            if (done || failed) return false;
-            if (!item.time) return false;
-            return true;
-          })
-          .sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
+        // Today's pending items, including ones moved here from another
+        // day; items moved away to another day wait there instead.
+        const allPendingItems = planForDay(
+          { entries, recurringSupps, recurringGym, recurringMeals },
+          currentDate,
+          scheduledOn,
+        ).filter(
+          ({ item, done, failed }) =>
+            !done && !failed && !item.movedAway && item.time,
+        );
         if (allPendingItems.length === 0) return null;
 
         // Only show the nearest-scheduled item(s) — once marked done/skipped, the next one surfaces automatically
@@ -1264,10 +1249,10 @@ export default function Dashboard({ model }) {
         return (
           <div id="upcoming-card" style={styles.card}>
             <div style={styles.cardTitle}>🔔 Upcoming</div>
-            {upcomingItems.map(({ item, type }) => {
+            {upcomingItems.map(({ item, type, key, scheduledDate, rowId }) => {
               const kind = planKinds[type];
               const typeIcon = kind.icon;
-              const failedKey = `${kind.prefix}${item.id}`;
+              const failedKey = key;
               const {
                 confirmingId,
                 setConfirmingId,
@@ -1277,7 +1262,7 @@ export default function Dashboard({ model }) {
                 setConfirmDateVal,
                 onConfirmDone,
               } = kind;
-              const isConfirming = confirmingId === item.id;
+              const isConfirming = confirmingId === rowId;
               const [h, m] = item.time.split(":").map(Number);
               const scheduledMin = h * 60 + m;
               const diffMin = scheduledMin - nowTotalMin;
@@ -1298,7 +1283,7 @@ export default function Dashboard({ model }) {
               if (isConfirming) {
                 return (
                   <div
-                    key={item.id}
+                    key={rowId}
                     style={{
                       padding: "1rem 1.25rem",
                       backgroundColor: "#fff",
@@ -1379,6 +1364,7 @@ export default function Dashboard({ model }) {
                               confirmTimeVal,
                               confirmNotes,
                               confirmDateVal || currentDate,
+                              scheduledDate,
                             ))
                           )
                             return false;
@@ -1400,7 +1386,12 @@ export default function Dashboard({ model }) {
                       </button>
                       <span
                         onClick={async () => {
-                          if (!(await markRecurringFailed(failedKey)))
+                          if (
+                            !(await markRecurringFailed(
+                              failedKey,
+                              scheduledDate,
+                            ))
+                          )
                             return false;
                           setConfirmingId(null);
                           setConfirmNotes("");
@@ -1416,14 +1407,34 @@ export default function Dashboard({ model }) {
                         Mark as Skipped
                       </span>
                     </div>
+                    <MoveTime
+                      item={item}
+                      styles={styles}
+                      formatTime12h={formatTime12h}
+                      scheduledDate={scheduledDate}
+                      viewedDate={currentDate}
+                      onMove={async (time, date) => {
+                        if (
+                          !(await moveRecurring(
+                            failedKey,
+                            time,
+                            date,
+                            scheduledDate,
+                          ))
+                        )
+                          return;
+                        setConfirmingId(null);
+                        setConfirmNotes("");
+                      }}
+                    />
                   </div>
                 );
               }
               return (
                 <div
-                  key={item.id}
+                  key={rowId}
                   onClick={() => {
-                    setConfirmingId(item.id);
+                    setConfirmingId(rowId);
                     setConfirmTimeVal(getCurrentTimeHHMM());
                     setConfirmDateVal(currentDate);
                   }}
@@ -1461,6 +1472,17 @@ export default function Dashboard({ model }) {
                     >
                       {item.name}
                     </div>
+                    {item.moved && (
+                      <div
+                        style={{
+                          fontSize: "13px",
+                          color: "#888",
+                          marginTop: "2px",
+                        }}
+                      >
+                        {movedNote(item, formatTime12h)}
+                      </div>
+                    )}
                   </div>
                   <div
                     style={{

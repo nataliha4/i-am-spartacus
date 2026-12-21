@@ -3,12 +3,11 @@ import { api, ApiError } from "../api";
 import { localTime, scheduledOn } from "../../shared/model";
 import {
   actualCompletionTime,
-  onDay,
   PLAN_CATEGORY,
   PLAN_ICON,
-  planKey,
+  planForDay,
 } from "../../shared/checklist";
-import MoveTime from "./MoveTime";
+import MoveTime, { movedNote } from "./MoveTime";
 
 const dayNames = [
   "Sunday",
@@ -403,28 +402,7 @@ function PlanForToday({
   // can be caught up here and checked there.
   const isToday = date === today;
   const dayData = state.entries[date] || {};
-  const isDone = (key) => (dayData.dueDismissed || []).includes(key);
-  const isFailed = (key) => (dayData.failedRecurring || []).includes(key);
-  const planItems = [
-    ...Object.values(state.recurringSupps)
-      .filter((s) => scheduledOn(s, date))
-      .map((s) => ({
-        item: onDay(s, `recurring-${s.id}`, dayData),
-        type: "supplement",
-      })),
-    ...Object.values(state.recurringGym)
-      .filter((g) => scheduledOn(g, date))
-      .map((g) => ({
-        item: onDay(g, `recurring-gym-${g.id}`, dayData),
-        type: "gym",
-      })),
-    ...Object.values(state.recurringMeals ?? {})
-      .filter((m) => scheduledOn(m, date))
-      .map((m) => ({
-        item: onDay(m, `recurring-meal-${m.id}`, dayData),
-        type: "meal",
-      })),
-  ].sort((a, b) => (a.item.time || "").localeCompare(b.item.time || ""));
+  const planItems = planForDay(state, date, scheduledOn);
   const shiftDay = (days) => {
     const d = parseLocalDate(date);
     d.setDate(d.getDate() + days);
@@ -523,16 +501,13 @@ function PlanForToday({
             : "No recurring activities scheduled for this day."}
         </div>
       )}
-      {planItems.map(({ item, type }) => {
+      {planItems.map(({ item, type, scheduledDate, rowId, done, failed }) => {
         const category = PLAN_CATEGORY[type];
         const typeIcon = PLAN_ICON[category];
-        const key = planKey(type, item.id);
-        const done = isDone(key);
-        const failed = isFailed(key);
-        if (isEditor && confirmingId === item.id) {
+        if (isEditor && confirmingId === rowId) {
           return (
             <div
-              key={item.id}
+              key={rowId}
               style={{
                 padding: "1rem 1.25rem",
                 backgroundColor: "#fff",
@@ -586,6 +561,7 @@ function PlanForToday({
                         confirmTime,
                         confirmNotes,
                         date,
+                        scheduledDate,
                       );
                       setConfirmingId(null);
                       setConfirmNotes("");
@@ -612,7 +588,7 @@ function PlanForToday({
                     if (busy) return;
                     setBusy(true);
                     try {
-                      await markUpcomingSkipped(item, type, date);
+                      await markUpcomingSkipped(item, type, scheduledDate);
                       setConfirmingId(null);
                       setConfirmNotes("");
                     } finally {
@@ -634,10 +610,17 @@ function PlanForToday({
                 item={item}
                 styles={styles}
                 formatTime12h={formatTime12h}
-                onMove={async (time) => {
-                  const back = !time || time === item.scheduledTime;
+                scheduledDate={scheduledDate}
+                viewedDate={date}
+                onMove={async (time, moveDate) => {
                   if (
-                    await movePlanItem(item, type, date, back ? null : time)
+                    await movePlanItem(
+                      item,
+                      type,
+                      scheduledDate,
+                      time,
+                      moveDate,
+                    )
                   ) {
                     setConfirmingId(null);
                     setConfirmNotes("");
@@ -647,10 +630,10 @@ function PlanForToday({
             </div>
           );
         }
-        if (isEditor && done && confirmingUnmarkId === item.id) {
+        if (isEditor && done && confirmingUnmarkId === rowId) {
           return (
             <div
-              key={item.id}
+              key={rowId}
               style={{
                 padding: "1rem 1.25rem",
                 backgroundColor: "#fff",
@@ -684,7 +667,9 @@ function PlanForToday({
                   onClick={async () => {
                     setBusy(true);
                     try {
-                      if (await clearPlanMark(item, type, date, "done"))
+                      if (
+                        await clearPlanMark(item, type, scheduledDate, "done")
+                      )
                         setConfirmingUnmarkId(null);
                     } finally {
                       setBusy(false);
@@ -707,13 +692,18 @@ function PlanForToday({
         if (failed) {
           return (
             <div
-              key={item.id}
+              key={rowId}
               onClick={
                 isEditor && !busy
                   ? async () => {
                       setBusy(true);
                       try {
-                        await clearPlanMark(item, type, date, "failed");
+                        await clearPlanMark(
+                          item,
+                          type,
+                          scheduledDate,
+                          "failed",
+                        );
                       } finally {
                         setBusy(false);
                       }
@@ -778,17 +768,17 @@ function PlanForToday({
         }
         return (
           <div
-            key={item.id}
+            key={rowId}
             onClick={
               isEditor && done
                 ? () => {
                     setConfirmingId(null);
-                    setConfirmingUnmarkId(item.id);
+                    setConfirmingUnmarkId(rowId);
                   }
                 : isEditor
                   ? () => {
                       setConfirmingUnmarkId(null);
-                      setConfirmingId(item.id);
+                      setConfirmingId(rowId);
                       setConfirmTime(
                         isToday || !item.time
                           ? localTime(Date.now(), state.appSettings.timezone)
@@ -807,6 +797,7 @@ function PlanForToday({
               borderRadius: "8px",
               marginBottom: "0.75rem",
               cursor: isEditor ? "pointer" : "default",
+              opacity: item.movedAway && !done ? 0.6 : 1,
             }}
           >
             <div
@@ -843,7 +834,7 @@ function PlanForToday({
                 <div
                   style={{ fontSize: "13px", color: "#888", marginTop: "2px" }}
                 >
-                  moved from {formatTime12h(item.scheduledTime)}
+                  {movedNote(item, formatTime12h)}
                 </div>
               )}
             </div>

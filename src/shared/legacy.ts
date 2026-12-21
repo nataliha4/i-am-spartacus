@@ -10,7 +10,7 @@ import {
   type Operation,
   type Row,
 } from "./model";
-import { movedTimes } from "./checklist";
+import { moves } from "./checklist";
 
 export type LegacyEntry = Record<string, unknown> & { id: string };
 export type Day = Record<string, LegacyEntry[] | string[]>;
@@ -62,7 +62,9 @@ export function project(rows: Row[], timezone = "UTC"): LegacyState {
         (day.failedRecurring ??= []).push(String(row.data.key) as never);
       if (typeof row.data.movedTo === "string")
         (day.movedRecurring ??= []).push(
-          `${String(row.data.key)}@${row.data.movedTo}` as never,
+          (typeof row.data.movedToDate === "string"
+            ? `${String(row.data.key)}@${row.data.movedToDate}@${row.data.movedTo}`
+            : `${String(row.data.key)}@${row.data.movedTo}`) as never,
         );
     }
     if (row.kind === "fast") {
@@ -170,7 +172,7 @@ export function diffState(
     }
     const done = new Set((day.dueDismissed ?? []) as string[]),
       failed = new Set((day.failedRecurring ?? []) as string[]),
-      moved = movedTimes(day);
+      moved = moves(day);
     for (const key of new Set([...done, ...failed, ...moved.keys()])) {
       const old = rows.find(
         (row) =>
@@ -180,7 +182,8 @@ export function diffState(
         key,
         done: done.has(key),
         failed: failed.has(key),
-        ...(moved.has(key) ? { movedTo: moved.get(key) } : {}),
+        ...(moved.has(key) ? { movedTo: moved.get(key)!.time } : {}),
+        ...(moved.get(key)?.date ? { movedToDate: moved.get(key)!.date } : {}),
       });
     }
   }

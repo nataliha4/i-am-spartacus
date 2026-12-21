@@ -305,6 +305,8 @@ export function validateRow(input: Row): Row {
           failed: z.boolean(),
           // A planned item moved to another time for this day only.
           movedTo: timeSchema.optional(),
+          // ...and to another day, when it isn't its own.
+          movedToDate: dateSchema.optional(),
         })
         .strict()
         .parse(row.data);

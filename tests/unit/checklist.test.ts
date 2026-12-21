@@ -3,7 +3,9 @@ import {
   actualCompletionTime,
   checklistMark,
   completeChecklist,
+  moves,
   movedTimes,
+  planForDay,
   onDay,
   withMovedTime,
 } from "../../src/shared/checklist";
@@ -271,4 +273,88 @@ test("meal schedules round-trip through storage and their checklist keys are val
   expect(state.entries["2026-12-20"].dueDismissed).toEqual([
     `recurring-meal-${id}`,
   ]);
+});
+
+test("an item moved to another day leaves today's row marked and shows up on that day", () => {
+  const id = crypto.randomUUID();
+  const key = `recurring-gym-${id}`;
+  const yoga = {
+    id,
+    name: "Yoga",
+    time: "18:00",
+    frequency: "weekly",
+    dayOfWeek: "1",
+  };
+  const entries = {
+    "2026-12-21": withMovedTime({}, key, "09:00", "2026-12-22"),
+  };
+  const state = {
+    entries,
+    recurringSupps: {},
+    recurringGym: { [id]: yoga },
+    recurringMeals: {},
+  };
+  // Scheduled on Mondays only.
+  const isScheduled = (_: unknown, date: string) => date === "2026-12-21";
+  const monday = planForDay(state, "2026-12-21", isScheduled);
+  expect(monday).toHaveLength(1);
+  expect(monday[0]).toMatchObject({
+    scheduledDate: "2026-12-21",
+    done: false,
+    item: {
+      time: "18:00",
+      movedAway: true,
+      movedToDate: "2026-12-22",
+      movedToTime: "09:00",
+    },
+  });
+  const tuesday = planForDay(state, "2026-12-22", isScheduled);
+  expect(tuesday).toEqual([
+    expect.objectContaining({
+      type: "gym",
+      key,
+      scheduledDate: "2026-12-21",
+      rowId: `${id}@2026-12-21`,
+      done: false,
+      item: expect.objectContaining({
+        time: "09:00",
+        scheduledTime: "18:00",
+        fromDate: "2026-12-21",
+      }),
+    }),
+  ]);
+  // Ticked off on its own day, it shows as done on the day it moved to.
+  entries["2026-12-21"].dueDismissed = [key];
+  expect(planForDay(state, "2026-12-22", isScheduled)[0].done).toBe(true);
+  // A daily item moved to tomorrow sits next to tomorrow's own one.
+  const everyDay = () => true;
+  const both = planForDay(state, "2026-12-22", everyDay);
+  expect(both.map((row) => row.rowId)).toEqual([`${id}@2026-12-21`, id]);
+});
+
+test("a move to another day is stored on the item's own day and survives a reload", () => {
+  const id = crypto.randomUUID();
+  const key = `recurring-${id}`;
+  const before = project([]);
+  const after = structuredClone(before);
+  after.entries["2026-12-21"] = withMovedTime({}, key, "09:00", "2026-12-22");
+  const [put] = checklistOps(before, after, []);
+  if (put?.action !== "put") throw new Error("expected a put");
+  expect(put.row).toMatchObject({
+    date: "2026-12-21",
+    data: {
+      key,
+      done: false,
+      failed: false,
+      movedTo: "09:00",
+      movedToDate: "2026-12-22",
+    },
+  });
+  const row = { ...put.row, revision: 1 };
+  const state = project([row]);
+  expect(moves(state.entries["2026-12-21"]).get(key)).toEqual({
+    date: "2026-12-22",
+    time: "09:00",
+  });
+  expect(checklistOps(state, state, [row])).toEqual([]);
 });

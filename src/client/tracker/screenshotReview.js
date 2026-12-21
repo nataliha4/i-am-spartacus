@@ -60,7 +60,7 @@ export function planOptions(state, category, data, date) {
         !done.has(`${type.prefix}${item.id}`) &&
         namesMatch(item.name, data[type.field]),
     )
-    .map((item) => onDay(item, `${type.prefix}${item.id}`, day))
+    .map((item) => onDay(item, `${type.prefix}${item.id}`, day, date))
     .map((item) => ({
       key: `${type.prefix}${item.id}`,
       name: item.name,

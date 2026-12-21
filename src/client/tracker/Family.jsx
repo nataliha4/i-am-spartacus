@@ -6,11 +6,12 @@ import { historyItems } from "../../shared/selectors";
 import {
   checklistMark,
   LOG_FIELD,
-  onDay,
   PLAN_CATEGORY,
   PLAN_ICON,
+  planForDay,
   planKey,
 } from "../../shared/checklist";
+import MoveTime, { movedNote } from "./MoveTime";
 import {
   toKg,
   weightInputValue,
@@ -915,7 +916,16 @@ function SharedTimeline({
     }
   }
 
-  async function confirmUpcomingDone(item, type, time, notes, day = today) {
+  // `day` is where the entry is logged; `scheduledDay` the day the item
+  // belongs to (an item moved in from another day is ticked off there).
+  async function confirmUpcomingDone(
+    item,
+    type,
+    time,
+    notes,
+    day = today,
+    scheduledDay = day,
+  ) {
     setBusy(true);
     setActionError("");
     try {
@@ -938,7 +948,7 @@ function SharedTimeline({
         {
           operations: [
             { action: "put", row: entryRow },
-            checklistMark(rows, day, key, { done: true }),
+            checklistMark(rows, scheduledDay, key, { done: true }),
           ],
         },
         crypto.randomUUID(),
@@ -1009,9 +1019,16 @@ function SharedTimeline({
     }
   }
 
-  // Moves one planned item to another time on one day only, or back to its
-  // usual time when `time` is null. The recurring schedule is untouched.
-  async function movePlanItem(item, type, day, time) {
+  // Moves one planned item (belonging to `day`) to another time, on that day
+  // or another (`date`), or back to its usual time when `time` is null. The
+  // recurring schedule is untouched.
+  async function movePlanItem(item, type, day, time, date = null) {
+    const move = time
+      ? {
+          movedTo: time,
+          ...(date && date !== day ? { movedToDate: date } : {}),
+        }
+      : {};
     setBusy(true);
     setActionError("");
     try {
@@ -1021,7 +1038,7 @@ function SharedTimeline({
           row.kind === "checklist" && row.date === day && row.data?.key === key,
       );
       const operations = existing.map((row) => {
-        const { movedTo: _old, ...data } = row.data;
+        const { movedTo: _old, movedToDate: _oldDate, ...data } = row.data;
         if (!time && !data.done && !data.failed)
           return {
             action: "delete",
@@ -1037,7 +1054,7 @@ function SharedTimeline({
             date: row.date,
             category: row.category,
             revision: row.revision,
-            data: time ? { ...data, movedTo: time } : data,
+            data: { ...data, ...move },
           },
         };
       });
@@ -1050,7 +1067,7 @@ function SharedTimeline({
             date: day,
             category: null,
             revision: 0,
-            data: { key, done: false, failed: false, movedTo: time },
+            data: { key, done: false, failed: false, ...move },
           },
         });
       if (operations.length > 0)
@@ -1197,42 +1214,16 @@ function SharedTimeline({
           {sharedView === "timeline" &&
             isOwnerToday &&
             (() => {
-              const todayData = state.entries[today] || {};
-              const isDone = (key) =>
-                (todayData.dueDismissed || []).includes(key);
-              const isFailed = (key) =>
-                (todayData.failedRecurring || []).includes(key);
               const now = new Date();
               const nowTotalMin = now.getHours() * 60 + now.getMinutes();
-              const allPendingItems = [
-                ...Object.values(state.recurringSupps)
-                  .filter((s) => scheduledOn(s, today))
-                  .map((s) => ({
-                    item: onDay(s, `recurring-${s.id}`, todayData),
-                    type: "supplement",
-                  })),
-                ...Object.values(state.recurringGym)
-                  .filter((g) => scheduledOn(g, today))
-                  .map((g) => ({
-                    item: onDay(g, `recurring-gym-${g.id}`, todayData),
-                    type: "gym",
-                  })),
-                ...Object.values(state.recurringMeals ?? {})
-                  .filter((m) => scheduledOn(m, today))
-                  .map((m) => ({
-                    item: onDay(m, `recurring-meal-${m.id}`, todayData),
-                    type: "meal",
-                  })),
-              ]
-                .filter(({ item, type }) => {
-                  const key = planKey(type, item.id);
-                  if (isDone(key) || isFailed(key)) return false;
-                  if (!item.time) return false;
-                  return true;
-                })
-                .sort((a, b) =>
-                  (a.item.time || "").localeCompare(b.item.time || ""),
-                );
+              const allPendingItems = planForDay(
+                state,
+                today,
+                scheduledOn,
+              ).filter(
+                ({ item, done, failed }) =>
+                  !done && !failed && !item.movedAway && item.time,
+              );
               if (allPendingItems.length === 0) return null;
               const nearestTime = allPendingItems[0].item.time;
               const upcomingItems = allPendingItems.filter(
@@ -1241,7 +1232,7 @@ function SharedTimeline({
               return (
                 <div id="shared-upcoming-card" style={styles.card}>
                   <div style={styles.cardTitle}>🔔 Upcoming</div>
-                  {upcomingItems.map(({ item, type }) => {
+                  {upcomingItems.map(({ item, type, scheduledDate, rowId }) => {
                     const typeIcon = PLAN_ICON[PLAN_CATEGORY[type]];
                     const [h, m] = item.time.split(":").map(Number);
                     const scheduledMin = h * 60 + m;
@@ -1260,10 +1251,10 @@ function SharedTimeline({
                       urgencyColor = "#c0392b";
                       urgencyBg = "#fdecea";
                     }
-                    if (isEditor && confirmingUpcomingId === item.id) {
+                    if (isEditor && confirmingUpcomingId === rowId) {
                       return (
                         <div
-                          key={item.id}
+                          key={rowId}
                           style={{
                             padding: "1rem 1.25rem",
                             backgroundColor: "#fff",
@@ -1319,6 +1310,8 @@ function SharedTimeline({
                                   type,
                                   confirmTime,
                                   confirmNotes,
+                                  today,
+                                  scheduledDate,
                                 )
                               }
                               style={styles.saveButton}
@@ -1337,7 +1330,8 @@ function SharedTimeline({
                             </button>
                             <span
                               onClick={() =>
-                                !busy && markUpcomingSkipped(item, type)
+                                !busy &&
+                                markUpcomingSkipped(item, type, scheduledDate)
                               }
                               style={{
                                 color: "#e74c3c",
@@ -1350,16 +1344,37 @@ function SharedTimeline({
                               Mark as Skipped
                             </span>
                           </div>
+                          <MoveTime
+                            item={item}
+                            styles={styles}
+                            formatTime12h={formatTime12h}
+                            scheduledDate={scheduledDate}
+                            viewedDate={today}
+                            onMove={async (time, date) => {
+                              if (
+                                await movePlanItem(
+                                  item,
+                                  type,
+                                  scheduledDate,
+                                  time,
+                                  date,
+                                )
+                              ) {
+                                setConfirmingUpcomingId(null);
+                                setConfirmNotes("");
+                              }
+                            }}
+                          />
                         </div>
                       );
                     }
                     return (
                       <div
-                        key={item.id}
+                        key={rowId}
                         onClick={
                           isEditor
                             ? () => {
-                                setConfirmingUpcomingId(item.id);
+                                setConfirmingUpcomingId(rowId);
                                 setConfirmTime(
                                   localTime(
                                     Date.now(),
@@ -1392,6 +1407,17 @@ function SharedTimeline({
                           >
                             {item.name}
                           </div>
+                          {item.moved && (
+                            <div
+                              style={{
+                                fontSize: "13px",
+                                color: "#888",
+                                marginTop: "2px",
+                              }}
+                            >
+                              {movedNote(item, formatTime12h)}
+                            </div>
+                          )}
                         </div>
                         <div
                           style={{

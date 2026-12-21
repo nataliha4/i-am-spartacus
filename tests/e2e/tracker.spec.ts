@@ -1909,7 +1909,7 @@ test("a planned item moves to a later time for today only, and can go back", asy
     .click();
   await page.getByText("Morning pill", { exact: true }).click();
   await page.getByRole("button", { name: "🕒 Move to later" }).click();
-  await page.getByLabel("New time for this day").fill("14:30");
+  await page.getByLabel("Move to time").fill("14:30");
   await page.getByRole("button", { name: "Move", exact: true }).click();
 
   // It now stands at 2:30 PM, after the 1:00 PM item, and says where it was.
@@ -2013,5 +2013,101 @@ test("a recurring meal shows on the Plan and Upcoming, and confirming it logs a 
       data: { key: `recurring-meal-${meal.id}`, done: true, failed: false },
     }),
   ]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("a planned item moves to tomorrow: today's row says where it went, and tomorrow shows it", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const yogaId = crypto.randomUUID();
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const tomorrow = new Date(now.getTime() + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const label = (date: string) =>
+    new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: yogaId,
+            kind: "schedule",
+            date: null,
+            category: "gym",
+            revision: 0,
+            data: {
+              name: "Yoga",
+              time: "18:00",
+              frequency: "weekly",
+              dayOfWeek: now.getUTCDay(),
+            },
+          },
+        },
+      ],
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await expect(page.locator("#upcoming-card")).toContainText("Yoga");
+
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByText("Yoga", { exact: true }).click();
+  await page.getByRole("button", { name: "🕒 Move to later" }).click();
+  await page.getByLabel("Move to date").fill(tomorrow);
+  await page.getByLabel("Move to time").fill("09:00");
+  await page.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(
+    page.getByText(`→ moved to ${label(tomorrow)} · 9:00 AM`),
+  ).toBeVisible();
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([
+    expect.objectContaining({
+      date: today,
+      data: {
+        key: `recurring-gym-${yogaId}`,
+        done: false,
+        failed: false,
+        movedTo: "09:00",
+        movedToDate: tomorrow,
+      },
+    }),
+  ]);
+
+  // Today has nothing left pending; tomorrow has Yoga at 9:00 AM.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#upcoming-card")).toHaveCount(0);
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(page.getByLabel("Tracker date")).toHaveValue(tomorrow);
+  const upcoming = page.locator("#upcoming-card");
+  await expect(upcoming).toContainText("Yoga");
+  await expect(upcoming).toContainText(`moved from ${label(today)}`);
+
+  // Back to its own day and time, from tomorrow's Upcoming card.
+  await upcoming.getByText("Yoga", { exact: true }).click();
+  await upcoming
+    .getByRole("button", { name: `Back to ${label(today)} · 6:00 PM` })
+    .click();
+  await expect(page.locator("#upcoming-card")).toHaveCount(0);
+  const after = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    after.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

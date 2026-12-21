@@ -1215,7 +1215,7 @@ test("an editor moves one of the owner's planned items for that day, and back", 
 
   await magnesium.click();
   await plan.getByRole("button", { name: "🕒 Move to later" }).click();
-  await plan.getByLabel("New time for this day").fill("22:00");
+  await plan.getByLabel("Move to time").fill("22:00");
   await plan.getByRole("button", { name: "Move", exact: true }).click();
   await expect(plan.getByText("moved from 8:00 PM")).toBeVisible();
   await expect(plan.getByText("10:00 PM", { exact: true })).toBeVisible();
@@ -1336,6 +1336,102 @@ test("an editor schedules a meal for the owner and confirms it, logging a Food e
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
+
+  await editorContext.close();
+});
+
+test("an editor snoozes the owner's item to tomorrow from the Upcoming card", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  const teaId = crypto.randomUUID();
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const tomorrow = new Date(now.getTime() + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const label = new Date(`${tomorrow}T00:00:00Z`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: teaId,
+            kind: "schedule",
+            date: null,
+            category: "food",
+            revision: 0,
+            data: { name: "Herbal tea", time: "00:00", frequency: "daily" },
+          },
+        },
+      ],
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("upcoming-snooze").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  const upcoming = editorPage.locator("#shared-upcoming-card");
+  await upcoming.getByText("Herbal tea", { exact: true }).click();
+  await upcoming.getByRole("button", { name: "🕒 Move to later" }).click();
+  await upcoming.getByLabel("Move to date").fill(tomorrow);
+  await upcoming.getByLabel("Move to time").fill("08:30");
+  await upcoming.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(editorPage.locator("#shared-upcoming-card")).toHaveCount(0);
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.filter((row: { kind: string }) => row.kind === "checklist"),
+  ).toEqual([
+    expect.objectContaining({
+      date: today,
+      data: {
+        key: `recurring-meal-${teaId}`,
+        done: false,
+        failed: false,
+        movedTo: "08:30",
+        movedToDate: tomorrow,
+      },
+    }),
+  ]);
+
+  // Today's Plan still lists it, saying where it went.
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  await expect(
+    editorPage
+      .locator("#shared-plan-for-today")
+      .getByText(`→ moved to ${label} · 8:30 AM`),
+  ).toBeVisible();
 
   await editorContext.close();
 });
