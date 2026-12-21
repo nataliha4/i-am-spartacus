@@ -32,6 +32,8 @@ export function movedNote(item, formatTime12h) {
  * up to a week later, or put it back. The recurring schedule never changes.
  * `scheduledDate` is the item's own day; `viewedDate` the day on screen.
  * `onMove(time, date)` moves it; `onMove(null, null)` puts it back.
+ * `children` is the panel's confirm part (fields, Confirm, Skip): opening
+ * Move to later swaps it out, so only one set of buttons shows at a time.
  */
 export default function MoveTime({
   item,
@@ -40,6 +42,7 @@ export default function MoveTime({
   scheduledDate,
   viewedDate,
   onMove,
+  children,
 }) {
   const usualTime = item.scheduledTime || item.time || "";
   const latest = addDays(scheduledDate, MAX_MOVE_DAYS);
@@ -73,72 +76,39 @@ export default function MoveTime({
     : item.fromDate
       ? `Moved here from ${dayLabel(item.fromDate)} · ${formatTime12h(usualTime)}.`
       : `Moved from ${formatTime12h(usualTime)} for this day.`;
-  const field = { fontSize: "13px", color: "#666", flex: "1 1 140px" };
-  return (
-    <div
-      style={{
-        marginTop: "0.75rem",
-        paddingTop: "0.6rem",
-        borderTop: "1px solid #eee",
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.4rem",
-      }}
-    >
-      {item.moved && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.75rem",
-            flexWrap: "wrap",
-          }}
-        >
-          <span style={{ fontSize: "13px", color: "#666" }}>{note}</span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void run(null, null)}
-            style={linkStyle}
-          >
-            Back to {usual}
-          </button>
+  const field = { fontSize: "13px", color: "#666" };
+  const valid =
+    !!time && !!date && date >= scheduledDate && date <= latest && !busy;
+  if (open)
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+        <div style={{ fontSize: "14px", fontWeight: 700, color: "#3d5a80" }}>
+          🕒 Move to later
         </div>
-      )}
-      {open ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-end",
-            gap: "0.5rem",
-            flexWrap: "wrap",
-          }}
-        >
-          <label style={field}>
-            Move to date
-            <input
-              type="date"
-              value={date}
-              min={scheduledDate}
-              max={latest}
-              onChange={(event) => setDate(event.target.value)}
-              style={{ ...styles.editInput, marginBottom: 0 }}
-            />
-          </label>
-          <label style={field}>
-            Move to time
-            <input
-              type="time"
-              value={time}
-              onChange={(event) => setTime(event.target.value)}
-              style={{ ...styles.editInput, marginBottom: 0 }}
-            />
-          </label>
+        <label style={field}>
+          Move to date
+          <input
+            type="date"
+            value={date}
+            min={scheduledDate}
+            max={latest}
+            onChange={(event) => setDate(event.target.value)}
+            style={{ ...styles.editInput, marginBottom: 0 }}
+          />
+        </label>
+        <label style={field}>
+          Move to time
+          <input
+            type="time"
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+            style={{ ...styles.editInput, marginBottom: 0 }}
+          />
+        </label>
+        <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.25rem" }}>
           <button
             type="button"
-            disabled={
-              busy || !time || !date || date < scheduledDate || date > latest
-            }
+            disabled={!valid}
             onClick={() => void run(time, date)}
             style={styles.saveButton}
           >
@@ -153,7 +123,41 @@ export default function MoveTime({
             Cancel
           </button>
         </div>
-      ) : (
+      </div>
+    );
+  return (
+    <>
+      {children}
+      <div
+        style={{
+          marginTop: "0.75rem",
+          paddingTop: "0.6rem",
+          borderTop: "1px solid #eee",
+          display: "flex",
+          flexDirection: "column",
+          gap: "0.4rem",
+        }}
+      >
+        {item.moved && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ fontSize: "13px", color: "#666" }}>{note}</span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(null, null)}
+              style={linkStyle}
+            >
+              Back to {usual}
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -161,7 +165,7 @@ export default function MoveTime({
         >
           🕒 Move to later
         </button>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

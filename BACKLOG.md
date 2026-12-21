@@ -439,3 +439,9 @@ see the ongoing conversation for what's actively being worked on.
     day's item (the entry is logged on the day it was done). "Back to"
     returns it to its own day and time. Dad's Plan tab doesn't step into
     future days, so his moved item appears there once its day arrives.
+
+50. **One set of buttons at a time when moving.** Tapping 🕒 Move to later
+    swaps the panel's confirm part (Date, Time, Notes, Confirm, Skip) for
+    just the move fields with Move and Cancel side by side; Cancel goes
+    back to the confirm part. Same on the Plan and Upcoming, yours and
+    Dad's.

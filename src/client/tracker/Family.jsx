@@ -1272,78 +1272,6 @@ function SharedTimeline({
                           >
                             {typeIcon} {item.name}
                           </div>
-                          <label style={{ fontSize: "13px", color: "#666" }}>
-                            Time
-                          </label>
-                          <input
-                            type="time"
-                            value={confirmTime}
-                            onChange={(e) => setConfirmTime(e.target.value)}
-                            style={styles.editInput}
-                          />
-                          <label style={{ fontSize: "13px", color: "#666" }}>
-                            Notes (optional)
-                          </label>
-                          <textarea
-                            placeholder="e.g., dosage, duration..."
-                            value={confirmNotes}
-                            onChange={(e) => setConfirmNotes(e.target.value)}
-                            style={{
-                              ...styles.editInput,
-                              minHeight: "60px",
-                            }}
-                          />
-                          <div
-                            style={{
-                              display: "flex",
-                              gap: "0.5rem",
-                              marginTop: "0.5rem",
-                              flexWrap: "wrap",
-                              alignItems: "center",
-                            }}
-                          >
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                confirmUpcomingDone(
-                                  item,
-                                  type,
-                                  confirmTime,
-                                  confirmNotes,
-                                  today,
-                                  scheduledDate,
-                                )
-                              }
-                              style={styles.saveButton}
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              disabled={busy}
-                              onClick={() => {
-                                setConfirmingUpcomingId(null);
-                                setConfirmNotes("");
-                              }}
-                              style={styles.cancelButton}
-                            >
-                              Cancel
-                            </button>
-                            <span
-                              onClick={() =>
-                                !busy &&
-                                markUpcomingSkipped(item, type, scheduledDate)
-                              }
-                              style={{
-                                color: "#e74c3c",
-                                fontWeight: "700",
-                                fontSize: "15px",
-                                cursor: "pointer",
-                                marginLeft: "auto",
-                              }}
-                            >
-                              Mark as Skipped
-                            </span>
-                          </div>
                           <MoveTime
                             item={item}
                             styles={styles}
@@ -1364,7 +1292,80 @@ function SharedTimeline({
                                 setConfirmNotes("");
                               }
                             }}
-                          />
+                          >
+                            <label style={{ fontSize: "13px", color: "#666" }}>
+                              Time
+                            </label>
+                            <input
+                              type="time"
+                              value={confirmTime}
+                              onChange={(e) => setConfirmTime(e.target.value)}
+                              style={styles.editInput}
+                            />
+                            <label style={{ fontSize: "13px", color: "#666" }}>
+                              Notes (optional)
+                            </label>
+                            <textarea
+                              placeholder="e.g., dosage, duration..."
+                              value={confirmNotes}
+                              onChange={(e) => setConfirmNotes(e.target.value)}
+                              style={{
+                                ...styles.editInput,
+                                minHeight: "60px",
+                              }}
+                            />
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "0.5rem",
+                                marginTop: "0.5rem",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                              }}
+                            >
+                              <button
+                                disabled={busy}
+                                onClick={() =>
+                                  confirmUpcomingDone(
+                                    item,
+                                    type,
+                                    confirmTime,
+                                    confirmNotes,
+                                    today,
+                                    scheduledDate,
+                                  )
+                                }
+                                style={styles.saveButton}
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                disabled={busy}
+                                onClick={() => {
+                                  setConfirmingUpcomingId(null);
+                                  setConfirmNotes("");
+                                }}
+                                style={styles.cancelButton}
+                              >
+                                Cancel
+                              </button>
+                              <span
+                                onClick={() =>
+                                  !busy &&
+                                  markUpcomingSkipped(item, type, scheduledDate)
+                                }
+                                style={{
+                                  color: "#e74c3c",
+                                  fontWeight: "700",
+                                  fontSize: "15px",
+                                  cursor: "pointer",
+                                  marginLeft: "auto",
+                                }}
+                              >
+                                Mark as Skipped
+                              </span>
+                            </div>
+                          </MoveTime>
                         </div>
                       );
                     }

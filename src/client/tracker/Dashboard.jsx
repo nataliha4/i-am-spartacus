@@ -1301,112 +1301,6 @@ export default function Dashboard({ model }) {
                     >
                       {typeIcon} {item.name}
                     </div>
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Date
-                    </label>
-                    <input
-                      type="date"
-                      value={confirmDateVal}
-                      max={getTodayDateKey()}
-                      onChange={(e) => setConfirmDateVal(e.target.value)}
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Time
-                    </label>
-                    <input
-                      type="time"
-                      value={confirmTimeVal}
-                      onChange={(e) => setConfirmTimeVal(e.target.value)}
-                      style={styles.editInput}
-                    />
-                    <label
-                      style={{
-                        fontSize: "13px",
-                        color: "#666",
-                      }}
-                    >
-                      Notes (optional)
-                    </label>
-                    <textarea
-                      placeholder="e.g., dosage, duration..."
-                      value={confirmNotes}
-                      onChange={(e) => setConfirmNotes(e.target.value)}
-                      style={{
-                        ...styles.editInput,
-                        minHeight: "60px",
-                      }}
-                    />
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "0.5rem",
-                        marginTop: "0.5rem",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                      }}
-                    >
-                      <button
-                        onClick={async () => {
-                          if (
-                            !(await onConfirmDone(
-                              item,
-                              confirmTimeVal,
-                              confirmNotes,
-                              confirmDateVal || currentDate,
-                              scheduledDate,
-                            ))
-                          )
-                            return false;
-                          setConfirmingId(null);
-                          setConfirmNotes("");
-                        }}
-                        style={styles.saveButton}
-                      >
-                        Confirm
-                      </button>
-                      <button
-                        onClick={() => {
-                          setConfirmingId(null);
-                          setConfirmNotes("");
-                        }}
-                        style={styles.cancelButton}
-                      >
-                        Cancel
-                      </button>
-                      <span
-                        onClick={async () => {
-                          if (
-                            !(await markRecurringFailed(
-                              failedKey,
-                              scheduledDate,
-                            ))
-                          )
-                            return false;
-                          setConfirmingId(null);
-                          setConfirmNotes("");
-                        }}
-                        style={{
-                          color: "#e74c3c",
-                          fontWeight: "700",
-                          fontSize: "15px",
-                          cursor: "pointer",
-                          marginLeft: "auto",
-                        }}
-                      >
-                        Mark as Skipped
-                      </span>
-                    </div>
                     <MoveTime
                       item={item}
                       styles={styles}
@@ -1426,7 +1320,114 @@ export default function Dashboard({ model }) {
                         setConfirmingId(null);
                         setConfirmNotes("");
                       }}
-                    />
+                    >
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Date
+                      </label>
+                      <input
+                        type="date"
+                        value={confirmDateVal}
+                        max={getTodayDateKey()}
+                        onChange={(e) => setConfirmDateVal(e.target.value)}
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Time
+                      </label>
+                      <input
+                        type="time"
+                        value={confirmTimeVal}
+                        onChange={(e) => setConfirmTimeVal(e.target.value)}
+                        style={styles.editInput}
+                      />
+                      <label
+                        style={{
+                          fontSize: "13px",
+                          color: "#666",
+                        }}
+                      >
+                        Notes (optional)
+                      </label>
+                      <textarea
+                        placeholder="e.g., dosage, duration..."
+                        value={confirmNotes}
+                        onChange={(e) => setConfirmNotes(e.target.value)}
+                        style={{
+                          ...styles.editInput,
+                          minHeight: "60px",
+                        }}
+                      />
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "0.5rem",
+                          marginTop: "0.5rem",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                        }}
+                      >
+                        <button
+                          onClick={async () => {
+                            if (
+                              !(await onConfirmDone(
+                                item,
+                                confirmTimeVal,
+                                confirmNotes,
+                                confirmDateVal || currentDate,
+                                scheduledDate,
+                              ))
+                            )
+                              return false;
+                            setConfirmingId(null);
+                            setConfirmNotes("");
+                          }}
+                          style={styles.saveButton}
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => {
+                            setConfirmingId(null);
+                            setConfirmNotes("");
+                          }}
+                          style={styles.cancelButton}
+                        >
+                          Cancel
+                        </button>
+                        <span
+                          onClick={async () => {
+                            if (
+                              !(await markRecurringFailed(
+                                failedKey,
+                                scheduledDate,
+                              ))
+                            )
+                              return false;
+                            setConfirmingId(null);
+                            setConfirmNotes("");
+                          }}
+                          style={{
+                            color: "#e74c3c",
+                            fontWeight: "700",
+                            fontSize: "15px",
+                            cursor: "pointer",
+                            marginLeft: "auto",
+                          }}
+                        >
+                          Mark as Skipped
+                        </span>
+                      </div>
+                    </MoveTime>
                   </div>
                 );
               }

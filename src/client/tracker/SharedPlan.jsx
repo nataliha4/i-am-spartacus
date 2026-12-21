@@ -525,87 +525,6 @@ function PlanForToday({
               >
                 {typeIcon} {item.name}
               </div>
-              <label style={{ fontSize: "13px", color: "#666" }}>Time</label>
-              <input
-                type="time"
-                value={confirmTime}
-                onChange={(e) => setConfirmTime(e.target.value)}
-                style={styles.editInput}
-              />
-              <label style={{ fontSize: "13px", color: "#666" }}>
-                Notes (optional)
-              </label>
-              <textarea
-                placeholder="e.g., dosage, duration..."
-                value={confirmNotes}
-                onChange={(e) => setConfirmNotes(e.target.value)}
-                style={{ ...styles.editInput, minHeight: "60px" }}
-              />
-              <div
-                style={{
-                  display: "flex",
-                  gap: "0.5rem",
-                  marginTop: "0.5rem",
-                  flexWrap: "wrap",
-                  alignItems: "center",
-                }}
-              >
-                <button
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await confirmUpcomingDone(
-                        item,
-                        type,
-                        confirmTime,
-                        confirmNotes,
-                        date,
-                        scheduledDate,
-                      );
-                      setConfirmingId(null);
-                      setConfirmNotes("");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                  style={styles.saveButton}
-                >
-                  Confirm
-                </button>
-                <button
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmingId(null);
-                    setConfirmNotes("");
-                  }}
-                  style={styles.cancelButton}
-                >
-                  Cancel
-                </button>
-                <span
-                  onClick={async () => {
-                    if (busy) return;
-                    setBusy(true);
-                    try {
-                      await markUpcomingSkipped(item, type, scheduledDate);
-                      setConfirmingId(null);
-                      setConfirmNotes("");
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                  style={{
-                    color: "#e74c3c",
-                    fontWeight: "700",
-                    fontSize: "15px",
-                    cursor: "pointer",
-                    marginLeft: "auto",
-                  }}
-                >
-                  Mark as Skipped
-                </span>
-              </div>
               <MoveTime
                 item={item}
                 styles={styles}
@@ -626,7 +545,89 @@ function PlanForToday({
                     setConfirmNotes("");
                   }
                 }}
-              />
+              >
+                <label style={{ fontSize: "13px", color: "#666" }}>Time</label>
+                <input
+                  type="time"
+                  value={confirmTime}
+                  onChange={(e) => setConfirmTime(e.target.value)}
+                  style={styles.editInput}
+                />
+                <label style={{ fontSize: "13px", color: "#666" }}>
+                  Notes (optional)
+                </label>
+                <textarea
+                  placeholder="e.g., dosage, duration..."
+                  value={confirmNotes}
+                  onChange={(e) => setConfirmNotes(e.target.value)}
+                  style={{ ...styles.editInput, minHeight: "60px" }}
+                />
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    marginTop: "0.5rem",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                  }}
+                >
+                  <button
+                    disabled={busy}
+                    onClick={async () => {
+                      setBusy(true);
+                      try {
+                        await confirmUpcomingDone(
+                          item,
+                          type,
+                          confirmTime,
+                          confirmNotes,
+                          date,
+                          scheduledDate,
+                        );
+                        setConfirmingId(null);
+                        setConfirmNotes("");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    style={styles.saveButton}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmingId(null);
+                      setConfirmNotes("");
+                    }}
+                    style={styles.cancelButton}
+                  >
+                    Cancel
+                  </button>
+                  <span
+                    onClick={async () => {
+                      if (busy) return;
+                      setBusy(true);
+                      try {
+                        await markUpcomingSkipped(item, type, scheduledDate);
+                        setConfirmingId(null);
+                        setConfirmNotes("");
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    style={{
+                      color: "#e74c3c",
+                      fontWeight: "700",
+                      fontSize: "15px",
+                      cursor: "pointer",
+                      marginLeft: "auto",
+                    }}
+                  >
+                    Mark as Skipped
+                  </span>
+                </div>
+              </MoveTime>
             </div>
           );
         }

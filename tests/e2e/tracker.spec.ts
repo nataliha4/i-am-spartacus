@@ -1909,6 +1909,19 @@ test("a planned item moves to a later time for today only, and can go back", asy
     .click();
   await page.getByText("Morning pill", { exact: true }).click();
   await page.getByRole("button", { name: "🕒 Move to later" }).click();
+  // Moving swaps out the confirm part, so only one set of buttons shows;
+  // Cancel goes back to it.
+  await expect(
+    page.getByRole("button", { name: "Confirm", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText("Mark as Skipped", { exact: true })).toHaveCount(
+    0,
+  );
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Confirm", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "🕒 Move to later" }).click();
   await page.getByLabel("Move to time").fill("14:30");
   await page.getByRole("button", { name: "Move", exact: true }).click();
 
