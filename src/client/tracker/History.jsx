@@ -46,6 +46,40 @@ export default function History({ model }) {
   const [editingKey, setEditingKey] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [density, setDensity] = useHistoryDensity();
+  // The Filters card starts folded each time Stats opens; its summary line
+  // says which dates (and, on the List, which types) are being shown.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const shortDate = (date) =>
+    parseLocalDate(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  const typeLabels = {
+    symptoms: "Symptom",
+    food: "Food",
+    supplements: "Pills",
+    gym: "Activity",
+    medical: "Visits",
+    weight: "Weight",
+    vitals: "BP",
+    sleep: "Sleep",
+    fasting: "Fasting",
+  };
+  const filterSummary = [
+    historyDateFrom && historyDateTo
+      ? `${shortDate(historyDateFrom)} – ${shortDate(historyDateTo)}`
+      : historyDateFrom
+        ? `From ${shortDate(historyDateFrom)}`
+        : historyDateTo
+          ? `Until ${shortDate(historyDateTo)}`
+          : "All dates",
+    historyView === "list" && historyTypeFilters.length > 0
+      ? historyTypeFilters.map((type) => typeLabels[type] ?? type).join(", ")
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div style={styles.content}>
       <div
@@ -115,9 +149,32 @@ export default function History({ model }) {
         </button>
       </div>
 
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>🔍 Filters</div>
+      <div id="history-filters" style={styles.card}>
+        <div
+          style={{ ...styles.cardTitle, cursor: "pointer" }}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <span>🔍 Filters</span>
+          <span style={{ fontSize: "14px", color: "#666" }}>
+            {filtersOpen ? "▲" : "▼"}
+          </span>
+        </div>
+        {!filtersOpen && (
+          // Folded by default: one line says what's being shown.
+          <div
+            onClick={() => setFiltersOpen(true)}
+            style={{
+              fontSize: "16px",
+              color: "#333",
+              cursor: "pointer",
+              marginBottom: historyView === "list" ? "1rem" : 0,
+            }}
+          >
+            {filterSummary}
+          </div>
+        )}
         {historyView === "list" && (
+          // Search stays out of the fold: it's how entries get found.
           <div style={styles.formGroup}>
             <label style={styles.label} htmlFor="history-search">
               Search
@@ -132,7 +189,7 @@ export default function History({ model }) {
             />
           </div>
         )}
-        {historyView === "list" && (
+        {filtersOpen && historyView === "list" && (
           <div style={styles.formGroup}>
             <label style={styles.label}>Type</label>
             <div
@@ -247,34 +304,36 @@ export default function History({ model }) {
             </div>
           </div>
         )}
-        <div style={styles.twoColumnForm}>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>From</label>
-            <input
-              type="date"
-              value={historyDateFrom}
-              onChange={(e) => setHistoryDateFrom(e.target.value)}
-              style={{
-                ...styles.input,
-                fontSize: "15px",
-                padding: "0.75rem 0.5rem",
-              }}
-            />
+        {filtersOpen && (
+          <div style={styles.twoColumnForm}>
+            <div style={styles.formGroup}>
+              <label style={styles.label}>From</label>
+              <input
+                type="date"
+                value={historyDateFrom}
+                onChange={(e) => setHistoryDateFrom(e.target.value)}
+                style={{
+                  ...styles.input,
+                  fontSize: "15px",
+                  padding: "0.75rem 0.5rem",
+                }}
+              />
+            </div>
+            <div style={styles.formGroup}>
+              <label style={styles.label}>To</label>
+              <input
+                type="date"
+                value={historyDateTo}
+                onChange={(e) => setHistoryDateTo(e.target.value)}
+                style={{
+                  ...styles.input,
+                  fontSize: "15px",
+                  padding: "0.75rem 0.5rem",
+                }}
+              />
+            </div>
           </div>
-          <div style={styles.formGroup}>
-            <label style={styles.label}>To</label>
-            <input
-              type="date"
-              value={historyDateTo}
-              onChange={(e) => setHistoryDateTo(e.target.value)}
-              style={{
-                ...styles.input,
-                fontSize: "15px",
-                padding: "0.75rem 0.5rem",
-              }}
-            />
-          </div>
-        </div>
+        )}
         {(() => {
           const today = localDate(Date.now(), appSettings.timezone);
           const sevenDaysAgoDate = new Date();

@@ -762,6 +762,7 @@ for (const target of [
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
+    await page.getByText("🔍 Filters", { exact: true }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toHaveCount(0);
@@ -810,6 +811,7 @@ for (const target of [
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
+    await page.getByText("🔍 Filters", { exact: true }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toHaveCount(0);
@@ -826,6 +828,7 @@ for (const target of [
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
     await page.getByRole("button", { name: /List/ }).click();
+    await page.getByText("🔍 Filters", { exact: true }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toBeVisible();
@@ -2150,4 +2153,43 @@ test("a planned item moves to tomorrow: today's row says where it went, and tomo
     after.rows.filter((row: { kind: string }) => row.kind === "checklist"),
   ).toEqual([]);
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("Stats Filters start folded with a summary; Search stays visible on the List", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  const filters = page.locator("#history-filters");
+  const from = filters.locator('input[type="date"]').first();
+  const short = (date: Date) =>
+    date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const today = new Date();
+  const weekAgo = new Date(today.getTime() - 7 * 86_400_000);
+  await expect(from).toHaveCount(0);
+  await expect(
+    filters.getByText(`${short(weekAgo)} – ${short(today)}`, { exact: true }),
+  ).toBeVisible();
+
+  // Opening it shows From / To; the title folds it again.
+  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await expect(from).toBeVisible();
+  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await expect(from).toHaveCount(0);
+
+  // On the List, Search is there while folded; picked types show in the summary.
+  await page.getByRole("button", { name: /List/ }).click();
+  await expect(page.getByLabel("Search")).toBeVisible();
+  await expect(filters.getByRole("button", { name: /Food/ })).toHaveCount(0);
+  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await filters.getByRole("button", { name: /Food/ }).click();
+  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await expect(
+    filters.getByText(`${short(weekAgo)} – ${short(today)} · Food`, {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Search")).toBeVisible();
 });

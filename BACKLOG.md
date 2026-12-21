@@ -451,3 +451,10 @@ see the ongoing conversation for what's actively being worked on.
     reminder. Once today's weight is logged or skipped, it moves to 📊
     Stats, just above ⚖️ Weight Trend, instead of the bottom of the
     Dashboard; "+ Log another entry" and undoing a skip work there.
+
+52. **Stats Filters folded by default.** The 🔍 Filters card on Stats
+    starts collapsed, with one line saying what's shown ("Dec 14 – Dec 21",
+    plus any picked types on the List, e.g. "· Pills, Food"). Tapping it
+    opens From / To (and the Type buttons on the List). Search stays
+    visible on the List even while folded; Reset filters still shows when
+    anything differs from the default.
