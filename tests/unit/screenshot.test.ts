@@ -158,6 +158,40 @@ test("the request schema bounds the image and requires real dates", () => {
   );
 });
 
+test("several screenshots can be read together, up to five", () => {
+  const picture = {
+    image: "iVBORw0KGgoAAAANSUhEUg==",
+    mediaType: "image/jpeg" as const,
+  };
+  const dates = { today: "2026-12-22", viewedDate: "2026-12-22" };
+  const three = screenshotRequestSchema.safeParse({
+    images: [picture, picture, picture],
+    ...dates,
+  });
+  expect(three.success).toBe(true);
+  // A single legacy `image` becomes a one-item list.
+  expect(
+    screenshotRequestSchema.parse({ ...picture, ...dates }).images,
+  ).toEqual([picture]);
+  expect(
+    screenshotRequestSchema.safeParse({ images: [], ...dates }).success,
+  ).toBe(false);
+  expect(
+    screenshotRequestSchema.safeParse({
+      images: Array(6).fill(picture),
+      ...dates,
+    }).success,
+  ).toBe(false);
+  // Together they must stay under the request size limit.
+  const big = {
+    image: "A".repeat(1_800_000),
+    mediaType: "image/jpeg" as const,
+  };
+  expect(
+    screenshotRequestSchema.safeParse({ images: [big, big], ...dates }).success,
+  ).toBe(false);
+});
+
 test("the real reader needs a key; the canned one only runs in tests", async () => {
   expect(screenshotReaderFromEnv({})).toBeUndefined();
   expect(

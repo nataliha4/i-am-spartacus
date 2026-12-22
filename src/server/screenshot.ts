@@ -16,21 +16,49 @@ export const SCREENSHOT_MEDIA_TYPES = [
   "image/gif",
 ] as const;
 
-export const screenshotRequestSchema = z
+/** How many screenshots can be read together, e.g. sleep total, deep and REM. */
+export const MAX_SCREENSHOTS = 5;
+// Base64 text across all images; keeps the request under the body limit.
+const MAX_IMAGE_TEXT = 3_500_000;
+
+const screenshotImageSchema = z
   .object({
-    // Base64 of an image the client has already shrunk (<= ~3 MB of text).
+    // Base64 of an image the client has already shrunk.
     image: z
       .string()
       .min(16)
-      .max(3_500_000)
+      .max(MAX_IMAGE_TEXT)
       .regex(/^[A-Za-z0-9+/]+={0,2}$/),
     mediaType: z.enum(SCREENSHOT_MEDIA_TYPES),
-    // The owner's "today" and the day being viewed, both in the owner's zone.
-    today: z.iso.date(),
-    viewedDate: z.iso.date(),
   })
   .strict();
-export type ScreenshotRequest = z.infer<typeof screenshotRequestSchema>;
+
+export const screenshotRequestSchema = z.preprocess(
+  // An app from before several screenshots could be read sends one image
+  // as `image` + `mediaType`.
+  (value) => {
+    if (!value || typeof value !== "object" || "images" in value) return value;
+    const { image, mediaType, ...rest } = value as Record<string, unknown>;
+    return image === undefined
+      ? value
+      : { ...rest, images: [{ image, mediaType }] };
+  },
+  z
+    .object({
+      images: z.array(screenshotImageSchema).min(1).max(MAX_SCREENSHOTS),
+      // The owner's "today" and the day being viewed, both in the owner's zone.
+      today: z.iso.date(),
+      viewedDate: z.iso.date(),
+    })
+    .strict()
+    .refine(
+      ({ images }) =>
+        images.reduce((total, { image }) => total + image.length, 0) <=
+        MAX_IMAGE_TEXT,
+      "The screenshots are too large together",
+    ),
+);
+export type ScreenshotRequest = z.output<typeof screenshotRequestSchema>;
 
 export const CATEGORIES = [
   "symptoms",
@@ -190,12 +218,14 @@ Dates and times:
 - date: the day the reading is for, as YYYY-MM-DD. Resolve words like "this morning", "last night" or "yesterday" against the date of the message when the screenshot shows it, otherwise against today. Use null when nothing in the screenshot says which day.
 - time: 24-hour HH:MM for when the reading was taken (for sleep, when the person woke up). If the screenshot states it, timeFrom = "reading". If it only shows when the message was sent, use that time and timeFrom = "message_sent". Otherwise time = null and timeFrom = "none".
 
+There may be several screenshots, usually sent together in one conversation. Read them as one set: when they show parts of the same reading (for example total sleep in one, deep sleep in another and REM sleep in a third, for the same night), return ONE reading that combines them, and never list the same reading twice because it appears in more than one screenshot.
+
 Only report what the screenshot actually says. Never invent or estimate a value; leave a field null when it isn't shown. Put any extra detail that belongs to a reading (for example "after breakfast" or "left arm") in notes. Return an empty list when there are no readings.`;
 
 /** Reads a screenshot with Claude. Errors become user-facing AppErrors. */
 export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
   const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 });
-  return async ({ image, mediaType, today, viewedDate }) => {
+  return async ({ images, today, viewedDate }) => {
     let response;
     try {
       response = await client.beta.messages.parse({
@@ -211,11 +241,31 @@ export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
           {
             role: "user",
             content: [
+              ...images.flatMap(({ image, mediaType }, index) => [
+                ...(images.length > 1
+                  ? [
+                      {
+                        type: "text" as const,
+                        text: `Screenshot ${index + 1} of ${images.length}:`,
+                      },
+                    ]
+                  : []),
+                {
+                  type: "image" as const,
+                  source: {
+                    type: "base64" as const,
+                    media_type: mediaType,
+                    data: image,
+                  },
+                },
+              ]),
               {
-                type: "image",
-                source: { type: "base64", media_type: mediaType, data: image },
+                type: "text",
+                text:
+                  images.length > 1
+                    ? "List the readings in these screenshots, combining parts of the same reading."
+                    : "List the readings in this screenshot.",
               },
-              { type: "text", text: "List the readings in this screenshot." },
             ],
           },
         ],

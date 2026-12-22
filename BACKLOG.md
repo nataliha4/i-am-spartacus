@@ -464,3 +464,11 @@ see the ongoing conversation for what's actively being worked on.
     an entry is saved or cancelled (the "not today" warning shows once it's
     open). On Dad's shared Timeline the tiles fold the same way, while
     📷 From a screenshot stays visible.
+
+54. **Several screenshots read together.** 📷 From a screenshot now takes
+    up to 5 pictures at once (pick several, paste more, remove with ✕, or
+    "Add another"), then "Read N screenshots" sends them in one request so
+    parts of one reading — total, deep and REM sleep from separate sleep-app
+    screenshots — come back as a single entry to review. Large sets are
+    shrunk further to fit. Filling in an existing entry from a later
+    screenshot is a possible follow-up.

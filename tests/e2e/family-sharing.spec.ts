@@ -1110,14 +1110,32 @@ test("an editor adds readings from a screenshot after reviewing them, ticking of
 
   // A 1×1 PNG stands in for Mom's screenshot; the test server reads it with
   // canned readings instead of calling the model.
-  await editorPage.getByLabel("Pick a screenshot").setInputFiles({
-    name: "message.png",
+  const png = (name: string) => ({
+    name,
     mimeType: "image/png",
     buffer: Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "base64",
     ),
   });
+  // Several screenshots can be picked, trimmed and added to before reading.
+  await editorPage
+    .getByLabel("Pick screenshots")
+    .setInputFiles([png("total.png"), png("deep.png"), png("rem.png")]);
+  const tray = editorPage.locator("#screenshot-picked");
+  await expect(tray.getByRole("img")).toHaveCount(3);
+  await tray.getByRole("button", { name: "Remove screenshot 3" }).click();
+  await expect(tray.getByRole("img")).toHaveCount(2);
+  await tray.getByLabel("Add another screenshot").setInputFiles(png("rem.png"));
+  await expect(tray.getByRole("img")).toHaveCount(3);
+  const sent = editorPage.waitForRequest((request) =>
+    request.url().endsWith("/screenshot"),
+  );
+  await tray
+    .getByRole("button", { name: "Read 3 screenshots", exact: true })
+    .click();
+  // All three go in one request, so the reader can combine them.
+  expect((await sent).postDataJSON().images).toHaveLength(3);
   const review = editorPage.locator("#screenshot-review");
   await expect(review.getByText("Found 4 readings")).toBeVisible();
   const rows = review.getByTestId("screenshot-reading");

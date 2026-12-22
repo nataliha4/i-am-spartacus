@@ -171,13 +171,22 @@ export function addOperations(
   return operations;
 }
 
+/** How many screenshots can be read together (the server allows the same). */
+export const MAX_SCREENSHOTS = 5;
+/** Base64 text the screenshots may add up to in one request. */
+export const MAX_IMAGE_TEXT = 3_300_000;
+
 /**
- * Shrinks a picked or pasted image to at most 1600 px on its longest side and
- * re-encodes it as JPEG, so it stays well under the request size limit.
+ * Shrinks a picked or pasted image to at most `maxSide` px on its longest
+ * side and re-encodes it as JPEG, so it stays well under the request size
+ * limit. Several screenshots together may need a smaller size.
  */
-export async function shrinkImage(file) {
+export async function shrinkImage(
+  file,
+  { maxSide = 1600, quality = 0.85 } = {},
+) {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -187,7 +196,7 @@ export async function shrinkImage(file) {
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close?.();
   const blob = await new Promise((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.85),
+    canvas.toBlob(resolve, "image/jpeg", quality),
   );
   if (!blob) throw new Error("Couldn't prepare that image");
   const dataUrl = await new Promise((resolve, reject) => {

@@ -3,6 +3,8 @@ import { api, ApiError } from "../api";
 import { historyItems } from "../../shared/selectors";
 import {
   addOperations,
+  MAX_IMAGE_TEXT,
+  MAX_SCREENSHOTS,
   planOptions,
   refreshItem,
   reviewItems,
@@ -44,9 +46,11 @@ export default function ScreenshotImport({
   onActiveChange,
   onSaved,
 }) {
-  // idle → reading → review; an error shows on whichever step it happened.
+  // idle → picked → reading → review; an error shows on whichever step it
+  // happened. Several screenshots (up to five) are read together, so parts of
+  // one reading (say total, deep and REM sleep) become a single entry.
   const [phase, setPhase] = useState("idle");
-  const [preview, setPreview] = useState("");
+  const [picked, setPicked] = useState([]);
   const [items, setItems] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
@@ -59,28 +63,65 @@ export default function ScreenshotImport({
 
   const reset = () => {
     setPhase("idle");
-    setPreview("");
+    setPicked([]);
     setItems([]);
     setEditingId(null);
     setError("");
     if (input.current) input.current.value = "";
   };
 
-  async function read(file) {
-    if (!file || !file.type.startsWith("image/")) {
+  async function pick(fileList) {
+    const files = [...(fileList || [])];
+    if (input.current) input.current.value = "";
+    if (files.length === 0) return;
+    if (files.some((file) => !file.type.startsWith("image/"))) {
       setError("That isn't a picture. Pick a screenshot instead.");
       return;
     }
+    const room = MAX_SCREENSHOTS - picked.length;
+    if (files.length > room) {
+      setError(`Up to ${MAX_SCREENSHOTS} screenshots at a time.`);
+      if (room <= 0) return;
+    } else setError("");
+    try {
+      const added = await Promise.all(
+        files.slice(0, room).map(async (file) => ({
+          id: crypto.randomUUID(),
+          file,
+          ...(await shrinkImage(file)),
+        })),
+      );
+      setPicked((current) => [...current, ...added]);
+      setPhase("picked");
+    } catch {
+      setError("Couldn't open that picture. Try another one.");
+    }
+  }
+
+  const remove = (id) => {
+    const rest = picked.filter((shot) => shot.id !== id);
+    setPicked(rest);
+    if (rest.length === 0) setPhase("idle");
+  };
+
+  async function read() {
     setError("");
     setPhase("reading");
     try {
-      const shrunk = await shrinkImage(file);
-      setPreview(shrunk.preview);
+      // Several large screenshots together are shrunk further to fit.
+      let shots = picked;
+      const size = shots.reduce((total, shot) => total + shot.image.length, 0);
+      if (size > MAX_IMAGE_TEXT)
+        shots = await Promise.all(
+          shots.map(async (shot) => ({
+            ...shot,
+            ...(await shrinkImage(shot.file, { maxSide: 1200, quality: 0.7 })),
+          })),
+        );
       const { readings } = await api(
         `/shared/${owner.userId}/screenshot`,
         {
-          image: shrunk.image,
-          mediaType: shrunk.mediaType,
+          images: shots.map(({ image, mediaType }) => ({ image, mediaType })),
           today,
           viewedDate,
         },
@@ -89,8 +130,7 @@ export default function ScreenshotImport({
       setItems(reviewItems(readings, state, viewedDate));
       setPhase("review");
     } catch (caught) {
-      setPhase("idle");
-      setPreview("");
+      setPhase("picked");
       setError(
         caught instanceof ApiError && caught.status !== 0
           ? caught.message
@@ -99,9 +139,9 @@ export default function ScreenshotImport({
     }
   }
 
-  // Pasting a screenshot anywhere outside a text field reads it too.
+  // Pasting a screenshot anywhere outside a text field adds it too.
   useEffect(() => {
-    if (phase !== "idle") return;
+    if (phase !== "idle" && phase !== "picked") return;
     const onPaste = (event) => {
       const target = event.target;
       if (
@@ -110,12 +150,12 @@ export default function ScreenshotImport({
           ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
       )
         return;
-      const file = [...(event.clipboardData?.files || [])].find((f) =>
+      const files = [...(event.clipboardData?.files || [])].filter((f) =>
         f.type.startsWith("image/"),
       );
-      if (file) {
+      if (files.length) {
         event.preventDefault();
-        void read(file);
+        void pick(files);
       }
     };
     window.addEventListener("paste", onPaste);
@@ -163,9 +203,10 @@ export default function ScreenshotImport({
             ref={input}
             type="file"
             accept="image/*"
-            aria-label="Pick a screenshot"
+            multiple
+            aria-label="Pick screenshots"
             style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-            onChange={(event) => void read(event.target.files?.[0])}
+            onChange={(event) => void pick(event.target.files)}
           />
           <span aria-hidden="true" style={{ fontSize: "28px", lineHeight: 1 }}>
             📷
@@ -175,7 +216,8 @@ export default function ScreenshotImport({
               From a screenshot
             </span>
             <span style={{ fontSize: "13px", color: "#5a4a86" }}>
-              Pick or paste one. You check every reading before it's added.
+              Pick or paste up to {MAX_SCREENSHOTS}. You check every reading
+              before it's added.
             </span>
           </span>
         </label>
@@ -185,6 +227,153 @@ export default function ScreenshotImport({
           </div>
         )}
       </>
+    );
+
+  const thumbnails = (size, label) => (
+    <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+      {picked.map((shot, index) => (
+        <img
+          key={shot.id}
+          src={shot.preview}
+          alt={`${label} ${index + 1}`}
+          style={{
+            width: size,
+            height: size,
+            objectFit: "cover",
+            objectPosition: "top",
+            borderRadius: 8,
+            border: "1px solid #d5dde5",
+          }}
+        />
+      ))}
+    </div>
+  );
+
+  if (phase === "picked")
+    return (
+      <div
+        id="screenshot-picked"
+        style={{
+          padding: "0.85rem 1rem",
+          marginBottom: "0.75rem",
+          borderRadius: "12px",
+          border: "2px solid #6c47c0",
+          background: "#f3effb",
+        }}
+      >
+        <div
+          style={{
+            fontSize: "15px",
+            fontWeight: 700,
+            color: "#3d2a70",
+            marginBottom: "0.6rem",
+          }}
+        >
+          📷 {picked.length} screenshot{picked.length === 1 ? "" : "s"} to read
+          together
+        </div>
+        <div
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            flexWrap: "wrap",
+            marginBottom: "0.75rem",
+          }}
+        >
+          {picked.map((shot, index) => (
+            <div key={shot.id} style={{ position: "relative" }}>
+              <img
+                src={shot.preview}
+                alt={`Screenshot ${index + 1}`}
+                style={{
+                  width: 72,
+                  height: 96,
+                  objectFit: "cover",
+                  objectPosition: "top",
+                  borderRadius: 8,
+                  border: "1px solid #d5dde5",
+                  display: "block",
+                }}
+              />
+              <button
+                type="button"
+                aria-label={`Remove screenshot ${index + 1}`}
+                onClick={() => remove(shot.id)}
+                style={{
+                  position: "absolute",
+                  top: -8,
+                  right: -8,
+                  width: 26,
+                  height: 26,
+                  borderRadius: "50%",
+                  border: "2px solid #fff",
+                  background: "#333",
+                  color: "#fff",
+                  fontSize: "13px",
+                  lineHeight: 1,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                ✕
+              </button>
+            </div>
+          ))}
+          {picked.length < MAX_SCREENSHOTS && (
+            <label
+              style={{
+                width: 72,
+                height: 96,
+                borderRadius: 8,
+                border: "2px dashed #b9a6e6",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#5a4a86",
+                fontSize: "12px",
+                fontWeight: 600,
+                textAlign: "center",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                ref={input}
+                type="file"
+                accept="image/*"
+                multiple
+                aria-label="Add another screenshot"
+                style={{
+                  position: "absolute",
+                  width: 1,
+                  height: 1,
+                  opacity: 0,
+                }}
+                onChange={(event) => void pick(event.target.files)}
+              />
+              <span style={{ fontSize: "22px" }}>＋</span>
+              Add another
+            </label>
+          )}
+        </div>
+        {error && (
+          <div role="alert" style={{ marginBottom: "0.75rem" }}>
+            {error}
+          </div>
+        )}
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            onClick={() => void read()}
+            style={styles.saveButton}
+          >
+            Read {picked.length} screenshot{picked.length === 1 ? "" : "s"}
+          </button>
+          <button type="button" onClick={reset} style={styles.cancelButton}>
+            Cancel
+          </button>
+        </div>
+      </div>
     );
 
   if (phase === "reading")
@@ -201,20 +390,11 @@ export default function ScreenshotImport({
           background: "#fff",
         }}
       >
-        {preview && (
-          <img
-            src={preview}
-            alt="The screenshot being read"
-            style={{
-              width: 56,
-              height: 56,
-              objectFit: "cover",
-              borderRadius: 8,
-            }}
-          />
-        )}
+        {thumbnails(56, "Screenshot being read")}
         <span style={{ fontSize: "15px", fontWeight: 600 }}>
-          Reading the screenshot…
+          {picked.length === 1
+            ? "Reading the screenshot…"
+            : `Reading ${picked.length} screenshots…`}
         </span>
       </div>
     );
@@ -230,20 +410,10 @@ export default function ScreenshotImport({
           marginBottom: "0.75rem",
         }}
       >
-        {preview && (
-          <img
-            src={preview}
-            alt="The screenshot that was read"
-            style={{
-              width: 96,
-              maxHeight: 140,
-              objectFit: "cover",
-              objectPosition: "top",
-              borderRadius: 10,
-              border: "1px solid #d5dde5",
-              flexShrink: 0,
-            }}
-          />
+        {picked.length > 0 && (
+          <div style={{ flexShrink: 0, maxWidth: 120 }}>
+            {thumbnails(picked.length === 1 ? 96 : 40, "Screenshot read")}
+          </div>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: "16px", fontWeight: 700 }}>
