@@ -44,6 +44,7 @@ export default function Family({ model }) {
     formatDateLocal,
     viewing,
     setViewing,
+    setActiveTab,
     formatTime12h,
   } = model;
   const [shares, setShares] = useState(null);
@@ -74,7 +75,11 @@ export default function Family({ model }) {
         parseLocalDate={parseLocalDate}
         formatDateLocal={formatDateLocal}
         formatTime12h={formatTime12h}
-        onBack={() => setViewing(null)}
+        // Back lands on one's own Dashboard, not the Family Sharing list.
+        onBack={() => {
+          setViewing(null);
+          setActiveTab("dashboard");
+        }}
       />
     );
 

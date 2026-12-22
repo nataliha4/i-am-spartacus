@@ -472,3 +472,7 @@ see the ongoing conversation for what's actively being worked on.
     screenshots — come back as a single entry to review. Large sets are
     shrunk further to fit. Filling in an existing entry from a later
     screenshot is a possible follow-up.
+
+55. **Back from Dad's Timeline lands on the Dashboard.** "‹ Back to my
+    Spartacus" now opens one's own 💪 Dashboard instead of the Family
+    Sharing list.

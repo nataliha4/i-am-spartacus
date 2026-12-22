@@ -135,6 +135,11 @@ test("family read-only sharing: add, view, and revoke", async ({
   await viewerPage
     .getByRole("button", { name: "‹ Back to my Spartacus" })
     .click();
+  // Back lands on the viewer's own Dashboard.
+  await expect(
+    viewerPage.getByText("➕ Add Entry", { exact: true }),
+  ).toBeVisible();
+  await expect(viewerPage.getByText("👀 Shared with me")).toHaveCount(0);
 
   // Owner revokes access; the viewer can no longer see it.
   await page.getByRole("button", { name: "Remove" }).click();
