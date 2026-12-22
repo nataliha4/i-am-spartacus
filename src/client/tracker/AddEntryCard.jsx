@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import NoteLine from "./NoteLine";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
 export default function AddEntryCard({ model }) {
@@ -19,10 +20,31 @@ export default function AddEntryCard({ model }) {
     getTodayDateKey,
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
+  // Folded to its title by default; tapping it shows the tiles. Once an
+  // entry is saved or cancelled, it folds back to keep the Dashboard short.
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!addEntryType) setOpen(false);
+  }, [addEntryType]);
+  const expanded = open || Boolean(addEntryType);
   return (
-    <div style={styles.card}>
-      <div style={styles.cardTitle}>➕ Add Entry</div>
-      {!isViewingToday && (
+    <div id="add-entry-card" style={styles.card}>
+      <div
+        style={{
+          ...styles.cardTitle,
+          cursor: addEntryType ? "default" : "pointer",
+          ...(expanded ? {} : { marginBottom: 0 }),
+        }}
+        onClick={addEntryType ? undefined : () => setOpen((v) => !v)}
+      >
+        <span>➕ Add Entry</span>
+        {!addEntryType && (
+          <span style={{ fontSize: "14px", color: "#666" }}>
+            {open ? "▲" : "▼"}
+          </span>
+        )}
+      </div>
+      {expanded && !isViewingToday && (
         <div
           style={{
             backgroundColor: "#fff3cd",
@@ -54,97 +76,99 @@ export default function AddEntryCard({ model }) {
         </div>
       )}
       {!addEntryType ? (
-        <div
-          style={{
-            display: "flex",
-            gap: "0.75rem",
-            flexWrap: "wrap",
-          }}
-        >
-          {[
-            {
-              type: "symptoms",
-              icon: "🤒",
-              label: "Symptom",
-            },
-            {
-              type: "food",
-              icon: "🍎",
-              label: "Food",
-            },
-            {
-              type: "supplements",
-              icon: "💊",
-              label: "Pills",
-            },
-            {
-              type: "gym",
-              icon: "🤸",
-              label: "Activity",
-            },
-            {
-              type: "medical",
-              icon: "⛑️",
-              label: "Visits",
-            },
-            {
-              type: "weight",
-              icon: "⚖️",
-              label: "Weight",
-            },
-            {
-              type: "vitals",
-              icon: "🩺",
-              label: "Blood Pressure",
-            },
-            {
-              type: "sleep",
-              icon: "😴",
-              label: "Sleep",
-            },
-          ].map((opt) => (
-            <button
-              key={opt.type}
-              onClick={() => setAddEntryType(opt.type)}
-              style={{
-                border: 0,
-                padding: 0,
-                background: "transparent",
-                textAlign: "inherit",
-                ...{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: "0.4rem",
-                  padding: "1rem 0.5rem",
-                  border: "2px solid #e0e0e0",
-                  borderRadius: "8px",
-                  cursor: "pointer",
-                  minWidth: "80px",
-                  flex: "1 1 80px",
-                },
-              }}
-              type="button"
-            >
-              <div
+        open && (
+          <div
+            style={{
+              display: "flex",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+            }}
+          >
+            {[
+              {
+                type: "symptoms",
+                icon: "🤒",
+                label: "Symptom",
+              },
+              {
+                type: "food",
+                icon: "🍎",
+                label: "Food",
+              },
+              {
+                type: "supplements",
+                icon: "💊",
+                label: "Pills",
+              },
+              {
+                type: "gym",
+                icon: "🤸",
+                label: "Activity",
+              },
+              {
+                type: "medical",
+                icon: "⛑️",
+                label: "Visits",
+              },
+              {
+                type: "weight",
+                icon: "⚖️",
+                label: "Weight",
+              },
+              {
+                type: "vitals",
+                icon: "🩺",
+                label: "Blood Pressure",
+              },
+              {
+                type: "sleep",
+                icon: "😴",
+                label: "Sleep",
+              },
+            ].map((opt) => (
+              <button
+                key={opt.type}
+                onClick={() => setAddEntryType(opt.type)}
                 style={{
-                  fontSize: "28px",
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  textAlign: "inherit",
+                  ...{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "0.4rem",
+                    padding: "1rem 0.5rem",
+                    border: "2px solid #e0e0e0",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                    minWidth: "80px",
+                    flex: "1 1 80px",
+                  },
                 }}
+                type="button"
               >
-                {opt.icon}
-              </div>
-              <div
-                style={{
-                  fontSize: "13px",
-                  fontWeight: "600",
-                  color: "#333",
-                }}
-              >
-                {opt.label}
-              </div>
-            </button>
-          ))}
-        </div>
+                <div
+                  style={{
+                    fontSize: "28px",
+                  }}
+                >
+                  {opt.icon}
+                </div>
+                <div
+                  style={{
+                    fontSize: "13px",
+                    fontWeight: "600",
+                    color: "#333",
+                  }}
+                >
+                  {opt.label}
+                </div>
+              </button>
+            ))}
+          </div>
+        )
       ) : (
         <div>
           {addEntryType === "symptoms" && (

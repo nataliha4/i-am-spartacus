@@ -6,6 +6,15 @@ import { createOperatorAuth } from "../../src/server/operator-auth";
 import { relativeLegacyFixture } from "../fixtures/legacy";
 import { toKg, formatWeight } from "../../src/shared/units";
 
+// The Add Entry card starts folded; open it (when it isn't) before using
+// its tiles.
+async function openAddEntry(page: Page) {
+  const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
+  await expect(card).toBeVisible();
+  if (await card.getByText("▼", { exact: true }).isVisible())
+    await card.getByText("➕ Add Entry", { exact: true }).click();
+}
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
   throw new Error(
@@ -106,6 +115,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     .click();
   await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -139,6 +149,8 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
       .locator("#day-timeline-card")
       .getByText("Browser test lunch", { exact: true }),
   ).toBeVisible();
+  // Open Add Entry first: offline, taps are ignored.
+  await openAddEntry(page);
   await context.setOffline(true);
   await expect(
     page.getByText("Offline — connect to save changes."),
@@ -194,6 +206,7 @@ test("symptoms save, edit, and move dates without duplicating date in their data
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Symptom/ }).click();
   await page.getByPlaceholder("e.g., Headache").fill("Symptom regression");
   await page.getByRole("button", { name: "Log Symptom" }).click();
@@ -272,6 +285,7 @@ for (const entry of [
   }) => {
     await login(page, await createAccount());
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await openAddEntry(page);
     await page.getByRole("button", { name: new RegExp(entry.button) }).click();
     const name = `${entry.category} regression`;
     await page.getByPlaceholder(entry.placeholder).fill(name);
@@ -478,6 +492,7 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Blood Pressure/ }).click();
   await page.getByPlaceholder("e.g., 120").fill("134");
   await page.getByPlaceholder("e.g., 80").fill("81");
@@ -491,6 +506,7 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   ).toBeVisible();
 
   // A reading without a pulse is also valid and omits the "Pulse" suffix.
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Blood Pressure/ }).click();
   await page.getByPlaceholder("e.g., 120").fill("120");
   await page.getByPlaceholder("e.g., 80").fill("80");
@@ -557,6 +573,7 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Sleep/ }).click();
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
@@ -572,6 +589,7 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
 
   // A nap with no deep/REM breakdown is also valid, and multiple sleep
   // readings in one day (a nap alongside the night's sleep) both show up.
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Sleep/ }).click();
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("1");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("12");
@@ -646,9 +664,14 @@ test("adding an entry while viewing a non-today date shows a clear warning", asy
   await expect(page.getByText(/not today\./)).toHaveCount(0);
 
   await page.getByLabel("Tracker date").fill("2020-01-02");
+  // The Weight card shows it; the folded Add Entry card shows it once opened.
   await expect(
     page.getByText("This will be added to Jan 2, 2020, not today."),
-  ).toHaveCount(2); // the Add Entry card and the Weight card each show it
+  ).toHaveCount(1);
+  await openAddEntry(page);
+  await expect(
+    page.getByText("This will be added to Jan 2, 2020, not today."),
+  ).toHaveCount(2);
 
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(page.getByText(/not today\./)).toHaveCount(0);
@@ -756,8 +779,10 @@ for (const target of [
       page.getByText(target.dashboardText, { exact: true }),
     ).toHaveCount(0);
     // Not tracked still means it can be logged by hand.
-    if (target.cardId === "#target-weight-card")
+    if (target.cardId === "#target-weight-card") {
+      await openAddEntry(page);
       await expect(page.getByRole("button", { name: /Weight/ })).toBeVisible();
+    }
 
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
@@ -1011,6 +1036,7 @@ test("History list: search by name, and edit an older entry in place without lea
   const logFood = async (date: string, note: string) => {
     await page.getByLabel("Tracker date").fill(date);
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await openAddEntry(page);
     await page.getByRole("button", { name: /Food/ }).click();
     await page
       .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -1069,6 +1095,7 @@ test("History list shows entries compact or in full, and one entry can be opened
   const long =
     "Oat milk cappuccino, sourdough bread with olive oil and za'atar, two boiled eggs";
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -1189,6 +1216,7 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Weight/ }).click();
   await page.getByLabel("Weight (kg)").fill("72.4");
   await page.getByLabel("Time", { exact: true }).fill("21:15");
@@ -1214,6 +1242,7 @@ test("on a phone, an entry's Date and Time fields stay inside the edit form", as
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -1255,6 +1284,7 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -1699,6 +1729,7 @@ test("an uncertain save retains the form and retries once, then a stale editor c
   const email = await createAccount();
   await login(page, email);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   const note = page.getByPlaceholder(
     "e.g., Grilled chicken, rice, and broccoli",
@@ -2192,4 +2223,31 @@ test("Stats Filters start folded with a summary; Search stays visible on the Lis
     }),
   ).toBeVisible();
   await expect(page.getByLabel("Search")).toBeVisible();
+});
+
+test("Add Entry starts folded, opens on tap, and folds back after saving", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const card = page.locator("#add-entry-card");
+  const food = card.getByRole("button", { name: /Food/ });
+  await expect(card.getByText("➕ Add Entry", { exact: true })).toBeVisible();
+  await expect(food).toHaveCount(0);
+
+  // Tapping the title opens the tiles; tapping again folds them.
+  await card.getByText("➕ Add Entry", { exact: true }).click();
+  await expect(food).toBeVisible();
+  await card.getByText("➕ Add Entry", { exact: true }).click();
+  await expect(food).toHaveCount(0);
+
+  // After logging an entry, the card folds back.
+  await card.getByText("➕ Add Entry", { exact: true }).click();
+  await food.click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await expect(
+    page.locator("#day-timeline-card").getByText("Toast", { exact: true }),
+  ).toBeVisible();
+  await expect(food).toHaveCount(0);
 });

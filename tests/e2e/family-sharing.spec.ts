@@ -3,6 +3,15 @@ import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 
+// The Add Entry card starts folded; open it (when it isn't) before using
+// its tiles.
+async function openAddEntry(page: Page) {
+  const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
+  await expect(card).toBeVisible();
+  if (await card.getByText("▼", { exact: true }).isVisible())
+    await card.getByText("➕ Add Entry", { exact: true }).click();
+}
+
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !new URL(url).pathname.endsWith("_test"))
   throw new Error(
@@ -49,6 +58,7 @@ test("family read-only sharing: add, view, and revoke", async ({
   // Owner logs food, then shares their tracker with the viewer by email.
   await login(page, ownerEmail);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
@@ -187,6 +197,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage.getByText(ownerEmail, { exact: true }).click();
 
   // Editor adds a supplement entry on the owner's behalf.
+  await openAddEntry(editorPage);
   await editorPage.getByRole("button", { name: "💊 Pills" }).click();
   await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
@@ -212,6 +223,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // The date field lets the editor move an entry to a different day, and
   // viewing a non-today date warns clearly before adding something new.
   const ownerToday = await editorPage.getByLabel("Viewed date").inputValue();
+  await openAddEntry(editorPage);
   await editorPage.getByRole("button", { name: "💊 Pills" }).click();
   await editorPage.getByPlaceholder("e.g., Magnesium").fill("Vitamin D");
   await editorPage.getByRole("button", { name: "Save", exact: true }).click();
@@ -222,6 +234,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // Saving follows the entry to its new date, same as on one's own Timeline.
   await expect(editorPage.getByLabel("Viewed date")).toHaveValue("2020-01-02");
   await expect(editorPage.getByText("Vitamin D")).toBeVisible();
+  await openAddEntry(editorPage);
   await expect(
     editorPage.getByText("This will be added to Jan 2, 2020, not today."),
   ).toBeVisible();
@@ -245,6 +258,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
 
   // Editor also logs a blood pressure reading for the owner, using the
   // two-field Systolic/Diastolic layout with an optional Pulse.
+  await openAddEntry(editorPage);
   await editorPage.getByRole("button", { name: "🩺 Blood Pressure" }).click();
   await editorPage.getByPlaceholder("e.g., 120").fill("134");
   await editorPage.getByPlaceholder("e.g., 80").fill("81");
@@ -262,6 +276,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
 
   // Editor also logs a sleep reading for the owner, with an optional
   // deep/REM breakdown.
+  await openAddEntry(editorPage);
   await editorPage.getByRole("button", { name: "😴 Sleep" }).click();
   await editorPage.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
   await editorPage.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
@@ -327,6 +342,8 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
     .getByRole("button", { name: "Family Sharing", exact: true })
     .click();
   await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await expect(editorPage.getByText("Nothing logged this day.")).toBeVisible();
+  await expect(editorPage.locator("#shared-add-entry-card")).toHaveCount(0);
   await expect(
     editorPage.getByRole("button", { name: "💊 Pills" }),
   ).toHaveCount(0);
@@ -365,6 +382,7 @@ test("Added by shows only once an entry is opened, or tapped when view-only", as
     await editorPage.getByText(ownerEmail, { exact: true }).click();
   };
   await openOwner();
+  await openAddEntry(editorPage);
   await editorPage.getByRole("button", { name: "💊 Pills" }).click();
   await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
   await editorPage.locator('input[type="time"]').last().fill("00:05");
@@ -743,6 +761,7 @@ test("an editor can search the owner's History list and edit an entry in place",
   await login(page, ownerEmail);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   for (const note of ["Buttered toast", "Tomato soup"]) {
+    await openAddEntry(page);
     await page.getByRole("button", { name: /Food/ }).click();
     await page
       .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")

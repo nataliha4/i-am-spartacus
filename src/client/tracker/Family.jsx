@@ -768,6 +768,12 @@ function SharedTimeline({
   // Reading entries from a screenshot is offered only when the server has it.
   const [screenshotImport, setScreenshotImport] = useState(false);
   const [importing, setImporting] = useState(false);
+  // The Add Entry tiles start folded (📷 From a screenshot stays visible);
+  // they fold back once an entry is saved or cancelled.
+  const [addOpen, setAddOpen] = useState(false);
+  useEffect(() => {
+    if (!adding) setAddOpen(false);
+  }, [adding]);
   const [importNotice, setImportNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -1578,9 +1584,26 @@ function SharedTimeline({
                 })}
               </div>
               {isEditor && editingId === null && (
-                <div style={styles.card}>
-                  <div style={styles.cardTitle}>➕ Add Entry</div>
-                  {!isOwnerToday && (
+                <div id="shared-add-entry-card" style={styles.card}>
+                  <div
+                    style={{
+                      ...styles.cardTitle,
+                      cursor: adding || importing ? "default" : "pointer",
+                    }}
+                    onClick={
+                      adding || importing
+                        ? undefined
+                        : () => setAddOpen((open) => !open)
+                    }
+                  >
+                    <span>➕ Add Entry</span>
+                    {!adding && !importing && (
+                      <span style={{ fontSize: "14px", color: "#666" }}>
+                        {addOpen ? "▲" : "▼"}
+                      </span>
+                    )}
+                  </div>
+                  {(addOpen || adding) && !isOwnerToday && (
                     <div
                       style={{
                         backgroundColor: "#fff3cd",
@@ -1679,7 +1702,7 @@ function SharedTimeline({
                       )}
                     />
                   )}
-                  {!adding && !importing && (
+                  {addOpen && !adding && !importing && (
                     <div
                       style={{
                         display: "flex",

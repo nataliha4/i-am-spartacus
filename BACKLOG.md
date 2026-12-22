@@ -458,3 +458,9 @@ see the ongoing conversation for what's actively being worked on.
     opens From / To (and the Type buttons on the List). Search stays
     visible on the List even while folded; Reset filters still shows when
     anything differs from the default.
+
+53. **Add Entry folded by default.** The ➕ Add Entry card on the Dashboard
+    starts as one line; tapping it shows the tiles, and it folds back after
+    an entry is saved or cancelled (the "not today" warning shows once it's
+    open). On Dad's shared Timeline the tiles fold the same way, while
+    📷 From a screenshot stays visible.
