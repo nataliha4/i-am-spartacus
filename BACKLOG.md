@@ -507,3 +507,9 @@ see the ongoing conversation for what's actively being worked on.
     Stored as settings.typicalSymptoms; editors change it through a
     dedicated route that touches only that field. A per-symptom chart and
     the redesign of Dad's screens are planned separately.
+
+60. **Colored symptom buttons and a round ＋.** Each typical symptom has
+    its own soft color, chosen from its name so it's the same everywhere
+    and every visit (form buttons and the Typical Symptoms lists); the
+    selected one gets a stronger border and a ✓. "Something else" is now a
+    round ＋ button (still announced as "Something else").

@@ -2571,7 +2571,7 @@ test("typical symptoms are one-tap choices when logging a symptom", async ({
   await page.getByRole("button", { name: /Symptom/ }).click();
   await page
     .getByRole("group", { name: "Typical symptoms" })
-    .getByRole("button", { name: "＋ Something else" })
+    .getByRole("button", { name: "Something else", exact: true })
     .click();
   await page.getByLabel("Symptom", { exact: true }).fill("Heartburn");
   await page.getByRole("button", { name: "☆ Add to typical symptoms" }).click();

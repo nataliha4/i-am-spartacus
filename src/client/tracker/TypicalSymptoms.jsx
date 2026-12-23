@@ -3,6 +3,29 @@ import { useState } from "react";
 /** At most this many typical symptoms (the server allows the same). */
 export const MAX_TYPICAL_SYMPTOMS = 20;
 
+// Soft tones with dark text, so names stay easy to read on every one.
+const SYMPTOM_COLORS = [
+  { bg: "#e3f4e8", border: "#9fd4b0", strong: "#2e8b57" },
+  { bg: "#e3effb", border: "#9cc2ea", strong: "#2f6fb5" },
+  { bg: "#fdeede", border: "#f3c08f", strong: "#c7702a" },
+  { bg: "#f1e8fb", border: "#c8a9ec", strong: "#7d4cc0" },
+  { bg: "#fde7ec", border: "#f0a5b6", strong: "#c0435f" },
+  { bg: "#fcf6d9", border: "#e6d27a", strong: "#9a7d0a" },
+  { bg: "#e0f5f5", border: "#90d2d2", strong: "#21837f" },
+  { bg: "#eeeeee", border: "#bdbdbd", strong: "#555555" },
+];
+
+/**
+ * A symptom's own color, picked from its name so it's the same on every
+ * screen and every visit (not reshuffled each time).
+ */
+export function symptomColor(name) {
+  let hash = 0;
+  for (const char of String(name).trim().toLowerCase())
+    hash = (hash * 31 + char.codePointAt(0)) >>> 0;
+  return SYMPTOM_COLORS[hash % SYMPTOM_COLORS.length];
+}
+
 const sameName = (a, b) =>
   String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
 
@@ -69,8 +92,9 @@ export function TypicalSymptomsEditor({ symptoms = [], styles, onSave }) {
               gap: "0.35rem",
               padding: "0.4rem 0.7rem",
               borderRadius: "999px",
-              border: "2px solid #e0e0e0",
-              background: "#fff",
+              border: `2px solid ${symptomColor(symptom).border}`,
+              background: symptomColor(symptom).bg,
+              color: "#333",
               fontSize: "15px",
               fontWeight: 600,
             }}
@@ -150,17 +174,20 @@ export function SymptomPicker({
     symptoms.length === 0 || (Boolean(value) && !typical),
   );
   const [saved, setSaved] = useState(false);
-  const chip = (selected) => ({
-    padding: "0.55rem 0.9rem",
-    borderRadius: "999px",
-    border: `2px solid ${selected ? "#333" : "#e0e0e0"}`,
-    background: selected ? "#333" : "#fff",
-    color: selected ? "#fff" : "#333",
-    fontFamily: "inherit",
-    fontSize: "15px",
-    fontWeight: 600,
-    cursor: "pointer",
-  });
+  const chip = (symptom, selected) => {
+    const color = symptomColor(symptom);
+    return {
+      padding: "0.55rem 0.9rem",
+      borderRadius: "999px",
+      border: `${selected ? 3 : 2}px solid ${selected ? color.strong : color.border}`,
+      background: color.bg,
+      color: "#333",
+      fontFamily: "inherit",
+      fontSize: "15px",
+      fontWeight: selected ? 700 : 600,
+      cursor: "pointer",
+    };
+  };
   const canSave =
     onAddTypical &&
     other &&
@@ -190,21 +217,39 @@ export function SymptomPicker({
                 setOther(false);
                 onChange(symptom);
               }}
-              style={chip(!other && sameName(symptom, value))}
+              style={chip(symptom, !other && sameName(symptom, value))}
             >
+              {!other && sameName(symptom, value) && (
+                <span aria-hidden="true">✓ </span>
+              )}
               {symptom}
             </button>
           ))}
           <button
             type="button"
             aria-pressed={other}
+            aria-label="Something else"
+            title="Something else"
             onClick={() => {
               setOther(true);
               onChange("");
             }}
-            style={chip(other)}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: "50%",
+              border: `2px solid ${other ? "#333" : "#cfcfcf"}`,
+              background: other ? "#333" : "#fff",
+              color: other ? "#fff" : "#333",
+              fontFamily: "inherit",
+              fontSize: "26px",
+              fontWeight: 600,
+              lineHeight: 1,
+              cursor: "pointer",
+              padding: 0,
+            }}
           >
-            ＋ Something else
+            ＋
           </button>
         </div>
       )}
