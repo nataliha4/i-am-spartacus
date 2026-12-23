@@ -2,6 +2,48 @@ import { useEffect, useState } from "react";
 import { AccountTools } from "../AccountTools";
 import { toKg, weightInputValue, formatWeight } from "../../shared/units";
 
+/**
+ * A Settings card folded to its title and a one-line summary; tapping it
+ * opens the card. Every card starts folded when Settings opens.
+ */
+function FoldCard({ id, styles, title, summary, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div id={id} style={styles.card}>
+      <div
+        style={{ ...styles.cardTitle, cursor: "pointer" }}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>{title}</span>
+        <span style={{ fontSize: "14px", color: "#666" }}>
+          {open ? "▲" : "▼"}
+        </span>
+      </div>
+      {open ? (
+        children
+      ) : (
+        <div
+          onClick={() => setOpen(true)}
+          style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
+        >
+          {summary}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** "6 pills: Nail treatment, Magnesium, +4 more" for a set of schedules. */
+function summaryOf(schedules, one, many, none) {
+  const names = Object.values(schedules || {})
+    .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")))
+    .map((item) => item.name);
+  if (names.length === 0) return none;
+  const shown = names.slice(0, 2).join(", ");
+  const more = names.length > 2 ? `, +${names.length - 2} more` : "";
+  return `${names.length} ${names.length === 1 ? one : many}: ${shown}${more}`;
+}
+
 export default function Settings({ model, email, onLogout, onDeleted }) {
   const {
     styles,
@@ -64,6 +106,13 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     setHideVitalsCard(!!savedSettings.hideVitalsCard);
     setHideSleepCard(!!savedSettings.hideSleepCard);
   }, [savedSettings.hideVitalsCard, savedSettings.hideSleepCard]);
+  const notTracked = [
+    hideVitalsCard && "Blood Pressure",
+    hideSleepCard && "Sleep",
+  ].filter(Boolean);
+  const trackedSummary = notTracked.length
+    ? `Not tracking: ${notTracked.join(", ")}`
+    : "Tracking everything";
   const weightUnit = appSettings.weightUnit || "kg";
   // Shown/typed in the current unit; converted to kg only when saved, so
   // the stored value never depends on which unit happened to be selected
@@ -358,8 +407,12 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           </>
         )}
       </div>
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>📋 Tracked Categories</div>
+      <FoldCard
+        id="tracked-categories-card"
+        styles={styles}
+        title="📋 Tracked Categories"
+        summary={trackedSummary}
+      >
         <div
           style={{
             display: "flex",
@@ -423,9 +476,18 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             Do not track Sleep
           </label>
         </div>
-      </div>
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>🔁 Recurring Pills</div>
+      </FoldCard>
+      <FoldCard
+        id="recurring-pills-card"
+        styles={styles}
+        title="🔁 Recurring Pills"
+        summary={summaryOf(
+          recurringSupps,
+          "pill",
+          "pills",
+          "No recurring pills yet",
+        )}
+      >
         {Object.keys(recurringSupps).length === 0 && !showAddRecurringSupp && (
           <div style={styles.emptyState}>No recurring pills yet.</div>
         )}
@@ -646,7 +708,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             + Add Recurring Pills
           </div>
         )}
-      </div>
+      </FoldCard>
 
       {showAddRecurringSupp && (
         <div id="add-recurring-pills-card" style={styles.card}>
@@ -771,8 +833,17 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         </div>
       )}
 
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>🔁 Physical Activities</div>
+      <FoldCard
+        id="physical-activities-card"
+        styles={styles}
+        title="🔁 Physical Activities"
+        summary={summaryOf(
+          recurringGym,
+          "activity",
+          "activities",
+          "No physical activities yet",
+        )}
+      >
         {Object.keys(recurringGym).length === 0 && !showAddRecurringGym && (
           <div style={styles.emptyState}>No physical activities yet.</div>
         )}
@@ -993,7 +1064,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             + Add Physical Activity
           </div>
         )}
-      </div>
+      </FoldCard>
 
       {showAddRecurringGym && (
         <div style={styles.card}>
@@ -1118,8 +1189,17 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         </div>
       )}
 
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>🍽️ Recurring Meals</div>
+      <FoldCard
+        id="recurring-meals-card"
+        styles={styles}
+        title="🍽️ Recurring Meals"
+        summary={summaryOf(
+          recurringMeals,
+          "meal",
+          "meals",
+          "No recurring meals yet",
+        )}
+      >
         {Object.keys(recurringMeals).length === 0 && !showAddRecurringMeal && (
           <div style={styles.emptyState}>No recurring meals yet.</div>
         )}
@@ -1340,7 +1420,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             + Add Recurring Meal
           </div>
         )}
-      </div>
+      </FoldCard>
 
       {showAddRecurringMeal && (
         <div id="add-recurring-meal-card" style={styles.card}>

@@ -3,6 +3,21 @@ import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 
+// Settings cards start folded; open the ones the tests work in.
+async function openSettingsCards(page: Page) {
+  for (const id of [
+    "tracked-categories-card",
+    "recurring-pills-card",
+    "physical-activities-card",
+    "recurring-meals-card",
+  ]) {
+    const card = page.locator(`#${id}`);
+    await expect(card).toBeVisible();
+    if (await card.getByText("▼", { exact: true }).isVisible())
+      await card.locator("span").first().click();
+  }
+}
+
 // The Day Timeline starts folded; open it (when it isn't) before using it.
 async function openTimeline(page: Page) {
   const card = page.locator("#day-timeline-card");
@@ -349,6 +364,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // The owner sees the new recurring pill too, from their own Settings.
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   await expect(page.getByText("Levadopa")).toBeVisible();
 
   await schedulePills.getByText("Levadopa").click();
@@ -470,6 +486,7 @@ test('Stats hides the Weight/Fasting/BP/Sleep charts when the owner has set them
 
   await login(page, ownerEmail);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   const fastingGoalCard = page.locator("#fasting-goal-card");
   const targetWeightCard = page.locator("#target-weight-card");
   await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
@@ -528,6 +545,7 @@ test("shared Timeline shows the owner's Upcoming recurring items, color-coded by
     now.getMinutes(),
   ).padStart(2, "0")}`;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -597,6 +615,7 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
     now.getMinutes(),
   ).padStart(2, "0")}`;
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -687,6 +706,7 @@ test("an editor can complete or skip every item due today from the shared Plan t
   const dueTime = "00:01";
   const laterTime = "23:58";
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -1417,6 +1437,7 @@ test("an editor schedules a meal for the owner and confirms it, logging a Food e
   // The owner sees the meal in their own Settings too.
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
   await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
 
   await editorContext.close();

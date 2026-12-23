@@ -482,3 +482,10 @@ see the ongoing conversation for what's actively being worked on.
     gym, 10:17 AM", or "Nothing logged yet"); tapping it opens the entries,
     and an entry being edited keeps it open. Logging something leaves it
     folded with the summary updated. Dad's shared Timeline is unchanged.
+
+57. **Every Settings card folded by default.** Tracked Categories,
+    Recurring Pills, Physical Activities and Recurring Meals now fold like
+    Target Weight, Fasting Goal and Account, each to a one-line summary
+    ("Not tracking: Blood Pressure, Sleep", "6 pills: Nail treatment,
+    Magnesium, +4 more", "No recurring meals yet"). Tapping a card opens
+    it as before.
