@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { project } from "../../shared/legacy";
 import { localDate, localTime, scheduledOn } from "../../shared/model";
-import { historyItems } from "../../shared/selectors";
+import { historyItems, timeRangeLabel } from "../../shared/selectors";
 import {
   checklistMark,
   LOG_FIELD,
@@ -35,6 +35,7 @@ const ENTRY_CATEGORIES = [
   { category: "weight", icon: "⚖️", label: "Weight" },
   { category: "vitals", icon: "🩺", label: "Blood Pressure" },
   { category: "sleep", icon: "😴", label: "Sleep" },
+  { category: "journal", icon: "📔", label: "Journal" },
 ];
 
 export default function Family({ model }) {
@@ -339,6 +340,7 @@ const CATEGORY_FIELDS = {
     mainLabel: "Food",
     placeholder: "e.g., Grilled chicken, rice, and broccoli",
     hasNotes: true,
+    hasUntil: true,
   },
   supplements: {
     main: "name",
@@ -371,6 +373,12 @@ const CATEGORY_FIELDS = {
   sleep: {
     mainLabel: "Sleep",
     hasNotes: true,
+  },
+  journal: {
+    main: "text",
+    mainLabel: "What happened?",
+    placeholder: "e.g., Took a nap",
+    hasUntil: true,
   },
 };
 
@@ -448,6 +456,7 @@ function EntryForm({
   );
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState(initial?.time || "");
+  const [until, setUntil] = useState(initial?.until || "");
   const [notes, setNotes] = useState(initial?.notes || "");
   const [formError, setFormError] = useState("");
 
@@ -642,6 +651,20 @@ function EntryForm({
           />
         </div>
       </div>
+      {config.hasUntil && (
+        <div style={styles.formGroup}>
+          <label style={styles.label} htmlFor="shared-entry-until">
+            Until (optional)
+          </label>
+          <input
+            id="shared-entry-until"
+            type="time"
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+            style={styles.editInput}
+          />
+        </div>
+      )}
       {config.hasNotes && (
         <div style={styles.formGroup}>
           <label style={styles.label}>Notes</label>
@@ -728,6 +751,13 @@ function EntryForm({
               data[config.main] = main;
               if (config.hasLevel) data.level = level;
               if (config.hasNotes && notes) data.notes = notes;
+              if (config.hasUntil && until) {
+                if (time && until <= time) {
+                  setFormError("The until time has to be after the start time");
+                  return;
+                }
+                data.until = until;
+              }
             }
             if (!date) {
               setFormError("Pick a date");
@@ -1569,7 +1599,7 @@ function SharedTimeline({
                             flexShrink: 0,
                           }}
                         >
-                          {item.time ? formatTime12h(item.time) : ""}
+                          {timeRangeLabel(item.time, item.until, formatTime12h)}
                         </span>
                       </div>
                       {item.detail && (

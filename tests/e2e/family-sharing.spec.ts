@@ -41,7 +41,10 @@ async function openTimeline(page: Page) {
 async function openAddEntry(page: Page) {
   const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
   await expect(card).toBeVisible();
-  if (await card.getByText("▼", { exact: true }).isVisible())
+  // While a form is still open (e.g. a save in flight) there's no ▼/▲.
+  const folded = card.getByText("▼", { exact: true });
+  await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible();
+  if (await folded.isVisible())
     await card.getByText("➕ Add Entry", { exact: true }).click();
 }
 
@@ -1535,6 +1538,53 @@ test("an editor snoozes the owner's item to tomorrow from the Upcoming card", as
       .locator("#shared-plan-for-today")
       .getByText(`→ moved to ${label} · 8:30 AM`),
   ).toBeVisible();
+
+  await editorContext.close();
+});
+
+test("an editor logs a journal entry with an until time on the owner's Timeline", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("journal").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await openAddEntry(editorPage);
+  await editorPage.getByRole("button", { name: "📔 Journal" }).click();
+  await editorPage.getByPlaceholder("e.g., Took a nap").fill("Napped");
+  await editorPage.locator('input[type="time"]').first().fill("16:00");
+  await editorPage.getByLabel("Until (optional)").fill("17:00");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    editorPage.getByText("📔 Napped", { exact: true }),
+  ).toBeVisible();
+  await expect(editorPage.getByText("4:00 PM – 5:00 PM")).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find(
+      (row: { category: string }) => row.category === "journal",
+    ).data,
+  ).toMatchObject({ text: "Napped", time: "16:00", until: "17:00" });
 
   await editorContext.close();
 });

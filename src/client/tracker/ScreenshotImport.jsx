@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
-import { historyItems } from "../../shared/selectors";
+import { historyItems, timeRangeLabel } from "../../shared/selectors";
 import {
   addOperations,
   MAX_IMAGE_TEXT,
@@ -555,7 +555,9 @@ export default function ScreenshotImport({
               </span>
               <span style={{ fontSize: "13px", color: "#666" }}>
                 {dayLabel(item.date)}
-                {item.data.time ? ` · ${formatTime12h(item.data.time)}` : ""}
+                {item.data.time
+                  ? ` · ${timeRangeLabel(item.data.time, item.data.until, formatTime12h)}`
+                  : ""}
               </span>
               {notes.map((note) => (
                 <span

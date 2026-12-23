@@ -44,7 +44,10 @@ async function openTimeline(page: Page) {
 async function openAddEntry(page: Page) {
   const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
   await expect(card).toBeVisible();
-  if (await card.getByText("▼", { exact: true }).isVisible())
+  // While a form is still open (e.g. a save in flight) there's no ▼/▲.
+  const folded = card.getByText("▼", { exact: true });
+  await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible();
+  if (await folded.isVisible())
     await card.getByText("➕ Add Entry", { exact: true }).click();
 }
 
@@ -347,7 +350,7 @@ for (const entry of [
       .first()
       .fill(`${name} edited`);
     await openTimeline(page);
-    await timeline.locator('input[type="time"]').fill("12:34");
+    await timeline.locator('input[type="time"]').first().fill("12:34");
     // The edit shows at once, before the server has it; wait for the save
     // itself so the reload can't race ahead of it.
     const saved = page.waitForResponse(
@@ -1378,13 +1381,14 @@ test("on a phone, an entry's Date and Time fields stay inside the edit form", as
   const save = timeline.getByRole("button", { name: "Save", exact: true });
   const form = save.locator("xpath=ancestor::div[2]");
   const formBox = (await form.boundingBox())!;
-  for (const field of [date, time]) {
+  // Time and the meal's Until field both have to fit.
+  for (const field of [date, ...(await time.all())]) {
     const box = (await field.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(formBox.x);
     expect(box.x + box.width).toBeLessThanOrEqual(formBox.x + formBox.width);
   }
   // Too narrow for both side by side, Time wraps below Date.
-  expect((await time.boundingBox())!.y).toBeGreaterThan(
+  expect((await time.first().boundingBox())!.y).toBeGreaterThan(
     (await date.boundingBox())!.y,
   );
   expect(
@@ -2395,7 +2399,10 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
-  await page.locator('#add-entry-card input[type="time"]').fill("10:45");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("10:45");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
 
   // Still folded: the summary says what was logged.
@@ -2459,4 +2466,76 @@ test("Settings cards start folded with a one-line summary each", async ({
   await expect(pills.getByText("+ Add Recurring Pills")).toBeVisible();
   await pills.getByText("🔁 Recurring Pills", { exact: true }).click();
   await expect(pills.getByText("Zinc", { exact: true })).toHaveCount(0);
+});
+
+test("a journal entry and a meal can span a time range, and until must be after the start", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+
+  // A journal entry with an until that's too early is refused, then fixed.
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Journal/ }).click();
+  await page.getByLabel("What happened?").fill("Took a nap");
+  await page.locator("#add-journal-time").fill("16:00");
+  await page.getByLabel("Until (optional)").fill("15:00");
+  await page
+    .getByRole("button", { name: "Log Journal Entry", exact: true })
+    .click();
+  await expect(
+    page.getByText("The until time has to be after the start time."),
+  ).toBeVisible();
+  await page.getByLabel("Until (optional)").fill("17:00");
+  await page
+    .getByRole("button", { name: "Log Journal Entry", exact: true })
+    .click();
+
+  // A meal that took a while.
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("08:10");
+  await page.getByLabel("Until (optional)").fill("08:35");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+
+  await openTimeline(page);
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline.getByText("Took a nap", { exact: true })).toBeVisible();
+  await expect(timeline.getByText("4:00 PM – 5:00 PM")).toBeVisible();
+  await expect(timeline.getByText("8:10 AM – 8:35 AM")).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const data = (category: string) =>
+    snapshot.rows.find((row: { category: string }) => row.category === category)
+      .data;
+  expect(data("journal")).toMatchObject({
+    text: "Took a nap",
+    time: "16:00",
+    until: "17:00",
+  });
+  expect(data("food")).toMatchObject({
+    note: "Oatmeal",
+    time: "08:10",
+    until: "08:35",
+  });
+
+  // Editing can change or clear the until time.
+  await timeline.getByText("Took a nap", { exact: true }).click();
+  await page.getByLabel("Until (optional)").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(timeline.getByText("4:00 PM – 5:00 PM")).toHaveCount(0);
+
+  // History filters and searches journal entries.
+  await page
+    .getByRole("button", { name: "Stats and History", exact: true })
+    .click();
+  await page.getByRole("button", { name: /List/ }).click();
+  await page.getByLabel("Search").fill("nap");
+  await expect(page.getByText("Took a nap", { exact: true })).toBeVisible();
+  await expect(page.getByText("Oatmeal", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

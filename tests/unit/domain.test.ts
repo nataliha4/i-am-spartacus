@@ -285,3 +285,41 @@ describe("calendar and tracking behavior", () => {
     expect(operation?.action === "put" && operation.row.revision).toBe(1);
   });
 });
+
+test("journal entries save, and an until time must come after the start", () => {
+  const row = (category: string, data: Record<string, unknown>) => ({
+    id: crypto.randomUUID(),
+    kind: "entry" as const,
+    date: "2026-12-23",
+    category,
+    revision: 0,
+    data,
+  });
+  expect(
+    validateRow(
+      row("journal", { text: "Took a nap", time: "16:00", until: "17:00" }),
+    ).data,
+  ).toMatchObject({ text: "Took a nap", until: "17:00" });
+  expect(() =>
+    validateRow(row("journal", { text: "  ", time: "16:00" })),
+  ).toThrow();
+  expect(() =>
+    validateRow(row("journal", { text: "Nap", time: "16:00", until: "15:00" })),
+  ).toThrow();
+  expect(
+    validateRow(row("food", { note: "Lunch", time: "12:00", until: "12:40" }))
+      .data,
+  ).toMatchObject({ until: "12:40" });
+  expect(() =>
+    validateRow(row("food", { note: "Lunch", time: "12:00", until: "12:00" })),
+  ).toThrow();
+  // Until stays optional, and other categories don't take it.
+  expect(
+    validateRow(row("food", { note: "Lunch", time: "12:00" })).data,
+  ).not.toHaveProperty("until");
+  expect(() =>
+    validateRow(
+      row("medical", { event: "Visit", time: "12:00", until: "13:00" }),
+    ),
+  ).toThrow();
+});

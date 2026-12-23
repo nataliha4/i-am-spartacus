@@ -4,6 +4,7 @@ import {
   matchesHistorySearch,
   symptomFoodContext,
   weighInSeries,
+  timeRangeLabel,
 } from "../../src/shared/selectors";
 import type { LegacyState } from "../../src/shared/legacy";
 test("history is chronological with untimed entries last and filtering applied", () => {
@@ -107,4 +108,26 @@ test("weight rows no longer show an old per-entry target", () => {
     [],
   );
   expect(row.detail).toBe("");
+});
+
+test("journal entries and an until time show in history as a time range", () => {
+  const day = {
+    journal: [{ id: "j1", text: "Took a nap", time: "16:00", until: "17:00" }],
+    food: [{ id: "f1", note: "Oatmeal", time: "08:10", until: "08:35" }],
+  } as never;
+  const items = historyItems(day, []);
+  expect(items.map((item) => [item.icon, item.label, item.until])).toEqual([
+    ["🍎", "Oatmeal", "08:35"],
+    ["📔", "Took a nap", "17:00"],
+  ]);
+  expect(historyItems(day, ["journal"]).map((item) => item.label)).toEqual([
+    "Took a nap",
+  ]);
+  const twelveHour = (time: string) =>
+    `${Number(time.slice(0, 2)) % 12 || 12}:${time.slice(3)} ${Number(time.slice(0, 2)) < 12 ? "AM" : "PM"}`;
+  expect(timeRangeLabel("16:00", "17:00", twelveHour)).toBe(
+    "4:00 PM – 5:00 PM",
+  );
+  expect(timeRangeLabel("16:00", null, twelveHour)).toBe("4:00 PM");
+  expect(timeRangeLabel(null, "17:00", twelveHour)).toBe("");
 });

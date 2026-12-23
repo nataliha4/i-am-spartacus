@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { fastHours, localDate } from "../../shared/model";
 import HistoryRow, { DensitySwitch, useHistoryDensity } from "./HistoryRow";
 import { decimalToHoursMinutes } from "../../shared/units";
-import { historyItems, matchesHistorySearch } from "../../shared/selectors";
+import {
+  historyItems,
+  matchesHistorySearch,
+  timeRangeLabel,
+} from "../../shared/selectors";
 import WeighInSwitch from "./WeighInSwitch";
 import {
   readWeighInView,
@@ -539,7 +543,11 @@ export default function SharedStats({
                       <HistoryRow
                         key={key}
                         item={item}
-                        time={formatTime12h(item.time)}
+                        time={timeRangeLabel(
+                          item.time,
+                          item.until,
+                          formatTime12h,
+                        )}
                         full={density === "full"}
                         open={openKey === key}
                         onToggle={() =>

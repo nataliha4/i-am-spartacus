@@ -69,6 +69,7 @@ export const CATEGORIES = [
   "weight",
   "vitals",
   "sleep",
+  "journal",
 ] as const;
 type Category = (typeof CATEGORIES)[number];
 
@@ -78,6 +79,8 @@ const modelReadingSchema = z.object({
   category: z.enum(CATEGORIES),
   date: z.string().nullable(),
   time: z.string().nullable(),
+  // When it ended, for a meal or something that lasted a while.
+  until: z.string().nullable(),
   timeFrom: z.enum(["reading", "message_sent", "none"]),
   text: z.string().nullable(),
   level: z.number().nullable(),
@@ -155,6 +158,11 @@ export function toReadings(output: ModelOutput): ScreenshotReading[] {
         if (!label) continue;
         data.event = label;
         break;
+      case "journal":
+        if (!label) continue;
+        // Journal entries have no separate notes: keep any detail inline.
+        data.text = notes ? `${label} (${notes})` : label;
+        break;
       case "weight": {
         const kg =
           reading.weightUnit === "lb" && reading.weight !== null
@@ -184,7 +192,20 @@ export function toReadings(output: ModelOutput): ScreenshotReading[] {
           data.remHours = hours(reading.remSleepMinutes!);
         break;
     }
-    if (notes && reading.category !== "weight") data.notes = notes;
+    if (
+      notes &&
+      reading.category !== "weight" &&
+      reading.category !== "journal"
+    )
+      data.notes = notes;
+    const until = clock(reading.until);
+    if (
+      (reading.category === "food" || reading.category === "journal") &&
+      until &&
+      time &&
+      until > time
+    )
+      data.until = until;
     readings.push({
       category: reading.category,
       date: isDate(reading.date) ? reading.date : null,
@@ -212,10 +233,12 @@ List every reading the screenshot states, one per item, in these categories:
 - food: a meal or snack eaten; text = what was eaten.
 - gym: physical activity or exercise; text = the activity.
 - medical: a doctor, clinic or therapy visit; text = the visit.
+- journal: anything else worth noting that isn't one of the above, such as a nap, a phone call or how the day went; text = a short description in the writer's words.
 
 Dates and times:
 - Today is ${today}. The person reviewing the result is looking at ${viewedDate}.
 - date: the day the reading is for, as YYYY-MM-DD. Resolve words like "this morning", "last night" or "yesterday" against the date of the message when the screenshot shows it, otherwise against today. Use null when nothing in the screenshot says which day.
+- until: for a meal or a journal entry that lasted a while (for example "napped from 4 till 5 pm" or "lunch from 12 to 12:40"), the 24-hour HH:MM it ended; otherwise null.
 - time: 24-hour HH:MM for when the reading was taken (for sleep, when the person woke up). If the screenshot states it, timeFrom = "reading". If it only shows when the message was sent, use that time and timeFrom = "message_sent". Otherwise time = null and timeFrom = "none".
 
 There may be several screenshots, usually sent together in one conversation. Read them as one set: when they show parts of the same reading (for example total sleep in one, deep sleep in another and REM sleep in a third, for the same night), return ONE reading that combines them, and never list the same reading twice because it appears in more than one screenshot.
@@ -319,6 +342,7 @@ export const fakeScreenshotReader: ReadScreenshot = async ({ viewedDate }) =>
         category: "vitals",
         date: viewedDate,
         time: "07:30",
+        until: null,
         timeFrom: "reading",
         text: null,
         level: null,
@@ -336,6 +360,7 @@ export const fakeScreenshotReader: ReadScreenshot = async ({ viewedDate }) =>
         category: "sleep",
         date: viewedDate,
         time: "07:41",
+        until: null,
         timeFrom: "message_sent",
         text: null,
         level: null,
@@ -353,6 +378,7 @@ export const fakeScreenshotReader: ReadScreenshot = async ({ viewedDate }) =>
         category: "supplements",
         date: viewedDate,
         time: "08:00",
+        until: null,
         timeFrom: "reading",
         text: "levadopa",
         level: null,
@@ -370,6 +396,7 @@ export const fakeScreenshotReader: ReadScreenshot = async ({ viewedDate }) =>
         category: "weight",
         date: null,
         time: null,
+        until: null,
         timeFrom: "none",
         text: null,
         level: null,

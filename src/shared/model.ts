@@ -20,6 +20,7 @@ export const categories = [
   "weight",
   "vitals",
   "sleep",
+  "journal",
   "timezone",
 ] as const;
 /** Checklist key marking that today's weigh-in was skipped. */
@@ -88,6 +89,18 @@ export const defaults = {
 // no time of day set — those fall back to the account's current timezone
 // setting when their elapsed-time math needs a zone.
 const entryTimezone = settingsSchema.shape.timezone.optional();
+/** An optional "until" time must come after the entry's own time. */
+export function untilAfterStart(entry: { time?: string; until?: string }) {
+  const timed = (value?: string) =>
+    typeof value === "string" && /^\d{2}:\d{2}$/.test(value);
+  return (
+    !timed(entry.until) || !timed(entry.time) || entry.until! > entry.time!
+  );
+}
+const untilMessage = {
+  message: "The until time has to be after the start time",
+  path: ["until"],
+};
 const entrySchemas = {
   supplements: z
     .object({
@@ -115,11 +128,14 @@ const entrySchemas = {
       // where it'd otherwise have to be deleted by hand before editing it.
       note: text.trim().min(1),
       time: optionalTime,
+      // When the meal ended, for one that took a while; optional.
+      until: optionalTime,
       notes: text.optional(),
       timestamp: text.optional(),
       timezone: entryTimezone,
     })
-    .strict(),
+    .strict()
+    .refine(untilAfterStart, untilMessage),
   gym: z
     .object({
       activity: text.min(1),
@@ -169,6 +185,18 @@ const entrySchemas = {
       timezone: entryTimezone,
     })
     .strict(),
+  // Anything that isn't one of the readings above: a remark, or something
+  // that happened, optionally over a stretch of time (a nap, 4-5 PM).
+  journal: z
+    .object({
+      text: text.trim().min(1),
+      time: optionalTime,
+      until: optionalTime,
+      timestamp: text.optional(),
+      timezone: entryTimezone,
+    })
+    .strict()
+    .refine(untilAfterStart, untilMessage),
   // Auto-logged whenever the account's timezone setting changes, so past
   // elapsed-time math near the switch can be understood in context. Not
   // user-editable; "timezone" here is the field's own payload (the new

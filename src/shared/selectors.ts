@@ -9,6 +9,8 @@ type HistoryItem = {
   icon: string;
   label: string;
   time: string | null;
+  // When it ended, for a meal or journal entry that took a while.
+  until: string | null;
   detail: string;
   id: string;
   revision: number;
@@ -17,6 +19,15 @@ type HistoryItem = {
 };
 const timed = (entry: LegacyEntry) =>
   typeof entry.time === "string" && /^\d{2}:\d{2}$/.test(entry.time);
+/** "4:00 PM – 5:00 PM" when an entry has an until time, else just its time. */
+export function timeRangeLabel(
+  time: string | null | undefined,
+  until: string | null | undefined,
+  format: (time: string) => string,
+): string {
+  if (!time) return "";
+  return until ? `${format(time)} – ${format(until)}` : format(time);
+}
 export function latestByTime(entries: LegacyEntry[]): LegacyEntry | undefined {
   return entries.reduce<LegacyEntry | undefined>((latest, entry) => {
     const time = timed(entry) ? String(entry.time) : "";
@@ -44,6 +55,10 @@ export function historyItems(
         label,
         detail,
         time: timed(entry) ? String(entry.time) : null,
+        until:
+          timed(entry) && typeof entry.until === "string" && entry.until
+            ? entry.until
+            : null,
         id: entry.id,
         revision: Number(entry._revision ?? 0),
         addedByEmail: (entry.addedByEmail as string | null) ?? null,
@@ -55,6 +70,7 @@ export function historyItems(
     ["food", "🍎", "note"],
     ["gym", "🤸", "activity"],
     ["medical", "⛑️", "event"],
+    ["journal", "📔", "text"],
   ] as const) {
     for (const entry of (day[category] ?? []) as LegacyEntry[])
       push(category, icon, entry, String(entry[field]));

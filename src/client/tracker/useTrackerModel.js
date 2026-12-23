@@ -116,6 +116,10 @@ export default () => {
     medicalEvent: "",
     medicalNotes: "",
     medicalTime: "",
+    foodUntil: "",
+    journalText: "",
+    journalTime: "",
+    journalUntil: "",
     gymActivity: "",
     gymNotes: "",
     gymTime: "",
@@ -278,9 +282,10 @@ export default () => {
             return found ? [found] : [];
           })();
     return meals.map(({ entry, date }) => {
+      // A meal that took a while counts from when it ended.
       const ms = instant(
         date,
-        entry.time,
+        entry.until || entry.time,
         entry.timezone ?? appSettings.timezone,
       );
       const label = formatHoursRounded(Date.now() - ms);
@@ -366,6 +371,10 @@ export default () => {
       medicalEvent: "",
       medicalNotes: "",
       medicalTime: "",
+      foodUntil: "",
+      journalText: "",
+      journalTime: "",
+      journalUntil: "",
       gymActivity: "",
       gymNotes: "",
       gymTime: "",
@@ -1531,10 +1540,24 @@ export default () => {
       items.push({
         id: "food-" + entry.id,
         time: entry.time && entry.time !== "No time set" ? entry.time : null,
+        until: entry.until || null,
         icon: "🍎",
         label: entry.note,
         detail: entry.notes || "",
         category: "food",
+        entry: entry,
+        addedBy: entry.addedByEmail || null,
+      });
+    });
+    (todayData.journal || []).forEach((entry) => {
+      items.push({
+        id: "journal-" + entry.id,
+        time: entry.time && entry.time !== "No time set" ? entry.time : null,
+        until: entry.until || null,
+        icon: "📔",
+        label: entry.text,
+        detail: "",
+        category: "journal",
         entry: entry,
         addedBy: entry.addedByEmail || null,
       });

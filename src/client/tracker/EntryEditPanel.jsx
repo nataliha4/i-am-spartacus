@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { formatWeight } from "../../shared/units";
 export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const {
@@ -13,6 +14,28 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
     getTodayDateKey,
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
+  const [untilError, setUntilError] = useState("");
+  const labelStyle = { fontSize: "13px", color: "#666" };
+  // Optional "until" for a meal or journal entry that took a while.
+  const untilInput = (
+    <>
+      <label style={labelStyle} htmlFor="edit-until">
+        Until (optional)
+      </label>
+      <input
+        id="edit-until"
+        type="time"
+        value={editData.until || ""}
+        onChange={(e) => setEditData({ ...editData, until: e.target.value })}
+        style={styles.editInput}
+      />
+      {untilError && (
+        <div role="alert" style={{ color: "#c0392b", fontSize: "14px" }}>
+          {untilError}
+        </div>
+      )}
+    </>
+  );
   return (
     <div
       style={{
@@ -296,6 +319,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               />
             </div>
           </div>
+          {untilInput}
           <label
             style={{
               fontSize: "13px",
@@ -478,6 +502,42 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             />
           </div>
         </div>
+      )}
+      {item.category === "journal" && (
+        <>
+          <label style={labelStyle} htmlFor="edit-journal-text">
+            What happened?
+          </label>
+          <textarea
+            id="edit-journal-text"
+            value={editData.text || ""}
+            onChange={(e) => setEditData({ ...editData, text: e.target.value })}
+            style={{ ...styles.editInput, minHeight: "60px" }}
+          />
+          <div style={styles.dateTimeRow}>
+            <div>
+              <label style={labelStyle}>Date</label>
+              <input
+                type="date"
+                value={model.editDate}
+                onChange={(e) => model.setEditDate(e.target.value)}
+                style={styles.editInput}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Time</label>
+              <input
+                type="time"
+                value={editData.time || ""}
+                onChange={(e) =>
+                  setEditData({ ...editData, time: e.target.value })
+                }
+                style={styles.editInput}
+              />
+            </div>
+          </div>
+          {untilInput}
+        </>
       )}
       {item.category === "medical" && (
         <>
@@ -1091,6 +1151,15 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
       >
         <button
           onClick={async () => {
+            if (
+              editData.until &&
+              editData.time &&
+              editData.until <= editData.time
+            ) {
+              setUntilError("The until time has to be after the start time.");
+              return false;
+            }
+            setUntilError("");
             if (!(await saveEdit(item.category, saveOptions))) return false;
             onClose();
           }}

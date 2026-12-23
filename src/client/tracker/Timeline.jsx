@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { timeRangeLabel } from "../../shared/selectors";
 import NoteLine from "./NoteLine";
 import EntryEditPanel from "./EntryEditPanel";
 export default function Timeline({ model }) {
@@ -214,7 +215,11 @@ export default function Timeline({ model }) {
                               flexShrink: 0,
                             }}
                           >
-                            {formatTime12h(item.time)}
+                            {timeRangeLabel(
+                              item.time,
+                              item.until,
+                              formatTime12h,
+                            )}
                           </span>
                         </div>
                         {item.detail && (

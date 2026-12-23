@@ -17,6 +17,7 @@ import {
 const blank = {
   date: null,
   time: null,
+  until: null,
   timeFrom: "none" as const,
   text: null,
   level: null,
@@ -358,5 +359,41 @@ test("a reading already logged that day starts unticked", () => {
         data: { key: "recurring-morning", done: true, failed: false },
       },
     },
+  ]);
+});
+
+test("anything that isn't a reading becomes a journal entry, with its until", () => {
+  const readings = toReadings({
+    readings: [
+      reading({
+        category: "journal",
+        text: "Took a nap",
+        time: "16:00",
+        until: "17:00",
+        notes: "felt better after",
+      }),
+      reading({
+        category: "food",
+        text: "Lunch",
+        time: "12:00",
+        until: "12:40",
+      }),
+      // An until before the start is dropped, not trusted.
+      reading({
+        category: "food",
+        text: "Snack",
+        time: "15:00",
+        until: "14:00",
+      }),
+      reading({ category: "journal", text: " " }),
+    ],
+  });
+  expect(readings.map((r) => [r.category, r.data])).toEqual([
+    [
+      "journal",
+      { time: "16:00", text: "Took a nap (felt better after)", until: "17:00" },
+    ],
+    ["food", { time: "12:00", note: "Lunch", until: "12:40" }],
+    ["food", { time: "15:00", note: "Snack" }],
   ]);
 });

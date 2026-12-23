@@ -489,3 +489,13 @@ see the ongoing conversation for what's actively being worked on.
     ("Not tracking: Blood Pressure, Sleep", "6 pills: Nail treatment,
     Magnesium, +4 more", "No recurring meals yet"). Tapping a card opens
     it as before.
+
+58. **📔 Journal entries, and an optional "until" for Journal and Food.**
+    A new Journal entry type covers anything that isn't one of the tracked
+    readings (a remark, a phone call, a nap), with a time and an optional
+    until time; it's on Add Entry (own and Dad's), the Day Timeline, the
+    History filter and search, and editing. Food also takes an optional
+    until for a meal that took a while; "last ate" counts from the end.
+    Until must be after the start time (checked on the forms and the
+    server). Screenshot import turns anything that isn't a reading into a
+    Journal entry and picks up until times ("napped from 4 till 5 pm").

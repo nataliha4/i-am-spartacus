@@ -23,6 +23,38 @@ export default function AddEntryCard({ model }) {
   // Folded to its title by default; tapping it shows the tiles. Once an
   // entry is saved or cancelled, it folds back to keep the Dashboard short.
   const [open, setOpen] = useState(false);
+  const [untilError, setUntilError] = useState("");
+  useEffect(() => {
+    setUntilError("");
+  }, [addEntryType]);
+  // An optional "until" must be after the start time; returns whether ok.
+  const untilOk = (time, until) => {
+    if (until && time && until <= time) {
+      setUntilError("The until time has to be after the start time.");
+      return false;
+    }
+    setUntilError("");
+    return true;
+  };
+  const untilField = (key, label = "Until (optional)") => (
+    <div style={styles.formGroup}>
+      <label style={styles.label} htmlFor={`add-${key}`}>
+        {label}
+      </label>
+      <input
+        id={`add-${key}`}
+        type="time"
+        value={formData[key] || ""}
+        onChange={(e) => setFormData({ ...formData, [key]: e.target.value })}
+        style={styles.input}
+      />
+      {untilError && (
+        <div role="alert" style={{ color: "#c0392b", fontSize: "14px" }}>
+          {untilError}
+        </div>
+      )}
+    </div>
+  );
   useEffect(() => {
     if (!addEntryType) setOpen(false);
   }, [addEntryType]);
@@ -124,6 +156,11 @@ export default function AddEntryCard({ model }) {
                 type: "sleep",
                 icon: "😴",
                 label: "Sleep",
+              },
+              {
+                type: "journal",
+                icon: "📔",
+                label: "Journal",
               },
             ].map((opt) => (
               <button
@@ -336,6 +373,7 @@ export default function AddEntryCard({ model }) {
                   style={styles.input}
                 />
               </div>
+              {untilField("foodUntil")}
               <div style={styles.formGroup}>
                 <label style={styles.label}>Notes (optional)</label>
                 <textarea
@@ -360,10 +398,15 @@ export default function AddEntryCard({ model }) {
                 <button
                   onClick={async () => {
                     if (formData.foodNote) {
+                      const time = formData.foodTime || getCurrentTimeHHMM();
+                      if (!untilOk(time, formData.foodUntil)) return false;
                       if (
                         !(await addEntry("food", {
                           note: formData.foodNote,
-                          time: formData.foodTime || getCurrentTimeHHMM(),
+                          time,
+                          ...(formData.foodUntil
+                            ? { until: formData.foodUntil }
+                            : {}),
                           notes: formData.foodNotes,
                         }))
                       )
@@ -532,6 +575,68 @@ export default function AddEntryCard({ model }) {
                   style={styles.button}
                 >
                   Log Activity
+                </button>
+                <button
+                  onClick={() => setAddEntryType(null)}
+                  style={styles.cancelButton}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+          {addEntryType === "journal" && (
+            <>
+              <div style={styles.formGroup}>
+                <label style={styles.label} htmlFor="add-journal-text">
+                  What happened?
+                </label>
+                <textarea
+                  id="add-journal-text"
+                  placeholder="e.g., Took a nap, called the doctor about a refill"
+                  value={formData.journalText}
+                  onChange={(e) =>
+                    setFormData({ ...formData, journalText: e.target.value })
+                  }
+                  style={styles.textarea}
+                />
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.label} htmlFor="add-journal-time">
+                  Time
+                </label>
+                <input
+                  id="add-journal-time"
+                  type="time"
+                  value={formData.journalTime || getCurrentTimeHHMM()}
+                  onChange={(e) =>
+                    setFormData({ ...formData, journalTime: e.target.value })
+                  }
+                  style={styles.input}
+                />
+              </div>
+              {untilField("journalUntil")}
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  onClick={async () => {
+                    if (!formData.journalText.trim()) return false;
+                    const time = formData.journalTime || getCurrentTimeHHMM();
+                    if (!untilOk(time, formData.journalUntil)) return false;
+                    if (
+                      !(await addEntry("journal", {
+                        text: formData.journalText,
+                        time,
+                        ...(formData.journalUntil
+                          ? { until: formData.journalUntil }
+                          : {}),
+                      }))
+                    )
+                      return false;
+                    setAddEntryType(null);
+                  }}
+                  style={styles.button}
+                >
+                  Log Journal Entry
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}

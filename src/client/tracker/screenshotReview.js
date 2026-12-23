@@ -79,6 +79,7 @@ const MAIN_TEXT = {
   supplements: "name",
   gym: "activity",
   medical: "event",
+  journal: "text",
 };
 
 /** Whether the same reading is already logged on that day. */

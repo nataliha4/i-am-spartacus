@@ -4,7 +4,7 @@ import HistoryRow, { DensitySwitch, useHistoryDensity } from "./HistoryRow";
 import EntryEditPanel from "./EntryEditPanel";
 import WeighInSwitch from "./WeighInSwitch";
 import { weighInEmptyMessage } from "./weightChart";
-import { matchesHistorySearch } from "../../shared/selectors";
+import { matchesHistorySearch, timeRangeLabel } from "../../shared/selectors";
 import WeightCard, { isWeightDone } from "./WeightCard";
 
 export default function History({ model }) {
@@ -63,6 +63,7 @@ export default function History({ model }) {
     weight: "Weight",
     vitals: "BP",
     sleep: "Sleep",
+    journal: "Journal",
     fasting: "Fasting",
   };
   const filterSummary = [
@@ -224,6 +225,11 @@ export default function History({ model }) {
                   type: "medical",
                   icon: "⛑️",
                   label: "Visits",
+                },
+                {
+                  type: "journal",
+                  icon: "📔",
+                  label: "Journal",
                 },
                 !appSettings.hideWeightCard && {
                   type: "weight",
@@ -444,7 +450,11 @@ export default function History({ model }) {
                       <HistoryRow
                         key={key}
                         item={item}
-                        time={formatTime12h(item.time)}
+                        time={timeRangeLabel(
+                          item.time,
+                          item.until,
+                          formatTime12h,
+                        )}
                         full={density === "full"}
                         open={openKey === key}
                         onToggle={() =>
