@@ -3,6 +3,24 @@ import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 
+// The Day Timeline starts folded; open it (when it isn't) before using it.
+async function openTimeline(page: Page) {
+  const card = page.locator("#day-timeline-card");
+  await expect(card).toBeVisible();
+  const folded = card.getByText("▼", { exact: true });
+  // Right after a save the card can still be empty for a moment; an empty
+  // day has no ▼/▲ at all.
+  try {
+    await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible({
+      timeout: 3000,
+    });
+  } catch {
+    return;
+  }
+  if (await folded.isVisible())
+    await card.getByText("🧾 Day Timeline", { exact: true }).click();
+}
+
 // The Add Entry card starts folded; open it (when it isn't) before using
 // its tiles.
 async function openAddEntry(page: Page) {
@@ -64,6 +82,7 @@ test("family read-only sharing: add, view, and revoke", async ({
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
     .fill("Oatmeal with berries");
   await page.getByRole("button", { name: "Log Food" }).click();
+  await openTimeline(page);
   await expect(
     page.locator("#day-timeline-card").getByText("Oatmeal with berries"),
   ).toBeVisible();
@@ -213,9 +232,11 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   // The owner sees it too on their own Dashboard.
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await expect(
     page.locator("#day-timeline-card").getByText("Magnesium"),
   ).toBeVisible();
+  await openTimeline(page);
   await expect(
     page.locator("#day-timeline-card").getByText(`Added by ${editorEmail}`),
   ).toHaveCount(0);
@@ -408,10 +429,15 @@ test("Added by shows only once an entry is opened, or tapped when view-only", as
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.reload();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(timeline.getByText("Magnesium")).toBeVisible();
+  await openTimeline(page);
   await expect(timeline.getByText(addedBy)).toHaveCount(0);
+  await openTimeline(page);
   await timeline.getByText("Magnesium").click();
+  await openTimeline(page);
   await expect(timeline.getByText(addedBy)).toBeVisible();
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
 
   // View-only, a tap reveals the attribution instead of opening an editor.
@@ -630,11 +656,17 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
+  await openTimeline(page);
   await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
+  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
+  await openTimeline(page);
   await timeline.getByText("Levadopa", { exact: true }).click();
+  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByText("🔔 Upcoming")).toHaveCount(0);
 
@@ -736,11 +768,17 @@ test("an editor can complete or skip every item due today from the shared Plan t
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
+  await openTimeline(page);
   await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
+  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
+  await openTimeline(page);
   await timeline.getByText("Levadopa", { exact: true }).click();
+  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
@@ -772,6 +810,7 @@ test("an editor can search the owner's History list and edit an entry in place",
       .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
       .fill(note);
     await page.getByRole("button", { name: "Log Food" }).click();
+    await openTimeline(page);
     await expect(
       page.locator("#day-timeline-card").getByText(note, { exact: true }),
     ).toBeVisible();
@@ -824,6 +863,7 @@ test("an editor can search the owner's History list and edit an entry in place",
 
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await expect(
     page
       .locator("#day-timeline-card")

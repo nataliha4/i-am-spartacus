@@ -476,3 +476,9 @@ see the ongoing conversation for what's actively being worked on.
 55. **Back from Dad's Timeline lands on the Dashboard.** "‹ Back to my
     Spartacus" now opens one's own 💪 Dashboard instead of the Family
     Sharing list.
+
+56. **Day Timeline folded by default.** On the Dashboard the 🧾 Day
+    Timeline starts as one line with a summary ("6 entries · latest: Home
+    gym, 10:17 AM", or "Nothing logged yet"); tapping it opens the entries,
+    and an entry being edited keeps it open. Logging something leaves it
+    folded with the summary updated. Dad's shared Timeline is unchanged.

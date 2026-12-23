@@ -6,6 +6,24 @@ import { createOperatorAuth } from "../../src/server/operator-auth";
 import { relativeLegacyFixture } from "../fixtures/legacy";
 import { toKg, formatWeight } from "../../src/shared/units";
 
+// The Day Timeline starts folded; open it (when it isn't) before using it.
+async function openTimeline(page: Page) {
+  const card = page.locator("#day-timeline-card");
+  await expect(card).toBeVisible();
+  const folded = card.getByText("▼", { exact: true });
+  // Right after a save the card can still be empty for a moment; an empty
+  // day has no ▼/▲ at all.
+  try {
+    await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible({
+      timeout: 3000,
+    });
+  } catch {
+    return;
+  }
+  if (await folded.isVisible())
+    await card.getByText("🧾 Day Timeline", { exact: true }).click();
+}
+
 // The Add Entry card starts folded; open it (when it isn't) before using
 // its tiles.
 async function openAddEntry(page: Page) {
@@ -121,6 +139,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
     .fill("Browser test lunch");
   await page.getByRole("button", { name: "Log Food" }).click();
+  await openTimeline(page);
   await expect(
     page
       .locator("#day-timeline-card")
@@ -144,6 +163,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   // the browser's original day. Reopen the day where this entry was saved.
   await page.getByLabel("Tracker date").fill(selectedDate);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await expect(
     page
       .locator("#day-timeline-card")
@@ -211,6 +231,7 @@ test("symptoms save, edit, and move dates without duplicating date in their data
   await page.getByPlaceholder("e.g., Headache").fill("Symptom regression");
   await page.getByRole("button", { name: "Log Symptom" }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(timeline.getByText(/Symptom regression/)).toBeVisible();
   const initial = await (await page.request.get("/api/v1/state")).json();
   const symptom = initial.rows.find(
@@ -219,19 +240,29 @@ test("symptoms save, edit, and move dates without duplicating date in their data
   expect(symptom.data).not.toHaveProperty("date");
   await page.reload();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await timeline.getByText(/Symptom regression/).click();
+  await openTimeline(page);
   await expect(timeline.locator('input[type="date"]')).toHaveValue(
     symptom.date,
   );
+  await openTimeline(page);
   await timeline.locator('input[type="text"]').fill("Edited symptom");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await openTimeline(page);
   await expect(timeline.getByText(/Edited symptom/)).toBeVisible();
+  await openTimeline(page);
   await timeline.getByText(/Edited symptom/).click();
+  await openTimeline(page);
   await timeline.locator('input[type="date"]').fill("");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator('input[type="date"]').first()).toHaveValue(
     "2020-01-02",
@@ -291,11 +322,13 @@ for (const entry of [
     await page.getByPlaceholder(entry.placeholder).fill(name);
     await page.getByRole("button", { name: entry.submit, exact: true }).click();
     const timeline = page.locator("#day-timeline-card");
+    await openTimeline(page);
     await timeline.getByText(name, { exact: true }).click();
     await timeline
       .locator('input[type="text"], textarea')
       .first()
       .fill(`${name} edited`);
+    await openTimeline(page);
     await timeline.locator('input[type="time"]').fill("12:34");
     // The edit shows at once, before the server has it; wait for the save
     // itself so the reload can't race ahead of it.
@@ -305,8 +338,10 @@ for (const entry of [
         response.request().method() === "POST" &&
         (response.request().postData() ?? "").includes(`${name} edited`),
     );
+    await openTimeline(page);
     await timeline.getByRole("button", { name: "Save", exact: true }).click();
     expect((await saved).status()).toBe(200);
+    await openTimeline(page);
     await expect(
       timeline.getByText(`${name} edited`, { exact: true }),
     ).toBeVisible();
@@ -328,22 +363,29 @@ for (const entry of [
 
     // The Date field — now on every entry type, not just a few — moves the
     // entry to a different day, and the view follows it there.
+    await openTimeline(page);
     await timeline.getByText(`${name} edited`, { exact: true }).click();
+    await openTimeline(page);
     await timeline.locator('input[type="date"]').fill("2020-01-02");
+    await openTimeline(page);
     await timeline.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+    await openTimeline(page);
     await expect(
       timeline.getByText(`${name} edited`, { exact: true }),
     ).toBeVisible();
 
+    await openTimeline(page);
     await timeline.getByText(`${name} edited`, { exact: true }).click();
     const deleted = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/commit") &&
         response.request().method() === "POST",
     );
+    await openTimeline(page);
     await timeline.getByRole("button", { name: "Delete", exact: true }).click();
     expect((await deleted).status()).toBe(200);
+    await openTimeline(page);
     await expect(
       timeline.getByText(`${name} edited`, { exact: true }),
     ).toHaveCount(0);
@@ -418,45 +460,65 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   }
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await timeline.getByText("Weight: 71 kg", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="number"]').first().fill("72");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   // The Date field also works for weight entries, and the view follows
   // the entry to its new date.
+  await openTimeline(page);
   await timeline.getByText("Weight: 72 kg", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await openTimeline(page);
   await expect(
     timeline.getByText("Weight: 72 kg", { exact: true }),
   ).toBeVisible();
 
+  await openTimeline(page);
   await timeline.getByText("Weight: 72 kg", { exact: true }).click();
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  await openTimeline(page);
   await expect(
     timeline.getByText("Weight: 72 kg", { exact: true }),
   ).toHaveCount(0);
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
+  await openTimeline(page);
   await timeline.getByText(/Fast started/).click();
+  await openTimeline(page);
   await timeline.locator('input[type="time"]').fill("00:00");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await expect(timeline.getByText(/Fast started/)).toBeVisible();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openTimeline(page);
   await timeline.getByText(/Fast ended/).click();
+  await openTimeline(page);
   await timeline.locator('input[type="time"]').first().fill("00:00");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await openTimeline(page);
   await timeline.getByText(/Fast ended/).click();
   const deletedFast = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/commit") &&
       response.request().method() === "POST",
   );
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
   expect((await deletedFast).status()).toBe(200);
+  await openTimeline(page);
   await expect(timeline.getByText(/Fast ended/)).toHaveCount(0);
   await page.reload();
   const snapshot = await (await page.request.get("/api/v1/state")).json();
@@ -501,6 +563,7 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
     .getByRole("button", { name: "Log Blood Pressure", exact: true })
     .click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(
     timeline.getByText("BP: 134/81 · Pulse 74", { exact: true }),
   ).toBeVisible();
@@ -513,6 +576,7 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   await page
     .getByRole("button", { name: "Log Blood Pressure", exact: true })
     .click();
+  await openTimeline(page);
   await expect(timeline.getByText("BP: 120/80", { exact: true })).toBeVisible();
 
   await page
@@ -525,18 +589,27 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
+  await openTimeline(page);
   await timeline.getByText("BP: 120/80", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="number"]').nth(1).fill("82");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await openTimeline(page);
   await expect(timeline.getByText("BP: 120/82", { exact: true })).toBeVisible();
 
   // The Date field moves a blood pressure entry to a different day too.
+  await openTimeline(page);
   await timeline.getByText("BP: 120/82", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await openTimeline(page);
   await expect(timeline.getByText("BP: 120/82", { exact: true })).toBeVisible();
 
+  await openTimeline(page);
   await timeline.getByText("BP: 120/82", { exact: true }).click();
   // Reloading before the delete reaches the server would cancel it.
   const deleted = page.waitForResponse(
@@ -545,8 +618,10 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
       response.request().method() === "POST" &&
       (response.request().postData() ?? "").includes('"action":"delete"'),
   );
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
   expect((await deleted).status()).toBe(200);
+  await openTimeline(page);
   await expect(timeline.getByText("BP: 120/82", { exact: true })).toHaveCount(
     0,
   );
@@ -583,6 +658,7 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await page.getByPlaceholder("e.g., 9", { exact: true }).fill("36");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await expect(
     timeline.getByText("Sleep: 7.5h · Deep 1.2h · REM 1.6h", { exact: true }),
   ).toBeVisible();
@@ -594,6 +670,7 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("1");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
+  await openTimeline(page);
   await expect(
     timeline.getByText("Sleep: 1.2h", { exact: true }),
   ).toBeVisible();
@@ -608,23 +685,33 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
 
+  await openTimeline(page);
   await timeline.getByText("Sleep: 1.2h", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="number"]').nth(0).fill("1");
+  await openTimeline(page);
   await timeline.locator('input[type="number"]').nth(1).fill("30");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await openTimeline(page);
   await expect(
     timeline.getByText("Sleep: 1.5h", { exact: true }),
   ).toBeVisible();
 
   // The Date field moves a sleep entry to a different day too.
+  await openTimeline(page);
   await timeline.getByText("Sleep: 1.5h", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="date"]').fill("2020-01-02");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Tracker date")).toHaveValue("2020-01-02");
+  await openTimeline(page);
   await expect(
     timeline.getByText("Sleep: 1.5h", { exact: true }),
   ).toBeVisible();
 
+  await openTimeline(page);
   await timeline.getByText("Sleep: 1.5h", { exact: true }).click();
   // Reloading before the delete reaches the server would cancel it.
   const deleted = page.waitForResponse(
@@ -633,8 +720,10 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
       response.request().method() === "POST" &&
       (response.request().postData() ?? "").includes('"action":"delete"'),
   );
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Delete", exact: true }).click();
   expect((await deleted).status()).toBe(200);
+  await openTimeline(page);
   await expect(timeline.getByText("Sleep: 1.5h", { exact: true })).toHaveCount(
     0,
   );
@@ -1042,6 +1131,7 @@ test("History list: search by name, and edit an older entry in place without lea
       .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
       .fill(note);
     await page.getByRole("button", { name: "Log Food" }).click();
+    await openTimeline(page);
     await expect(
       page.locator("#day-timeline-card").getByText(note, { exact: true }),
     ).toBeVisible();
@@ -1153,8 +1243,11 @@ test("Weight Trend switches between mornings, evenings and both, and remembers t
   // A morning weigh-in only: set its time to 8:00 AM.
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await timeline.getByText("Weight: 70 kg", { exact: true }).click();
+  await openTimeline(page);
   await timeline.locator('input[type="time"]').fill("08:00");
+  await openTimeline(page);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
 
   await page
@@ -1249,6 +1342,7 @@ test("on a phone, an entry's Date and Time fields stay inside the edit form", as
     .fill("Toast");
   await page.getByRole("button", { name: "Log Food" }).click();
   const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
   await timeline.getByText("Toast").click();
   const date = timeline.locator('input[type="date"]');
   const time = timeline.locator('input[type="time"]');
@@ -1440,6 +1534,7 @@ test("the Weight card moves to Stats, above Weight Trend, once today's weigh-in 
   await page.getByPlaceholder("e.g., 75.5").fill("70");
   await page.getByRole("button", { name: "Log", exact: true }).click();
   await openDashboard();
+  await openTimeline(page);
   await expect(page.locator("#day-timeline-card")).toBeVisible();
   await expect(dashboardWeight).toHaveCount(0);
   await openStats();
@@ -1749,12 +1844,14 @@ test("an uncertain save retains the form and retries once, then a stale editor c
     page.getByRole("button", { name: "Retry unconfirmed save" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Retry unconfirmed save" }).click();
+  await openTimeline(page);
   await expect(
     page
       .locator("#day-timeline-card")
       .getByText("Retry-safe lunch", { exact: true }),
   ).toHaveCount(1);
   await expect(note).not.toBeVisible();
+  await openTimeline(page);
   await page
     .locator("#day-timeline-card")
     .getByText("Retry-safe lunch", { exact: true })
@@ -2246,8 +2343,35 @@ test("Add Entry starts folded, opens on tap, and folds back after saving", async
   await food.click();
   await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await openTimeline(page);
   await expect(
     page.locator("#day-timeline-card").getByText("Toast", { exact: true }),
   ).toBeVisible();
   await expect(food).toHaveCount(0);
+});
+
+test("the Day Timeline starts folded with a summary, and opens on tap", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const card = page.locator("#day-timeline-card");
+  await expect(card.getByText("Nothing logged yet")).toBeVisible();
+
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
+  await page.locator('#add-entry-card input[type="time"]').fill("10:45");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+
+  // Still folded: the summary says what was logged.
+  await expect(
+    card.getByText("1 entry · latest: Toast, 10:45 AM", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByText("Toast", { exact: true })).toHaveCount(0);
+
+  await card.getByText("🧾 Day Timeline", { exact: true }).click();
+  await expect(card.getByText("Toast", { exact: true })).toBeVisible();
+  await card.getByText("🧾 Day Timeline", { exact: true }).click();
+  await expect(card.getByText("Toast", { exact: true })).toHaveCount(0);
 });
