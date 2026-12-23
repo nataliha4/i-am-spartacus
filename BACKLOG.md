@@ -499,3 +499,11 @@ see the ongoing conversation for what's actively being worked on.
     Until must be after the start time (checked on the forms and the
     server). Screenshot import turns anything that isn't a reading into a
     Journal entry and picks up until times ("napped from 4 till 5 pm").
+
+59. **Typical symptoms.** A 🤒 Typical Symptoms list (Settings for one's
+    own; Dad's Plan tab for editors, read-only for viewers) offers those
+    symptoms as one-tap choices in the Symptom form, with "＋ Something
+    else" for free text and "☆ Add to typical symptoms" to save a new one.
+    Stored as settings.typicalSymptoms; editors change it through a
+    dedicated route that touches only that field. A per-symptom chart and
+    the redesign of Dad's screens are planned separately.

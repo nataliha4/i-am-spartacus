@@ -374,6 +374,42 @@ describe("editor-role sharing", () => {
     ).json()) as { rows: Row[] };
     expect(finalState.rows.some((r) => r.id === schedule.id)).toBe(false);
   });
+  test("an editor can set the owner's typical symptoms, and nothing else of their settings", async () => {
+    const settingsOf = async () =>
+      (
+        (await (await request("/state", ownerCookie)).json()) as {
+          rows: Row[];
+        }
+      ).rows.find((row) => row.kind === "settings");
+    const before = await settingsOf();
+    const res = await request(
+      `/shared/${ownerId}/typical-symptoms`,
+      viewerCookie,
+      { symptoms: ["Fatigue", "Dizziness"] },
+    );
+    expect(res.status).toBe(200);
+    const after = await settingsOf();
+    expect(after?.data.typicalSymptoms).toEqual(["Fatigue", "Dizziness"]);
+    // Every other setting is exactly as it was.
+    const { typicalSymptoms: _ignored, ...rest } = after!.data;
+    const { typicalSymptoms: _before, ...restBefore } = before?.data ?? {};
+    if (before) expect(rest).toEqual(restBefore);
+    // Duplicates, extra fields and too-long lists are refused.
+    for (const body of [
+      { symptoms: ["Fatigue", "fatigue"] },
+      { symptoms: ["Fatigue"], timezone: "UTC" },
+      { symptoms: Array.from({ length: 21 }, (_, i) => `S${i}`) },
+    ])
+      expect(
+        (
+          await request(
+            `/shared/${ownerId}/typical-symptoms`,
+            viewerCookie,
+            body,
+          )
+        ).status,
+      ).toBe(400);
+  });
   test("demoting back to viewer revokes write access", async () => {
     await request("/shares", ownerCookie, {
       email: viewerEmail,
@@ -387,6 +423,14 @@ describe("editor-role sharing", () => {
     expect(
       (await request(`/shared/${ownerId}/state`, viewerCookie)).status,
     ).toBe(200);
+    // A viewer can't change the typical symptoms either.
+    expect(
+      (
+        await request(`/shared/${ownerId}/typical-symptoms`, viewerCookie, {
+          symptoms: ["Anything"],
+        })
+      ).status,
+    ).toBe(403);
   });
 });
 

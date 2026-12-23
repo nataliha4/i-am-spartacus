@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import NoteLine from "./NoteLine";
+import { SymptomPicker } from "./TypicalSymptoms";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
 export default function AddEntryCard({ model }) {
   const {
     currentDate,
     styles,
     appSettings,
+    setAppSettings,
     addEntryType,
     setAddEntryType,
     formData,
@@ -210,21 +212,21 @@ export default function AddEntryCard({ model }) {
         <div>
           {addEntryType === "symptoms" && (
             <>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Symptom</label>
-                <input
-                  type="text"
-                  placeholder="e.g., Headache"
-                  value={formData.symptom}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      symptom: e.target.value,
-                    })
-                  }
-                  style={styles.input}
-                />
-              </div>
+              <SymptomPicker
+                symptoms={appSettings.typicalSymptoms || []}
+                value={formData.symptom}
+                onChange={(symptom) => setFormData({ ...formData, symptom })}
+                styles={styles}
+                onAddTypical={(symptom) =>
+                  setAppSettings({
+                    ...appSettings,
+                    typicalSymptoms: [
+                      ...(appSettings.typicalSymptoms || []),
+                      symptom,
+                    ],
+                  })
+                }
+              />
               <div style={styles.formGroup}>
                 <label style={styles.label}>Severity (1-5)</label>
                 <input

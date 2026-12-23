@@ -249,7 +249,7 @@ test("symptoms save, edit, and move dates without duplicating date in their data
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Symptom/ }).click();
-  await page.getByPlaceholder("e.g., Headache").fill("Symptom regression");
+  await page.getByLabel("Symptom", { exact: true }).fill("Symptom regression");
   await page.getByRole("button", { name: "Log Symptom" }).click();
   const timeline = page.locator("#day-timeline-card");
   await openTimeline(page);
@@ -2537,5 +2537,59 @@ test("a journal entry and a meal can span a time range, and until must be after 
   await page.getByLabel("Search").fill("nap");
   await expect(page.getByText("Took a nap", { exact: true })).toBeVisible();
   await expect(page.getByText("Oatmeal", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("typical symptoms are one-tap choices when logging a symptom", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const card = page.locator("#typical-symptoms-card");
+  await expect(
+    card.getByText("No typical symptoms yet", { exact: true }),
+  ).toBeVisible();
+  await card.getByText("🤒 Typical Symptoms", { exact: true }).click();
+  await card.getByLabel("New typical symptom").fill("Bloating");
+  await card.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(card.getByText("🤒 Bloating")).toBeVisible();
+
+  // The Symptom form offers it; one tap fills the name.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Symptom/ }).click();
+  const picker = page.getByRole("group", { name: "Typical symptoms" });
+  await picker.getByRole("button", { name: "Bloating", exact: true }).click();
+  await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
+  await openTimeline(page);
+  await expect(
+    page.locator("#day-timeline-card").getByText(/^Bloating — Level 3\/5/),
+  ).toBeVisible();
+
+  // Something else: free-form, and it can join the list.
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Symptom/ }).click();
+  await page
+    .getByRole("group", { name: "Typical symptoms" })
+    .getByRole("button", { name: "＋ Something else" })
+    .click();
+  await page.getByLabel("Symptom", { exact: true }).fill("Heartburn");
+  await page.getByRole("button", { name: "☆ Add to typical symptoms" }).click();
+  await expect(page.getByText("★ Added to typical symptoms")).toBeVisible();
+  await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
+  // The form closes once the entry is saved.
+  await expect(page.getByLabel("Symptom", { exact: true })).toHaveCount(0);
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "settings").data
+      .typicalSymptoms,
+  ).toEqual(["Bloating", "Heartburn"]);
+  expect(
+    snapshot.rows
+      .filter((row: { category: string }) => row.category === "symptoms")
+      .map((row: { data: { symptom: string } }) => row.data.symptom)
+      .sort(),
+  ).toEqual(["Bloating", "Heartburn"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

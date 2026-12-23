@@ -42,6 +42,15 @@ const optionalTime = z
   .union([timeSchema, z.literal(""), z.literal("No time set")])
   .optional();
 const positive = z.coerce.number().positive().max(1000);
+/** A person's typical symptoms: short, distinct names, at most twenty. */
+export const typicalSymptomsSchema = z
+  .array(z.string().trim().min(1).max(60))
+  .max(20)
+  .refine(
+    (names) =>
+      new Set(names.map((name) => name.toLowerCase())).size === names.length,
+    "Each typical symptom can only be listed once",
+  );
 export const settingsSchema = z
   .object({
     targetWeight: z.union([positive, z.literal("")]),
@@ -55,6 +64,9 @@ export const settingsSchema = z
     hideWeightCard: z.boolean().optional(),
     hideVitalsCard: z.boolean().optional(),
     hideSleepCard: z.boolean().optional(),
+    // Symptoms the person watches regularly, offered as one-tap choices
+    // when logging a symptom. Absent until a list is first saved.
+    typicalSymptoms: typicalSymptomsSchema.optional(),
     // Piped so the length check short-circuits: chaining .refine() after
     // .max() still runs the refinement, and resolving a multi-megabyte zone
     // name costs hundreds of milliseconds of blocking CPU. Longest real IANA

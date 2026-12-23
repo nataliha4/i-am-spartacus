@@ -1588,3 +1588,53 @@ test("an editor logs a journal entry with an until time on the owner's Timeline"
 
   await editorContext.close();
 });
+
+test("an editor keeps the owner's typical symptoms and picks one when logging", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(page.getByText(editorEmail, { exact: true })).toBeVisible();
+
+  const hash = createHash("sha256").update("typical").digest();
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: { "x-forwarded-for": `198.18.${hash[0]}.${hash[1]}` },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+  await editorPage.getByRole("button", { name: "🎯 Plan" }).click();
+  const list = editorPage.locator("#shared-typical-symptoms");
+  await list.getByLabel("New typical symptom").fill("Fatigue");
+  await list.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(list.getByText("🤒 Fatigue")).toBeVisible();
+
+  await editorPage.getByRole("button", { name: "🧾 Timeline" }).click();
+  await openAddEntry(editorPage);
+  await editorPage.getByRole("button", { name: "🤒 Symptom" }).click();
+  await editorPage
+    .getByRole("group", { name: "Typical symptoms" })
+    .getByRole("button", { name: "Fatigue", exact: true })
+    .click();
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText(/Fatigue — Level 3\/5/)).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "settings").data
+      .typicalSymptoms,
+  ).toEqual(["Fatigue"]);
+  await editorContext.close();
+});

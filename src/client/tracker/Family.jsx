@@ -23,6 +23,7 @@ import NoteLine from "./NoteLine";
 import SharedStats from "./SharedStats";
 import SharedPlan from "./SharedPlan";
 import ScreenshotImport from "./ScreenshotImport";
+import { SymptomPicker } from "./TypicalSymptoms";
 
 const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
 
@@ -398,6 +399,8 @@ function EntryForm({
   busy,
   weightUnit,
   targetWeight,
+  typicalSymptoms = [],
+  onAddTypical,
   onCancel,
   onSubmit,
   onDelete,
@@ -582,6 +585,15 @@ function EntryForm({
             </div>
           </div>
         </>
+      ) : category === "symptoms" ? (
+        <SymptomPicker
+          symptoms={typicalSymptoms}
+          value={main}
+          onChange={setMain}
+          styles={styles}
+          inputStyle={styles.editInput}
+          onAddTypical={onAddTypical}
+        />
       ) : (
         <div style={styles.formGroup}>
           <label style={styles.label}>
@@ -878,6 +890,27 @@ function SharedTimeline({
     if (diff === 1) return "Tomorrow";
     return diff < 0 ? `${Math.abs(diff)} days ago` : `${diff} days from now`;
   })();
+
+  // The owner's typical symptoms; editors keep the list up to date.
+  async function saveTypicalSymptoms(symptoms) {
+    setActionError("");
+    try {
+      await api(
+        `/shared/${owner.userId}/typical-symptoms`,
+        { symptoms },
+        crypto.randomUUID(),
+      );
+      await refetch();
+      return true;
+    } catch (error) {
+      setActionError(
+        error instanceof ApiError ? error.message : "Unable to save",
+      );
+      return false;
+    }
+  }
+  const addTypicalSymptom = (name) =>
+    saveTypicalSymptoms([...(state?.appSettings.typicalSymptoms || []), name]);
 
   async function saveEntry(
     category,
@@ -1498,6 +1531,8 @@ function SharedTimeline({
                   busy={busy}
                   weightUnit={weightUnit}
                   targetWeight={state.appSettings.targetWeight}
+                  typicalSymptoms={state.appSettings.typicalSymptoms || []}
+                  onAddTypical={isEditor ? addTypicalSymptom : undefined}
                   addedBy={item.addedByEmail}
                   onCancel={onDone}
                   onSubmit={async (data, newDate) => {
@@ -1532,6 +1567,7 @@ function SharedTimeline({
               markUpcomingSkipped={markUpcomingSkipped}
               clearPlanMark={clearPlanMark}
               movePlanItem={movePlanItem}
+              saveTypicalSymptoms={saveTypicalSymptoms}
             />
           )}
 
@@ -1554,6 +1590,10 @@ function SharedTimeline({
                         busy={busy}
                         weightUnit={weightUnit}
                         targetWeight={state.appSettings.targetWeight}
+                        typicalSymptoms={
+                          state.appSettings.typicalSymptoms || []
+                        }
+                        onAddTypical={isEditor ? addTypicalSymptom : undefined}
                         addedBy={item.addedByEmail}
                         onCancel={() => setEditingId(null)}
                         onSubmit={(data, entryDate) =>
@@ -1682,6 +1722,8 @@ function SharedTimeline({
                       busy={busy}
                       weightUnit={weightUnit}
                       targetWeight={state.appSettings.targetWeight}
+                      typicalSymptoms={state.appSettings.typicalSymptoms || []}
+                      onAddTypical={isEditor ? addTypicalSymptom : undefined}
                       onCancel={() => setAdding(null)}
                       onSubmit={(data, entryDate) =>
                         saveEntry(adding, data, null, entryDate)
@@ -1731,6 +1773,12 @@ function SharedTimeline({
                           busy={false}
                           weightUnit={weightUnit}
                           targetWeight={state.appSettings.targetWeight}
+                          typicalSymptoms={
+                            state.appSettings.typicalSymptoms || []
+                          }
+                          onAddTypical={
+                            isEditor ? addTypicalSymptom : undefined
+                          }
                           onCancel={onCancel}
                           onSubmit={onSubmit}
                         />

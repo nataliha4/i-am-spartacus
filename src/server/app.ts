@@ -26,6 +26,7 @@ import {
   formatIssues,
   settingsSchema,
   shareRoles,
+  typicalSymptomsSchema,
   validateRow,
 } from "../shared/model";
 import { prepareImport } from "../shared/import";
@@ -386,6 +387,54 @@ export function createApp(
     } finally {
       release();
     }
+  });
+  // An editor can keep the owner's list of typical symptoms up to date: only
+  // that one field of the owner's settings, never the rest of them.
+  app.post("/api/v1/shared/:ownerUserId/typical-symptoms", async (c) => {
+    const ownerUserId = c.req.param("ownerUserId");
+    const viewerUserId = c.get("userId");
+    await requireEditorShare(database, ownerUserId, viewerUserId);
+    const { symptoms } = z
+      .object({ symptoms: typicalSymptomsSchema })
+      .strict()
+      .parse(await c.req.json());
+    const key = z.uuid().parse(c.req.header("idempotency-key"));
+    const { rows } = await writeOnce(
+      database,
+      ownerUserId,
+      key,
+      { route: "shared-typical-symptoms", viewerUserId, symptoms },
+      async (sql) => {
+        const [current] =
+          await sql`SELECT id, data, revision FROM tracking_settings WHERE user_id=${ownerUserId}`;
+        const row = current
+          ? {
+              id: String(current.id),
+              kind: "settings" as const,
+              date: null,
+              category: null,
+              revision: Number(current.revision),
+              data: { ...current.data, typicalSymptoms: symptoms },
+            }
+          : {
+              id: crypto.randomUUID(),
+              kind: "settings" as const,
+              date: null,
+              category: null,
+              revision: 0,
+              data: { ...defaults, typicalSymptoms: symptoms },
+            };
+        await applyOperations(
+          sql,
+          ownerUserId,
+          [{ action: "put", row }],
+          viewerUserId,
+        );
+      },
+    );
+    return c.json({
+      rows: rows.filter((row) => SHARED_KINDS.includes(row.kind)),
+    });
   });
   app.post("/api/v1/shared/:ownerUserId/commit", async (c) => {
     const ownerUserId = c.req.param("ownerUserId");

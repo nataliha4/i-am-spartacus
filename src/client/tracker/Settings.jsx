@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { AccountTools } from "../AccountTools";
+import {
+  TypicalSymptomsEditor,
+  typicalSymptomsSummary,
+} from "./TypicalSymptoms";
 import { toKg, weightInputValue, formatWeight } from "../../shared/units";
 
 /**
@@ -477,6 +481,21 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           </label>
         </div>
       </FoldCard>
+      <FoldCard
+        id="typical-symptoms-card"
+        styles={styles}
+        title="🤒 Typical Symptoms"
+        summary={typicalSymptomsSummary(savedSettings.typicalSymptoms)}
+      >
+        <TypicalSymptomsEditor
+          symptoms={savedSettings.typicalSymptoms || []}
+          styles={styles}
+          onSave={(typicalSymptoms) =>
+            persistSettings({ ...savedSettings, typicalSymptoms })
+          }
+        />
+      </FoldCard>
+
       <FoldCard
         id="recurring-pills-card"
         styles={styles}

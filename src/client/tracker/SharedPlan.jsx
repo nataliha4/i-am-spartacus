@@ -8,6 +8,7 @@ import {
   planForDay,
 } from "../../shared/checklist";
 import MoveTime, { movedNote } from "./MoveTime";
+import { TypicalSymptomsEditor } from "./TypicalSymptoms";
 
 const dayNames = [
   "Sunday",
@@ -874,6 +875,7 @@ export default function SharedPlan({
   markUpcomingSkipped,
   clearPlanMark,
   movePlanItem,
+  saveTypicalSymptoms,
 }) {
   const isEditor = owner.role === "editor";
   return (
@@ -918,6 +920,14 @@ export default function SharedPlan({
         formatTime12h={formatTime12h}
         onChanged={onChanged}
       />
+      <div id="shared-typical-symptoms" style={styles.card}>
+        <div style={styles.cardTitle}>🤒 Typical Symptoms</div>
+        <TypicalSymptomsEditor
+          symptoms={state.appSettings.typicalSymptoms || []}
+          styles={styles}
+          onSave={isEditor ? saveTypicalSymptoms : undefined}
+        />
+      </div>
       <ScheduleSection
         ownerUserId={owner.userId}
         isEditor={isEditor}
