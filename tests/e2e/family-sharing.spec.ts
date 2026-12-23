@@ -20,6 +20,11 @@ async function openSettingsCards(page: Page) {
 
 // The Day Timeline starts folded; open it (when it isn't) before using it.
 async function openTimeline(page: Page) {
+  // Let any save in flight finish first (the app disables its form while
+  // saving), so a just-logged entry is on the card before it's opened.
+  await expect(page.locator("fieldset.tracker-fieldset")).toBeEnabled({
+    timeout: 15000,
+  });
   const card = page.locator("#day-timeline-card");
   await expect(card).toBeVisible();
   const folded = card.getByText("▼", { exact: true });
