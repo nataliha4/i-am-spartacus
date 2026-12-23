@@ -513,3 +513,12 @@ see the ongoing conversation for what's actively being worked on.
     and every visit (form buttons and the Typical Symptoms lists); the
     selected one gets a stronger border and a ✓. "Something else" is now a
     round ＋ button (still announced as "Something else").
+
+61. **📷 From a photo on one's own account (food only).** Add Entry on the
+    Dashboard offers "From a photo": pick or snap up to 5 pictures of a
+    meal and Claude names the dishes and main visible ingredients as Food
+    entries to review, edit and add (no calories or portions). The time
+    defaults to now, with a note to change it if eaten earlier. Uses
+    POST /api/v1/screenshot with a food-only prompt; Dad's screenshot
+    import is unchanged (its food guidance now covers plate photos too).
+    The privacy page mentions photos from one's own account.

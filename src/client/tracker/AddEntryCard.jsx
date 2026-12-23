@@ -1,13 +1,83 @@
 import { useEffect, useState } from "react";
 import NoteLine from "./NoteLine";
 import { SymptomPicker } from "./TypicalSymptoms";
+import ScreenshotImport from "./ScreenshotImport";
+import { api } from "../api";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
+/** Fixing a meal read from a photo before it's added: name, time, notes. */
+function PhotoFoodEditor({ item, styles, onSubmit, onCancel }) {
+  const [note, setNote] = useState(String(item.data.note || ""));
+  const [time, setTime] = useState(String(item.data.time || ""));
+  const [notes, setNotes] = useState(String(item.data.notes || ""));
+  return (
+    <div style={{ marginBottom: "0.75rem" }}>
+      <label style={styles.label} htmlFor="photo-food-note">
+        What did you eat?
+      </label>
+      <textarea
+        id="photo-food-note"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        style={styles.textarea}
+      />
+      <label style={styles.label} htmlFor="photo-food-time">
+        Time
+      </label>
+      <input
+        id="photo-food-time"
+        type="time"
+        value={time}
+        onChange={(e) => setTime(e.target.value)}
+        style={styles.input}
+      />
+      <label style={styles.label} htmlFor="photo-food-notes">
+        Notes (optional)
+      </label>
+      <textarea
+        id="photo-food-notes"
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        style={styles.textarea}
+      />
+      <div style={{ display: "flex", gap: "0.5rem" }}>
+        <button
+          type="button"
+          disabled={!note.trim()}
+          onClick={() =>
+            onSubmit(
+              {
+                ...item.data,
+                note: note.trim(),
+                time,
+                ...(notes.trim() ? { notes: notes.trim() } : { notes: "" }),
+              },
+              item.date,
+            )
+          }
+          style={styles.saveButton}
+        >
+          Save
+        </button>
+        <button type="button" onClick={onCancel} style={styles.cancelButton}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function AddEntryCard({ model }) {
   const {
     currentDate,
     styles,
     appSettings,
     setAppSettings,
+    refresh,
+    entries,
+    recurringSupps,
+    recurringGym,
+    recurringMeals,
+    formatTime12h,
     addEntryType,
     setAddEntryType,
     formData,
@@ -26,6 +96,21 @@ export default function AddEntryCard({ model }) {
   // entry is saved or cancelled, it folds back to keep the Dashboard short.
   const [open, setOpen] = useState(false);
   const [untilError, setUntilError] = useState("");
+  // 📷 From a photo: only offered when the server can read pictures.
+  const [photoImport, setPhotoImport] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    api("/features")
+      .then((features) => {
+        if (!cancelled) setPhotoImport(Boolean(features.screenshotImport));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => {
     setUntilError("");
   }, [addEntryType]);
@@ -109,8 +194,58 @@ export default function AddEntryCard({ model }) {
           </span>
         </div>
       )}
+      {open && !addEntryType && importNotice && !importing && (
+        <div
+          role="status"
+          style={{
+            backgroundColor: "#eafaf1",
+            border: "1px solid #27ae60",
+            borderRadius: "8px",
+            padding: "0.6rem 0.9rem",
+            fontSize: "14px",
+            color: "#1e7e4f",
+            marginBottom: "0.75rem",
+          }}
+        >
+          {importNotice}
+        </div>
+      )}
+      {open && !addEntryType && photoImport && (
+        <ScreenshotImport
+          mode="food"
+          state={{
+            entries,
+            recurringSupps,
+            recurringGym,
+            recurringMeals,
+            appSettings,
+          }}
+          styles={styles}
+          viewedDate={currentDate}
+          today={getTodayDateKey()}
+          weightUnit={weightUnit}
+          formatTime12h={formatTime12h}
+          parseLocalDate={parseLocalDate}
+          onActiveChange={setImporting}
+          onSaved={async (count) => {
+            await refresh();
+            setImportNotice(
+              `Added ${count} ${count === 1 ? "meal" : "meals"} from the photo.`,
+            );
+          }}
+          renderEditor={(item, onSubmit, onCancel) => (
+            <PhotoFoodEditor
+              item={item}
+              styles={styles}
+              onSubmit={onSubmit}
+              onCancel={onCancel}
+            />
+          )}
+        />
+      )}
       {!addEntryType ? (
-        open && (
+        open &&
+        !importing && (
           <div
             style={{
               display: "flex",

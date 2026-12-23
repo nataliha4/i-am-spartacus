@@ -31,10 +31,11 @@ export async function policyPage(path: string) {
           browser-only tracker remain under your control.
         </p>
         <p>
-          If you use "From a screenshot" on a Timeline shared with you, the
-          picture you choose is sent to Anthropic's Claude API to read the
-          readings in it. Spartacus does not store the picture; only the
-          readings you review and add are saved.
+          If you use "From a photo" on your own Timeline, or "From a screenshot"
+          on a Timeline shared with you, the picture you choose is sent to
+          Anthropic's Claude API to read the food or readings in it. Spartacus
+          does not store the picture; only the entries you review and add are
+          saved.
         </p>
         <h2>Access and retention</h2>
         <p>

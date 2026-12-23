@@ -2593,3 +2593,54 @@ test("typical symptoms are one-tap choices when logging a symptom", async ({
   ).toEqual(["Bloating", "Heartburn"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
+
+test("a photo of a meal becomes a Food entry after review", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  // A 1×1 PNG stands in for the meal photo; the test server answers with a
+  // canned food reading instead of calling the model.
+  await page.getByLabel("Pick food photos").setInputFiles({
+    name: "lunch.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const sent = page.waitForRequest((request) =>
+    request.url().endsWith("/api/v1/screenshot"),
+  );
+  await page.getByRole("button", { name: "Read 1 photo", exact: true }).click();
+  expect((await sent).postDataJSON().images).toHaveLength(1);
+  const review = page.locator("#screenshot-review");
+  await expect(review.getByText("Found 1 meal")).toBeVisible();
+  await expect(
+    review.getByText("Time set to now; tap Edit if you ate earlier."),
+  ).toBeVisible();
+  await review
+    .getByRole("button", { name: "Add 1 entry", exact: true })
+    .click();
+  await expect(page.getByText("Added 1 meal from the photo.")).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const food = snapshot.rows.filter(
+    (row: { category: string }) => row.category === "food",
+  );
+  expect(food).toEqual([
+    expect.objectContaining({
+      data: expect.objectContaining({
+        note: "Grilled salmon, rice, broccoli",
+        time: expect.stringMatching(/^\d{2}:\d{2}$/),
+      }),
+    }),
+  ]);
+  await openTimeline(page);
+  await expect(
+    page
+      .locator("#day-timeline-card")
+      .getByText("Grilled salmon, rice, broccoli", { exact: true }),
+  ).toBeVisible();
+});

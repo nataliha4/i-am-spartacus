@@ -218,8 +218,23 @@ export function toReadings(output: ModelOutput): ScreenshotReading[] {
 }
 
 export type ReadScreenshot = (
-  request: ScreenshotRequest,
+  request: ScreenshotRequest & {
+    // One's own account reads food only: a photo of a meal, for now.
+    foodOnly?: boolean;
+  },
 ) => Promise<ScreenshotReading[]>;
+
+const foodInstructions = (today: string, viewedDate: string) =>
+  `You read what someone ate from a photo of their food or a screenshot that mentions a meal, for their personal food log.
+
+List each meal or snack shown, one per item, all in the category food:
+- text: the dishes and the main ingredients you can see, in plain words, comma-separated and short (for example "Grilled salmon, rice, broccoli, lemon"). Name what is clearly there; don't list seasonings or guess hidden ingredients.
+- notes: anything you're unsure about (for example "sauce looks creamy"), otherwise null.
+- Never estimate calories, weights or portion sizes.
+
+Dates and times: today is ${today}; the person is looking at ${viewedDate}. Use a date and time only when the picture states them (time as 24-hour HH:MM, timeFrom = "reading" or "message_sent"); otherwise date = null, time = null and timeFrom = "none". until: when a stated meal had an end time, else null.
+
+If there is no food or meal in the picture, return an empty list.`;
 
 const instructions = (today: string, viewedDate: string) =>
   `You read health and daily-log readings out of a screenshot for a family health tracker. The screenshot is usually a chat message from a relative, a blood-pressure monitor's display, a sleep app or a scale.
@@ -230,7 +245,7 @@ List every reading the screenshot states, one per item, in these categories:
 - weight: the number and its unit (kg or lb).
 - supplements: a pill, medicine or supplement that was taken; text = its name as written.
 - symptoms: a symptom or how the person felt; text = the symptom, level = severity 1-5 when it can be judged.
-- food: a meal or snack eaten; text = what was eaten.
+- food: a meal or snack eaten, including a photo of a plate of food; text = the dishes and main visible ingredients, short and comma-separated. Never estimate calories or portions.
 - gym: physical activity or exercise; text = the activity.
 - medical: a doctor, clinic or therapy visit; text = the visit.
 - journal: anything else worth noting that isn't one of the above, such as a nap, a phone call or how the day went; text = a short description in the writer's words.
@@ -248,7 +263,7 @@ Only report what the screenshot actually says. Never invent or estimate a value;
 /** Reads a screenshot with Claude. Errors become user-facing AppErrors. */
 export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
   const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 });
-  return async ({ images, today, viewedDate }) => {
+  return async ({ images, today, viewedDate, foodOnly }) => {
     let response;
     try {
       response = await client.beta.messages.parse({
@@ -259,7 +274,7 @@ export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { format: betaZodOutputFormat(modelOutputSchema) },
-        system: instructions(today, viewedDate),
+        system: (foodOnly ? foodInstructions : instructions)(today, viewedDate),
         messages: [
           {
             role: "user",
@@ -327,7 +342,10 @@ export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
         "SCREENSHOT_UNREADABLE",
         "Couldn't find readings in that screenshot.",
       );
-    return toReadings(response.parsed_output);
+    const readings = toReadings(response.parsed_output);
+    return foodOnly
+      ? readings.filter((reading) => reading.category === "food")
+      : readings;
   };
 }
 
@@ -335,83 +353,109 @@ export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
  * Canned readings for browser tests, so CI never calls the real model. Only
  * ever enabled with NODE_ENV=test (see screenshotReaderFromEnv).
  */
-export const fakeScreenshotReader: ReadScreenshot = async ({ viewedDate }) =>
-  toReadings({
-    readings: [
-      {
-        category: "vitals",
-        date: viewedDate,
-        time: "07:30",
-        until: null,
-        timeFrom: "reading",
-        text: null,
-        level: null,
-        weight: null,
-        weightUnit: null,
-        systolic: 134,
-        diastolic: 81,
-        pulse: 74,
-        totalSleepMinutes: null,
-        deepSleepMinutes: null,
-        remSleepMinutes: null,
-        notes: null,
-      },
-      {
-        category: "sleep",
-        date: viewedDate,
-        time: "07:41",
-        until: null,
-        timeFrom: "message_sent",
-        text: null,
-        level: null,
-        weight: null,
-        weightUnit: null,
-        systolic: null,
-        diastolic: null,
-        pulse: null,
-        totalSleepMinutes: 450,
-        deepSleepMinutes: 30,
-        remSleepMinutes: 108,
-        notes: null,
-      },
-      {
-        category: "supplements",
-        date: viewedDate,
-        time: "08:00",
-        until: null,
-        timeFrom: "reading",
-        text: "levadopa",
-        level: null,
-        weight: null,
-        weightUnit: null,
-        systolic: null,
-        diastolic: null,
-        pulse: null,
-        totalSleepMinutes: null,
-        deepSleepMinutes: null,
-        remSleepMinutes: null,
-        notes: null,
-      },
-      {
-        category: "weight",
-        date: null,
-        time: null,
-        until: null,
-        timeFrom: "none",
-        text: null,
-        level: null,
-        weight: 181.7,
-        weightUnit: "lb",
-        systolic: null,
-        diastolic: null,
-        pulse: null,
-        totalSleepMinutes: null,
-        deepSleepMinutes: null,
-        remSleepMinutes: null,
-        notes: null,
-      },
-    ],
-  });
+export const fakeScreenshotReader: ReadScreenshot = async ({
+  viewedDate,
+  foodOnly,
+}) =>
+  foodOnly
+    ? toReadings({
+        readings: [
+          {
+            category: "food",
+            date: null,
+            time: null,
+            until: null,
+            timeFrom: "none",
+            text: "Grilled salmon, rice, broccoli",
+            level: null,
+            weight: null,
+            weightUnit: null,
+            systolic: null,
+            diastolic: null,
+            pulse: null,
+            totalSleepMinutes: null,
+            deepSleepMinutes: null,
+            remSleepMinutes: null,
+            notes: null,
+          },
+        ],
+      })
+    : toReadings({
+        readings: [
+          {
+            category: "vitals",
+            date: viewedDate,
+            time: "07:30",
+            until: null,
+            timeFrom: "reading",
+            text: null,
+            level: null,
+            weight: null,
+            weightUnit: null,
+            systolic: 134,
+            diastolic: 81,
+            pulse: 74,
+            totalSleepMinutes: null,
+            deepSleepMinutes: null,
+            remSleepMinutes: null,
+            notes: null,
+          },
+          {
+            category: "sleep",
+            date: viewedDate,
+            time: "07:41",
+            until: null,
+            timeFrom: "message_sent",
+            text: null,
+            level: null,
+            weight: null,
+            weightUnit: null,
+            systolic: null,
+            diastolic: null,
+            pulse: null,
+            totalSleepMinutes: 450,
+            deepSleepMinutes: 30,
+            remSleepMinutes: 108,
+            notes: null,
+          },
+          {
+            category: "supplements",
+            date: viewedDate,
+            time: "08:00",
+            until: null,
+            timeFrom: "reading",
+            text: "levadopa",
+            level: null,
+            weight: null,
+            weightUnit: null,
+            systolic: null,
+            diastolic: null,
+            pulse: null,
+            totalSleepMinutes: null,
+            deepSleepMinutes: null,
+            remSleepMinutes: null,
+            notes: null,
+          },
+          {
+            category: "weight",
+            date: null,
+            time: null,
+            until: null,
+            timeFrom: "none",
+            text: null,
+            level: null,
+            weight: 181.7,
+            weightUnit: "lb",
+            systolic: null,
+            diastolic: null,
+            pulse: null,
+            totalSleepMinutes: null,
+            deepSleepMinutes: null,
+            remSleepMinutes: null,
+            notes: null,
+          },
+        ],
+      });
 
 export function screenshotReaderFromEnv(
   env = process.env,

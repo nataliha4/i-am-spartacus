@@ -354,6 +354,39 @@ export function createApp(
   // them through the shared-commit route below.
   const screenshotReads = new ConcurrencyGate(4, 1);
   const screenshotBudget = new MemoryLimiter();
+  // Reads the food in a photo for one's own account (food only, for now).
+  // Nothing is saved: the person reviews and adds through /commit.
+  app.post("/api/v1/screenshot", async (c) => {
+    if (!readScreenshot)
+      throw new AppError(
+        503,
+        "NOT_CONFIGURED",
+        "Reading photos isn't set up on this server.",
+      );
+    const userId = c.get("userId");
+    const request = screenshotRequestSchema.parse(await c.req.json());
+    const retry = screenshotBudget.consume(
+      `screenshot:${userId}`,
+      30,
+      60 * 60 * 1000,
+    );
+    if (retry) {
+      c.header("Retry-After", String(retry));
+      throw new AppError(
+        429,
+        "RATE_LIMITED",
+        "That's a lot of photos for one hour. Please try again later.",
+      );
+    }
+    const release = screenshotReads.acquire(userId);
+    try {
+      return c.json({
+        readings: await readScreenshot({ ...request, foodOnly: true }),
+      });
+    } finally {
+      release();
+    }
+  });
   app.post("/api/v1/shared/:ownerUserId/screenshot", async (c) => {
     if (!readScreenshot)
       throw new AppError(

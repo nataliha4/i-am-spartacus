@@ -500,6 +500,41 @@ describe("reading a screenshot for a shared Timeline", () => {
       ),
     ).toBe(false);
   });
+  test("one's own photo is read for food only, and nothing is saved", async () => {
+    const res = await request(
+      "/screenshot",
+      ownerCookie,
+      {
+        images: [{ image: screenshot.image, mediaType: "image/png" }],
+        today: screenshot.today,
+        viewedDate: screenshot.today,
+      },
+      crypto.randomUUID(),
+      readerApp,
+    );
+    expect(res.status).toBe(200);
+    const { readings } = (await res.json()) as {
+      readings: { category: string; data: Record<string, unknown> }[];
+    };
+    expect(readings).toEqual([
+      expect.objectContaining({
+        category: "food",
+        data: expect.objectContaining({
+          note: "Grilled salmon, rice, broccoli",
+        }),
+      }),
+    ]);
+    // Without a reader on the server, the route says so.
+    expect(
+      (
+        await request("/screenshot", ownerCookie, {
+          images: [{ image: screenshot.image, mediaType: "image/png" }],
+          today: screenshot.today,
+          viewedDate: screenshot.today,
+        })
+      ).status,
+    ).toBe(503);
+  });
   test("a malformed request is rejected before anything is read", async () => {
     expect(
       (await read(viewerCookie, { ...screenshot, mediaType: "image/tiff" }))

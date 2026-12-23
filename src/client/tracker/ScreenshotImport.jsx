@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
+import { localTime } from "../../shared/model";
 import { historyItems, timeRangeLabel } from "../../shared/selectors";
 import {
   addOperations,
@@ -34,6 +35,9 @@ const tileStyle = {
  */
 export default function ScreenshotImport({
   owner,
+  // "food": one's own account, reading only the food in a photo; otherwise
+  // every kind of reading, for someone's shared Timeline.
+  mode = "readings",
   state,
   rows = [],
   styles,
@@ -46,6 +50,12 @@ export default function ScreenshotImport({
   onActiveChange,
   onSaved,
 }) {
+  const foodOnly = mode === "food";
+  const word = foodOnly ? "photo" : "screenshot";
+  const readPath = foodOnly
+    ? "/screenshot"
+    : `/shared/${owner.userId}/screenshot`;
+  const commitPath = foodOnly ? "/commit" : `/shared/${owner.userId}/commit`;
   // idle → picked → reading → review; an error shows on whichever step it
   // happened. Several screenshots (up to five) are read together, so parts of
   // one reading (say total, deep and REM sleep) become a single entry.
@@ -75,12 +85,12 @@ export default function ScreenshotImport({
     if (input.current) input.current.value = "";
     if (files.length === 0) return;
     if (files.some((file) => !file.type.startsWith("image/"))) {
-      setError("That isn't a picture. Pick a screenshot instead.");
+      setError(`That isn't a picture. Pick a ${word} instead.`);
       return;
     }
     const room = MAX_SCREENSHOTS - picked.length;
     if (files.length > room) {
-      setError(`Up to ${MAX_SCREENSHOTS} screenshots at a time.`);
+      setError(`Up to ${MAX_SCREENSHOTS} ${word}s at a time.`);
       if (room <= 0) return;
     } else setError("");
     try {
@@ -119,7 +129,7 @@ export default function ScreenshotImport({
           })),
         );
       const { readings } = await api(
-        `/shared/${owner.userId}/screenshot`,
+        readPath,
         {
           images: shots.map(({ image, mediaType }) => ({ image, mediaType })),
           today,
@@ -127,14 +137,32 @@ export default function ScreenshotImport({
         },
         crypto.randomUUID(),
       );
-      setItems(reviewItems(readings, state, viewedDate));
+      // A meal photo rarely says when it was eaten: default to now.
+      const now = localTime(Date.now(), state.appSettings.timezone);
+      setItems(
+        reviewItems(
+          foodOnly
+            ? readings.map((reading) =>
+                reading.data.time
+                  ? reading
+                  : {
+                      ...reading,
+                      timeFrom: "added",
+                      data: { ...reading.data, time: now },
+                    },
+              )
+            : readings,
+          state,
+          viewedDate,
+        ),
+      );
       setPhase("review");
     } catch (caught) {
       setPhase("picked");
       setError(
         caught instanceof ApiError && caught.status !== 0
           ? caught.message
-          : "Couldn't read that screenshot. Check your connection and try again.",
+          : `Couldn't read that ${word}. Check your connection and try again.`,
       );
     }
   }
@@ -173,11 +201,7 @@ export default function ScreenshotImport({
     setBusy(true);
     setError("");
     try {
-      await api(
-        `/shared/${owner.userId}/commit`,
-        { operations },
-        crypto.randomUUID(),
-      );
+      await api(commitPath, { operations }, crypto.randomUUID());
       const count = items.filter((item) => item.checked).length;
       reset();
       await onSaved(count);
@@ -204,7 +228,7 @@ export default function ScreenshotImport({
             type="file"
             accept="image/*"
             multiple
-            aria-label="Pick screenshots"
+            aria-label={foodOnly ? "Pick food photos" : "Pick screenshots"}
             style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
             onChange={(event) => void pick(event.target.files)}
           />
@@ -213,11 +237,12 @@ export default function ScreenshotImport({
           </span>
           <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: "16px", fontWeight: 700 }}>
-              From a screenshot
+              {foodOnly ? "From a photo" : "From a screenshot"}
             </span>
             <span style={{ fontSize: "13px", color: "#5a4a86" }}>
-              Pick or paste up to {MAX_SCREENSHOTS}. You check every reading
-              before it's added.
+              {foodOnly
+                ? "Snap or pick a photo of your meal. You check it before it's added."
+                : `Pick or paste up to ${MAX_SCREENSHOTS}. You check every reading before it's added.`}
             </span>
           </span>
         </label>
@@ -269,8 +294,8 @@ export default function ScreenshotImport({
             marginBottom: "0.6rem",
           }}
         >
-          📷 {picked.length} screenshot{picked.length === 1 ? "" : "s"} to read
-          together
+          📷 {picked.length} {word}
+          {picked.length === 1 ? "" : "s"} to read together
         </div>
         <div
           style={{
@@ -297,7 +322,7 @@ export default function ScreenshotImport({
               />
               <button
                 type="button"
-                aria-label={`Remove screenshot ${index + 1}`}
+                aria-label={`Remove ${word} ${index + 1}`}
                 onClick={() => remove(shot.id)}
                 style={{
                   position: "absolute",
@@ -342,7 +367,7 @@ export default function ScreenshotImport({
                 type="file"
                 accept="image/*"
                 multiple
-                aria-label="Add another screenshot"
+                aria-label={`Add another ${word}`}
                 style={{
                   position: "absolute",
                   width: 1,
@@ -367,7 +392,8 @@ export default function ScreenshotImport({
             onClick={() => void read()}
             style={styles.saveButton}
           >
-            Read {picked.length} screenshot{picked.length === 1 ? "" : "s"}
+            Read {picked.length} {word}
+            {picked.length === 1 ? "" : "s"}
           </button>
           <button type="button" onClick={reset} style={styles.cancelButton}>
             Cancel
@@ -393,8 +419,8 @@ export default function ScreenshotImport({
         {thumbnails(56, "Screenshot being read")}
         <span style={{ fontSize: "15px", fontWeight: 600 }}>
           {picked.length === 1
-            ? "Reading the screenshot…"
-            : `Reading ${picked.length} screenshots…`}
+            ? `Reading the ${word}…`
+            : `Reading ${picked.length} ${word}s…`}
         </span>
       </div>
     );
@@ -418,12 +444,18 @@ export default function ScreenshotImport({
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           <span style={{ fontSize: "16px", fontWeight: 700 }}>
             {items.length === 0
-              ? "No readings found"
-              : `Found ${items.length} reading${items.length === 1 ? "" : "s"}`}
+              ? foodOnly
+                ? "No food found"
+                : "No readings found"
+              : foodOnly
+                ? `Found ${items.length} meal${items.length === 1 ? "" : "s"}`
+                : `Found ${items.length} reading${items.length === 1 ? "" : "s"}`}
           </span>
           <span style={{ fontSize: "13px", color: "#555", lineHeight: 1.45 }}>
             {items.length === 0
-              ? "Nothing in this screenshot looked like a reading. You can add entries by hand below."
+              ? foodOnly
+                ? "No food showed up in this photo. You can add it by hand below."
+                : "Nothing in this screenshot looked like a reading. You can add entries by hand below."
               : "Check them before they're added. Untick anything you don't want, or tap Edit to fix it."}
           </span>
         </div>
@@ -443,10 +475,10 @@ export default function ScreenshotImport({
             kind: "warn",
             text: "Already logged on that day, so it's unticked.",
           });
-        if (!item.dateFromScreenshot)
+        if (!item.dateFromScreenshot && !foodOnly)
           notes.push({
             kind: "info",
-            text: `No date in the screenshot: set to ${dayLabel(item.date)}, the day you're viewing.`,
+            text: `No date in the ${word}: set to ${dayLabel(item.date)}, the day you're viewing.`,
           });
         if (item.timeFrom === "message_sent" && item.data.time)
           notes.push({
@@ -454,7 +486,12 @@ export default function ScreenshotImport({
             text: "Time is when the message was sent.",
           });
         if (item.timeFrom === "none" && !item.data.time)
-          notes.push({ kind: "info", text: "No time in the screenshot." });
+          notes.push({ kind: "info", text: `No time in the ${word}.` });
+        if (item.timeFrom === "added")
+          notes.push({
+            kind: "info",
+            text: "Time set to now; tap Edit if you ate earlier.",
+          });
         if (plan && item.checked)
           notes.push({
             kind: "plan",
@@ -626,8 +663,8 @@ export default function ScreenshotImport({
         </button>
       </div>
       <p style={{ fontSize: "12px", color: "#666", lineHeight: 1.45 }}>
-        The screenshot is read by Claude (Anthropic) and isn't kept by
-        Spartacus. Only the readings you add are saved.
+        The {word} is read by Claude (Anthropic) and isn't kept by Spartacus.
+        Only the entries you add are saved.
       </p>
     </div>
   );

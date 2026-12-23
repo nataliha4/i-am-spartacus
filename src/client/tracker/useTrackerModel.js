@@ -54,6 +54,7 @@ export default () => {
     startFastRemote,
     stopFastRemote,
     removeEntity,
+    refresh,
   } = useTracker();
   const [activeFastDraft, setActiveFastDraft] = useState(null);
   const [nowTick, setNowTick] = useState(0);
@@ -1701,6 +1702,7 @@ export default () => {
     setActiveFast,
     startFastRemote,
     stopFastRemote,
+    refresh,
     entries,
     recurringSupps,
     recurringGym,
