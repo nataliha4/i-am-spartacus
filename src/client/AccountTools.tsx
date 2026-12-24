@@ -65,6 +65,20 @@ export function AccountTools({
             {expanded ? "▲" : "▼"}
           </span>
         </div>
+        {!expanded && (
+          // Folded, it shows who's logged in (no longer in the top bar).
+          <div
+            onClick={() => setExpanded(true)}
+            style={{
+              fontSize: "16px",
+              color: "#333",
+              cursor: "pointer",
+              overflowWrap: "anywhere",
+            }}
+          >
+            {email}
+          </div>
+        )}
         {expanded && (
           <>
             <div

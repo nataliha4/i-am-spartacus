@@ -1,6 +1,11 @@
 * {
   box-sizing: border-box;
 }
+html {
+  /* Whatever is scrolled to (a focused field, a found item) stops above the
+     tab bar fixed at the bottom of the screen, not behind it. */
+  scroll-padding-bottom: 5.5rem;
+}
 body {
   margin: 0;
   background: #fafafa;
@@ -84,6 +89,14 @@ details {
 [role="alert"] {
   color: #a32323;
   overflow-wrap: anywhere;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .tracker-fieldset {
   border: 0;

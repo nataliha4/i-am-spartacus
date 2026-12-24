@@ -536,3 +536,11 @@ see the ongoing conversation for what's actively being worked on.
     (two sets of buttons were confusing). The food goes straight into the
     form, with "📷 Added: … · Undo" (Undo shown while those fields are
     untouched); Save / Cancel / Delete are the only buttons.
+
+64. **Slim top bar and bottom tabs.** The purple banner and the date row
+    are one slim bar: 💪 (back to Home) and "‹ Today, Thu Dec 24 ›", where
+    tapping the date opens the calendar and another day shows a Today
+    button. "I AM SPARTACUS" and "Logged in as" go (the folded
+    👤 Account card in Settings now shows the email). The tabs sit in a
+    bar fixed at the bottom of the screen with short labels: Home, Stats,
+    Plan, Family, Settings.

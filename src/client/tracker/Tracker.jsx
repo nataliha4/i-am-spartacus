@@ -7,6 +7,33 @@ import Settings from "./Settings";
 import History from "./History";
 import Family from "./Family";
 import { localDate } from "../../shared/model";
+const TABS = [
+  { key: "dashboard", icon: "💪", label: "Home", name: "Dashboard" },
+  { key: "history", icon: "📊", label: "Stats", name: "Stats and History" },
+  { key: "plan", icon: "🎯", label: "Plan", name: "Plan for Today" },
+  { key: "family", icon: "👪", label: "Family", name: "Family Sharing" },
+  { key: "settings", icon: "🛠️", label: "Settings", name: "Settings" },
+];
+
+/** "Today, Thu Dec 24", "Mon Dec 22", or "Mon Dec 22, 2025" in another year. */
+export function dayLabel(dateKey, today) {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return dateKey;
+  const date = new Date(year, month - 1, day);
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value]),
+  );
+  const label = `${parts.weekday} ${parts.month} ${parts.day}`;
+  if (dateKey === today) return `Today, ${label}`;
+  return year === Number(today.slice(0, 4)) ? label : `${label}, ${year}`;
+}
+
 export default function Tracker({ email, onLogout, onDeleted }) {
   const model = useTrackerModel();
   model.renderAddEntryCard = () => <AddEntryCard model={model} />;
@@ -20,200 +47,182 @@ export default function Tracker({ email, onLogout, onDeleted }) {
     activeTab,
     viewing,
   } = model;
+  const today = localDate(Date.now(), appSettings.timezone);
+  const isToday = currentDate === today;
+  const shiftDay = (days) => {
+    const d = parseLocalDate(currentDate);
+    d.setDate(d.getDate() + days);
+    setCurrentDate(formatDateLocal(d));
+  };
+  const arrowStyle = {
+    border: 0,
+    background: "transparent",
+    color: "#e9e1fa",
+    fontSize: "24px",
+    fontWeight: 700,
+    lineHeight: 1,
+    padding: "0.3rem 0.6rem",
+    cursor: "pointer",
+    userSelect: "none",
+    WebkitTapHighlightColor: "transparent",
+  };
   return (
-    <div style={styles.container}>
-      {/* While viewing someone else's shared Timeline, these controls are
-          this account's own date/tab navigation, which doesn't apply to the
-          Timeline being shown — collapse the header to just a wayfinding
-          icon and hide them, leaving only that Timeline's own controls and
-          its "Back to my Spartacus" button visible. */}
-      <div
-        style={
-          viewing
-            ? { ...styles.header, padding: "0.6rem", marginBottom: "1rem" }
-            : {
-                ...styles.header,
-                paddingTop: "1.1rem",
-                paddingBottom: "1.1rem",
-                marginBottom: "1.5rem",
-              }
-        }
-      >
-        {viewing ? (
-          <h1 style={{ ...styles.title, margin: 0 }}>💪</h1>
-        ) : (
-          <div
-            onClick={() => setActiveTab("dashboard")}
-            style={{
-              cursor: "pointer",
-            }}
-          >
-            <h1 style={{ ...styles.title, fontSize: "22px" }}>
-              💪 I AM SPARTACUS 💪
-            </h1>
-            <p style={styles.subtitle}>Logged in as: {email}</p>
-          </div>
+    <div
+      style={{
+        ...styles.container,
+        paddingTop: "0.75rem",
+        // Room for the tab bar fixed at the bottom of the screen.
+        paddingBottom: viewing ? "2rem" : "6rem",
+      }}
+    >
+      {/* One slim bar: 💪 (back to Home) and the day being looked at. While
+          viewing someone else's shared Timeline, this account's own date
+          and tabs don't apply to it, so only the 💪 shows, leaving that
+          Timeline's own controls and its "Back to my Spartacus" button. */}
+      <div style={styles.topBar}>
+        <h1
+          onClick={() => setActiveTab("dashboard")}
+          style={{
+            margin: 0,
+            fontSize: "24px",
+            lineHeight: 1,
+            cursor: "pointer",
+            minWidth: "2.2rem",
+          }}
+        >
+          💪<span className="visually-hidden"> I AM SPARTACUS</span>
+        </h1>
+        {!viewing && (
+          <>
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minWidth: 0,
+              }}
+            >
+              <button
+                onClick={() => shiftDay(-1)}
+                style={arrowStyle}
+                aria-label="Previous day"
+                type="button"
+              >
+                ‹
+              </button>
+              <span
+                style={{
+                  position: "relative",
+                  fontWeight: 600,
+                  fontSize: "17px",
+                  whiteSpace: "nowrap",
+                  borderBottom: "1px dashed rgba(255,255,255,0.6)",
+                }}
+              >
+                {dayLabel(currentDate, today)}
+                {/* The real date picker, invisible over the label: tapping
+                    the date opens the calendar. */}
+                <input
+                  type="date"
+                  aria-label="Tracker date"
+                  value={currentDate}
+                  onChange={(e) => setCurrentDate(e.target.value)}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch {
+                      // Not allowed here; the browser's own tap handling opens it.
+                    }
+                  }}
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    width: "100%",
+                    height: "100%",
+                    opacity: 0,
+                    border: 0,
+                    padding: 0,
+                    fontSize: "16px",
+                    cursor: "pointer",
+                  }}
+                />
+              </span>
+              <button
+                onClick={() => shiftDay(1)}
+                style={arrowStyle}
+                aria-label="Next day"
+                type="button"
+              >
+                ›
+              </button>
+            </div>
+            <div
+              style={{
+                minWidth: "2.2rem",
+                display: "flex",
+                justifyContent: "flex-end",
+              }}
+            >
+              {!isToday && (
+                <button
+                  onClick={() => setCurrentDate(today)}
+                  style={{
+                    border: 0,
+                    borderRadius: "14px",
+                    background: "#fff",
+                    color: "#6b46c1",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    padding: "0.3rem 0.7rem",
+                    cursor: "pointer",
+                  }}
+                  type="button"
+                >
+                  Today
+                </button>
+              )}
+            </div>
+          </>
         )}
       </div>
 
-      {/* Date Navigation */}
+      {/* Tabs, fixed at the bottom of the screen */}
       {!viewing && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.5rem",
-            marginBottom: "1.5rem",
-            flexWrap: "wrap",
-          }}
-        >
-          <button
-            onClick={() => {
-              const d = parseLocalDate(currentDate);
-              d.setDate(d.getDate() - 1);
-              setCurrentDate(formatDateLocal(d));
-            }}
-            style={{
-              border: 0,
-              padding: 0,
-              background: "transparent",
-              textAlign: "inherit",
-              ...{
-                fontSize: "20px",
-                fontWeight: "700",
-                color: "#666",
-                cursor: "pointer",
-                padding: "0.4rem 0.6rem",
-                userSelect: "none",
-              },
-            }}
-            aria-label="Previous day"
-            type="button"
-          >
-            ‹
-          </button>
-          <input
-            type="date"
-            aria-label="Tracker date"
-            value={currentDate}
-            onChange={(e) => setCurrentDate(e.target.value)}
-            style={{
-              padding: "0.6rem 1rem",
-              fontSize: "16px",
-              border: "2px solid #e0e0e0",
-              borderRadius: "8px",
-              cursor: "pointer",
-              textAlign: "center",
-              fontWeight: "600",
-              color: "#333",
-            }}
-          />
-          <button
-            onClick={() => {
-              const d = parseLocalDate(currentDate);
-              d.setDate(d.getDate() + 1);
-              setCurrentDate(formatDateLocal(d));
-            }}
-            style={{
-              border: 0,
-              padding: 0,
-              background: "transparent",
-              textAlign: "inherit",
-              ...{
-                fontSize: "20px",
-                fontWeight: "700",
-                color: "#666",
-                cursor: "pointer",
-                padding: "0.4rem 0.6rem",
-                userSelect: "none",
-              },
-            }}
-            aria-label="Next day"
-            type="button"
-          >
-            ›
-          </button>
-          {currentDate !== localDate(Date.now(), appSettings.timezone) && (
-            <button
-              onClick={() =>
-                setCurrentDate(localDate(Date.now(), appSettings.timezone))
-              }
-              style={{
-                border: 0,
-                padding: 0,
-                background: "transparent",
-                textAlign: "inherit",
-                ...{
-                  fontSize: "14px",
-                  fontWeight: "600",
-                  color: "#333",
-                  cursor: "pointer",
-                  textDecoration: "underline",
-                  padding: "0.4rem 0.2rem",
-                },
-              }}
-              type="button"
-            >
-              Today
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Tabs */}
-      {!viewing && (
-        <div style={styles.tabs}>
-          {[
-            {
-              key: "dashboard",
-              icon: "💪",
-              name: "Dashboard",
-            },
-            {
-              key: "history",
-              icon: "📊",
-              name: "Stats and History",
-            },
-            {
-              key: "plan",
-              icon: "🎯",
-              name: "Plan for Today",
-            },
-            {
-              key: "family",
-              icon: "👪",
-              name: "Family Sharing",
-            },
-            {
-              key: "settings",
-              icon: "🛠️",
-              name: "Settings",
-            },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              style={{
-                border: 0,
-                padding: 0,
-                background: "transparent",
-                textAlign: "inherit",
-                ...{
-                  ...styles.tab,
-                  ...(activeTab === tab.key ? styles.tabActive : {}),
-                  WebkitTapHighlightColor: "transparent",
-                  userSelect: "none",
-                },
-              }}
-              title={tab.name}
-              aria-label={tab.name}
-              type="button"
-            >
-              {tab.icon}
-            </button>
-          ))}
-        </div>
+        <nav style={styles.bottomBar} aria-label="Tabs">
+          <div style={styles.bottomBarInner}>
+            {TABS.map((tab) => {
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  style={{
+                    ...styles.bottomTab,
+                    ...(active ? styles.bottomTabActive : {}),
+                  }}
+                  title={tab.name}
+                  aria-label={tab.name}
+                  aria-current={active ? "page" : undefined}
+                  type="button"
+                >
+                  <span style={{ fontSize: "22px", lineHeight: 1.1 }}>
+                    {tab.icon}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      color: active ? "#6b46c1" : "#666",
+                      fontWeight: active ? 700 : 500,
+                    }}
+                  >
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       {/* Dashboard Tab */}

@@ -213,8 +213,9 @@ test("a fresh account shows collapsed cards and empty states, not blank screens 
 }) => {
   const email = await createAccount();
   await login(page, email);
-  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.getByText(`Logged in as: ${email}`)).toBeVisible();
+  // The account's email lives in Settings, next to Sign out.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByText(email, { exact: true })).toBeVisible();
 
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
@@ -1364,6 +1365,47 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
       .data,
   ).toMatchObject({ weight: 72.4, time: "21:15" });
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("on a phone, a slim top bar shows the day and the tabs sit at the bottom", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, await createAccount());
+  const bar = page.getByRole("heading", { level: 1 }).locator("..");
+  await expect(bar).toContainText(/Today, \w+ \w+ \d+/);
+  await expect(
+    page.getByRole("button", { name: "Today", exact: true }),
+  ).toHaveCount(0);
+  const top = await bar.boundingBox();
+  expect(top!.height).toBeLessThan(70);
+
+  // The tabs stay fixed at the bottom of the screen, with short labels.
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  for (const label of ["Home", "Stats", "Plan", "Family", "Settings"])
+    await expect(tabs).toContainText(label);
+  const tabsBox = await tabs.boundingBox();
+  expect(Math.round(tabsBox!.y + tabsBox!.height)).toBe(844);
+  await page.mouse.wheel(0, 2000);
+  expect(Math.round((await tabs.boundingBox())!.y)).toBe(
+    Math.round(tabsBox!.y),
+  );
+  await tabs.getByRole("button", { name: "Plan for Today" }).click();
+  await expect(
+    tabs.getByRole("button", { name: "Plan for Today" }),
+  ).toHaveAttribute("aria-current", "page");
+
+  // Another day: its date, and a Today button to come back.
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await expect(bar).not.toContainText("Today,");
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(bar).toContainText("Today,");
+  // 💪 goes back Home.
+  await page.getByRole("heading", { level: 1 }).click();
+  await expect(tabs.getByRole("button", { name: "Dashboard" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });
 
 test("on a phone, an entry's Date and Time fields stay inside the edit form", async ({
