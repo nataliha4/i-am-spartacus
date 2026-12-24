@@ -229,7 +229,7 @@ const foodInstructions = (today: string, viewedDate: string) =>
 
 List each meal or snack shown, one per item, all in the category food:
 - text: the dishes and the main ingredients you can see, in plain words, comma-separated and short (for example "Grilled salmon, rice, broccoli, lemon"). Name what is clearly there; don't list seasonings or guess hidden ingredients.
-- notes: anything you're unsure about (for example "sauce looks creamy"), otherwise null.
+- notes: only when it's genuinely unclear what a food is, one short phrase (for example "blue cheese, possibly gorgonzola"); otherwise null. Never comment on the photos themselves, lids, packaging or backgrounds, and leave out items that may not be part of the meal.
 - Never estimate calories, weights or portion sizes.
 
 Dates and times: today is ${today}; the person is looking at ${viewedDate}. Use a date and time only when the picture states them (time as 24-hour HH:MM, timeFrom = "reading" or "message_sent"); otherwise date = null, time = null and timeFrom = "none". until: when a stated meal had an end time, else null.
@@ -245,7 +245,7 @@ List every reading the screenshot states, one per item, in these categories:
 - weight: the number and its unit (kg or lb).
 - supplements: a pill, medicine or supplement that was taken; text = its name as written.
 - symptoms: a symptom or how the person felt; text = the symptom, level = severity 1-5 when it can be judged.
-- food: a meal or snack eaten, including a photo of a plate of food; text = the dishes and main visible ingredients, short and comma-separated. Never estimate calories or portions.
+- food: a meal or snack eaten, including a photo of a plate of food; text = the dishes and main visible ingredients, short and comma-separated; notes only for a genuinely unclear food, in one short phrase. Never estimate calories or portions, and never comment on the photo itself.
 - gym: physical activity or exercise; text = the activity.
 - medical: a doctor, clinic or therapy visit; text = the visit.
 - journal: anything else worth noting that isn't one of the above, such as a nap, a phone call or how the day went; text = a short description in the writer's words.

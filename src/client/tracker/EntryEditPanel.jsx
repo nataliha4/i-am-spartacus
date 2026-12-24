@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatWeight } from "../../shared/units";
+import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const {
     styles,
@@ -15,6 +16,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
   const [untilError, setUntilError] = useState("");
+  const photoImport = usePhotoImport();
   const labelStyle = { fontSize: "13px", color: "#666" };
   // Optional "until" for a meal or journal entry that took a while.
   const untilInput = (
@@ -341,6 +343,16 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
+          {photoImport && (
+            <AddPhotoToMeal
+              styles={styles}
+              editData={editData}
+              setEditData={setEditData}
+              timezone={appSettings.timezone}
+              today={getTodayDateKey()}
+              isToday={model.editDate === getTodayDateKey()}
+            />
+          )}
         </>
       )}
       {item.category === "gym" && (

@@ -2649,3 +2649,53 @@ test("a photo of a meal becomes a Food entry after review", async ({
       .getByText("Grilled salmon, rice, broccoli", { exact: true }),
   ).toBeVisible();
 });
+
+test("food from a photo can be added to a meal already logged", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("00:00");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+
+  await openTimeline(page);
+  const timeline = page.locator("#day-timeline-card");
+  await timeline.getByText("Oatmeal", { exact: true }).click();
+  await timeline.getByLabel("Add from a photo").setInputFiles({
+    name: "berries.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const found = page.locator("#add-photo-to-meal");
+  await expect(found).toContainText("Grilled salmon, rice, broccoli");
+  await found.getByRole("button", { name: "Add to meal", exact: true }).click();
+  await expect(timeline.locator("textarea").first()).toHaveValue(
+    "Oatmeal, grilled salmon, rice, broccoli",
+  );
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    timeline.getByText("Oatmeal, grilled salmon, rice, broccoli", {
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const meal = snapshot.rows.find(
+    (row: { category: string }) => row.category === "food",
+  ).data;
+  expect(meal).toMatchObject({
+    note: "Oatmeal, grilled salmon, rice, broccoli",
+    time: "00:00",
+    until: expect.stringMatching(/^\d{2}:\d{2}$/),
+  });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

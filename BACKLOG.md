@@ -522,3 +522,11 @@ see the ongoing conversation for what's actively being worked on.
     POST /api/v1/screenshot with a food-only prompt; Dad's screenshot
     import is unchanged (its food guidance now covers plate photos too).
     The privacy page mentions photos from one's own account.
+
+62. **Add a photo to a meal already logged; shorter photo notes.** An
+    opened Food entry has "📷 Add from a photo": the food found is shown
+    ("Add to this meal: Fresh raspberries") and, once confirmed, joins the
+    end of the description and notes; for today's meal the until time moves
+    to now when that's later. Saved with the meal's own Save. The photo
+    reader's notes are now one short phrase, only for a genuinely unclear
+    food, with no remarks about the photos themselves.
