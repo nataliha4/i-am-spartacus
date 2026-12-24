@@ -2667,20 +2667,32 @@ test("food from a photo can be added to a meal already logged", async ({
   await openTimeline(page);
   const timeline = page.locator("#day-timeline-card");
   await timeline.getByText("Oatmeal", { exact: true }).click();
-  await timeline.getByLabel("Add from a photo").setInputFiles({
+  const photo = {
     name: "berries.png",
     mimeType: "image/png",
     buffer: Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "base64",
     ),
-  });
-  const found = page.locator("#add-photo-to-meal");
-  await expect(found).toContainText("Grilled salmon, rice, broccoli");
-  await found.getByRole("button", { name: "Add to meal", exact: true }).click();
-  await expect(timeline.locator("textarea").first()).toHaveValue(
+  };
+  const description = timeline.locator("textarea").first();
+  const added = page.locator("#add-photo-to-meal");
+  // The food goes straight into the form, with an Undo.
+  await timeline.getByLabel("Add from a photo").setInputFiles(photo);
+  await expect(added).toContainText("Added: Grilled salmon, rice, broccoli");
+  await expect(description).toHaveValue(
     "Oatmeal, grilled salmon, rice, broccoli",
   );
+  await added.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(description).toHaveValue("Oatmeal");
+  await expect(added).toHaveCount(0);
+
+  await timeline.getByLabel("Add from a photo").setInputFiles(photo);
+  await expect(description).toHaveValue(
+    "Oatmeal, grilled salmon, rice, broccoli",
+  );
+  // Only the entry's own buttons: no second Add/Cancel pair.
+  await expect(timeline.getByRole("button", { name: "Cancel" })).toHaveCount(1);
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     timeline.getByText("Oatmeal, grilled salmon, rice, broccoli", {

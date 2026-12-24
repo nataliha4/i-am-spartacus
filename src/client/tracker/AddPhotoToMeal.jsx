@@ -58,10 +58,16 @@ export function mergeIntoMeal(meal, foods, { now, isToday }) {
   return { ...meal, note, notes, ...(extendUntil ? { until: now } : {}) };
 }
 
+const MEAL_FIELDS = ["note", "notes", "until"];
+const pick = (meal) =>
+  Object.fromEntries(MEAL_FIELDS.map((field) => [field, meal[field]]));
+const same = (a, b) =>
+  MEAL_FIELDS.every((field) => (a[field] ?? "") === (b[field] ?? ""));
+
 /**
  * "📷 Add from a photo" inside an opened meal: reads the food in one or more
- * photos and, once confirmed, adds it to the meal being edited. Nothing is
- * saved until the meal itself is saved.
+ * photos and adds it straight into the meal being edited, with an Undo while
+ * those fields are untouched. Nothing is saved until the meal itself is saved.
  */
 export default function AddPhotoToMeal({
   styles,
@@ -72,9 +78,13 @@ export default function AddPhotoToMeal({
   today,
 }) {
   const [phase, setPhase] = useState("idle");
-  const [foods, setFoods] = useState([]);
+  // The last photo's food: its names, and the meal fields before and after.
+  const [added, setAdded] = useState(null);
   const [error, setError] = useState("");
   const input = useRef(null);
+  // The meal as it is now, so typing while a photo is read isn't lost.
+  const latest = useRef(editData);
+  latest.current = editData;
   const linkStyle = {
     border: 0,
     background: "none",
@@ -119,8 +129,22 @@ export default function AddPhotoToMeal({
       const found = readings
         .filter((reading) => reading.category === "food")
         .map((reading) => reading.data);
-      setFoods(found);
-      setPhase(found.length ? "found" : "none");
+      if (found.length === 0) {
+        setPhase("none");
+        return;
+      }
+      const meal = latest.current;
+      const merged = mergeIntoMeal(meal, found, {
+        now: localTime(Date.now(), timezone),
+        isToday,
+      });
+      setEditData(merged);
+      setAdded({
+        names: found.map((food) => food.note).join(", "),
+        before: pick(meal),
+        after: pick(merged),
+      });
+      setPhase("idle");
     } catch (caught) {
       setPhase("idle");
       setError(
@@ -140,6 +164,38 @@ export default function AddPhotoToMeal({
   };
   return (
     <div>
+      {added && (
+        <div
+          id="add-photo-to-meal"
+          role="status"
+          style={{
+            marginTop: "0.5rem",
+            padding: "0.5rem 0.8rem",
+            borderRadius: "8px",
+            background: "#f3effb",
+            color: "#3d2a70",
+            fontSize: "14px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "0.5rem",
+          }}
+        >
+          <span>📷 Added: {added.names}</span>
+          {same(editData, added.after) && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditData({ ...editData, ...added.before });
+                setAdded(null);
+              }}
+              style={{ ...linkStyle, padding: 0, textDecoration: "underline" }}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
       {phase === "idle" && (
         <label style={{ ...linkStyle, display: "inline-block" }}>
           <input
@@ -171,48 +227,6 @@ export default function AddPhotoToMeal({
           >
             OK
           </button>
-        </div>
-      )}
-      {phase === "found" && (
-        <div id="add-photo-to-meal" style={box}>
-          <div
-            style={{
-              fontSize: "14px",
-              color: "#3d2a70",
-              marginBottom: "0.5rem",
-            }}
-          >
-            Add to this meal:{" "}
-            <strong>{foods.map((food) => food.note).join(", ")}</strong>
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => {
-                setEditData(
-                  mergeIntoMeal(editData, foods, {
-                    now: localTime(Date.now(), timezone),
-                    isToday,
-                  }),
-                );
-                setFoods([]);
-                setPhase("idle");
-              }}
-              style={styles.saveButton}
-            >
-              Add to meal
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setFoods([]);
-                setPhase("idle");
-              }}
-              style={styles.cancelButton}
-            >
-              Cancel
-            </button>
-          </div>
         </div>
       )}
       {error && (

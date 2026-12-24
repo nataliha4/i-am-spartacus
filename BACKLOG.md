@@ -530,3 +530,9 @@ see the ongoing conversation for what's actively being worked on.
     to now when that's later. Saved with the meal's own Save. The photo
     reader's notes are now one short phrase, only for a genuinely unclear
     food, with no remarks about the photos themselves.
+
+63. **Photo food goes straight into the meal.** "📷 Add from a photo" in an
+    opened meal no longer asks to confirm with its own Add to meal / Cancel
+    (two sets of buttons were confusing). The food goes straight into the
+    form, with "📷 Added: … · Undo" (Undo shown while those fields are
+    untouched); Save / Cancel / Delete are the only buttons.
