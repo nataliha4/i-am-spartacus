@@ -1386,7 +1386,7 @@ test("on a phone, a slim top bar shows the day and the tabs sit at the bottom", 
     await expect(tabs).toContainText(label);
   const tabsBox = await tabs.boundingBox();
   expect(Math.round(tabsBox!.y + tabsBox!.height)).toBe(844);
-  await page.mouse.wheel(0, 2000);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   expect(Math.round((await tabs.boundingBox())!.y)).toBe(
     Math.round(tabsBox!.y),
   );
