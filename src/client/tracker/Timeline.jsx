@@ -23,6 +23,9 @@ export default function Timeline({ model }) {
   // Folded to one summary line each time the Dashboard opens; tapping the
   // title shows the entries. An entry being edited keeps it open.
   const [open, setOpen] = useState(false);
+  // Each entry is folded to its name and time; tapping one opens it for
+  // reading (details, notes and an Edit button). One open at a time.
+  const [openId, setOpenId] = useState(null);
   const expanded = open || timelineEditingKey !== null;
   const latest = [...dayTimeline].reverse().find((item) => item.time);
   const summary = [
@@ -138,35 +141,43 @@ export default function Timeline({ model }) {
                     />
                   );
                 }
+                const editable = Boolean(
+                  item.milestone || (item.category && item.entry),
+                );
+                const isOpen = openId === item.id;
+                const startEditing = () => {
+                  setOpenId(null);
+                  if (item.milestone) {
+                    setEditingActiveFastStart(false);
+                    setActiveFastDraft({ ...activeFast });
+                    setEditActiveFastTime(activeFast.startTime);
+                    setEditActiveFastDate(activeFast.startDateKey);
+                    setTimelineEditingKey(item.id);
+                    return;
+                  }
+                  startEdit(item.category, item.entry, item.sourceDate);
+                  setTimelineEditingKey(item.id);
+                };
+                const accent = item.milestone ? "#1e7e4f" : "#333";
                 return (
                   <div
                     key={item.id}
+                    data-open={isOpen ? "true" : "false"}
                     style={{
                       ...styles.entry,
-                      cursor:
-                        item.milestone || (item.category && item.entry)
-                          ? "pointer"
-                          : "default",
+                      padding: "1rem 1.1rem",
+                      marginBottom: "0.75rem",
+                      lineHeight: 1.35,
+                      cursor: "pointer",
                       ...(item.milestone
                         ? {
                             backgroundColor: "#eafaf1",
                             border: "2px solid #27ae60",
                           }
                         : {}),
+                      ...(isOpen ? { border: "2px solid #6b46c1" } : {}),
                     }}
-                    onClick={() => {
-                      if (item.milestone) {
-                        setEditingActiveFastStart(false);
-                        setActiveFastDraft({ ...activeFast });
-                        setEditActiveFastTime(activeFast.startTime);
-                        setEditActiveFastDate(activeFast.startDateKey);
-                        setTimelineEditingKey(item.id);
-                        return;
-                      }
-                      if (!item.category || !item.entry) return;
-                      startEdit(item.category, item.entry, item.sourceDate);
-                      setTimelineEditingKey(item.id);
-                    }}
+                    onClick={() => setOpenId(isOpen ? null : item.id)}
                   >
                     <div
                       style={{
@@ -175,44 +186,30 @@ export default function Timeline({ model }) {
                         alignItems: "flex-start",
                       }}
                     >
-                      <div
-                        style={{
-                          fontSize: "20px",
-                          minWidth: "28px",
-                        }}
-                      >
+                      <div style={{ fontSize: "20px", minWidth: "28px" }}>
                         {item.icon}
                       </div>
-                      <div
-                        style={{
-                          flex: 1,
-                          minWidth: 0,
-                        }}
-                      >
-                        <div
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        {/* Folded, a long name stops after two lines. */}
+                        <strong
                           style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "flex-start",
-                            gap: "0.75rem",
+                            display: isOpen ? "block" : "-webkit-box",
+                            WebkitLineClamp: isOpen ? "none" : 2,
+                            WebkitBoxOrient: "vertical",
+                            overflow: isOpen ? "visible" : "hidden",
+                            overflowWrap: "anywhere",
+                            color: item.milestone ? accent : "inherit",
                           }}
                         >
-                          <strong
+                          {item.label}
+                        </strong>
+                        {item.time && (
+                          <div
                             style={{
-                              flex: 1,
-                              minWidth: 0,
-                              color: item.milestone ? "#1e7e4f" : "inherit",
-                            }}
-                          >
-                            {item.label}
-                          </strong>
-                          <span
-                            style={{
-                              color: item.milestone ? "#1e7e4f" : "#666",
-                              fontWeight: "600",
-                              fontSize: "16px",
-                              whiteSpace: "nowrap",
-                              flexShrink: 0,
+                              marginTop: "0.2rem",
+                              color: item.milestone ? accent : "#777",
+                              fontSize: "15px",
+                              fontWeight: 500,
                             }}
                           >
                             {timeRangeLabel(
@@ -220,14 +217,15 @@ export default function Timeline({ model }) {
                               item.until,
                               formatTime12h,
                             )}
-                          </span>
-                        </div>
-                        {item.detail && (
+                          </div>
+                        )}
+                        {isOpen && item.detail && (
                           <div
                             style={{
-                              marginTop: "0.3rem",
+                              marginTop: "0.5rem",
                               fontSize: "14px",
                               color: "#666",
+                              lineHeight: 1.6,
                             }}
                           >
                             {item.detail.split("\n").map((line, i) => (
@@ -237,7 +235,47 @@ export default function Timeline({ model }) {
                             ))}
                           </div>
                         )}
+                        {isOpen && item.addedBy && (
+                          <div
+                            style={{
+                              marginTop: "0.5rem",
+                              fontSize: "12px",
+                              color: "#999",
+                            }}
+                          >
+                            Added by {item.addedBy}
+                          </div>
+                        )}
+                        {isOpen && editable && (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              startEditing();
+                            }}
+                            style={{
+                              ...styles.saveButton,
+                              backgroundColor: "#333",
+                              borderRadius: "6px",
+                              marginTop: "0.75rem",
+                              padding: "0.45rem 1.1rem",
+                              fontSize: "15px",
+                            }}
+                          >
+                            Edit
+                          </button>
+                        )}
                       </div>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          color: "#aaa",
+                          fontSize: "13px",
+                          alignSelf: isOpen ? "flex-start" : "center",
+                        }}
+                      >
+                        {isOpen ? "▾" : "▸"}
+                      </span>
                     </div>
                   </div>
                 );

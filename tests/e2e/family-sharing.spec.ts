@@ -457,12 +457,12 @@ test("Added by shows only once an entry is opened, or tapped when view-only", as
   await expect(timeline.getByText("Magnesium")).toBeVisible();
   await openTimeline(page);
   await expect(timeline.getByText(addedBy)).toHaveCount(0);
+  // Tapping an entry opens it for reading, attribution included.
   await openTimeline(page);
   await timeline.getByText("Magnesium").click();
-  await openTimeline(page);
   await expect(timeline.getByText(addedBy)).toBeVisible();
-  await openTimeline(page);
-  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+  await timeline.getByText("Magnesium").click();
+  await expect(timeline.getByText(addedBy)).toHaveCount(0);
 
   // View-only, a tap reveals the attribution instead of opening an editor.
   await page
@@ -686,15 +686,12 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   await openTimeline(page);
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
   await openTimeline(page);
-  await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
-  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
-  await openTimeline(page);
+  // Opened for reading: its dose and who added it.
   await timeline.getByText("Levadopa", { exact: true }).click();
-  await openTimeline(page);
+  await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
-  await openTimeline(page);
-  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+  await timeline.getByText("Levadopa", { exact: true }).click();
   await expect(page.getByText("🔔 Upcoming")).toHaveCount(0);
 
   await editorContext.close();
@@ -799,15 +796,12 @@ test("an editor can complete or skip every item due today from the shared Plan t
   await openTimeline(page);
   await expect(timeline.getByText("Levadopa", { exact: true })).toBeVisible();
   await openTimeline(page);
-  await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
-  await openTimeline(page);
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toHaveCount(0);
-  await openTimeline(page);
+  // Opened for reading: its dose and who added it.
   await timeline.getByText("Levadopa", { exact: true }).click();
-  await openTimeline(page);
+  await expect(timeline.getByText("1 tab", { exact: true })).toBeVisible();
   await expect(timeline.getByText(`Added by ${editorEmail}`)).toBeVisible();
-  await openTimeline(page);
-  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+  await timeline.getByText("Levadopa", { exact: true }).click();
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();

@@ -551,3 +551,10 @@ see the ongoing conversation for what's actively being worked on.
     In Add Entry's "From a photo", in its tray (another shot or more
     photos), and in an opened meal's "Add from a photo". Dad's screenshot
     import stays gallery-only.
+
+66. **Timeline entries fold.** On my own Day Timeline each entry shows its
+    emoji, its name (up to two lines, then "…") and the time underneath,
+    so a long time range no longer squeezes the name. Tapping an entry
+    opens it for reading (whole name, notes, the ⏳/🥕 lines, "Added by")
+    with an Edit button; tapping again folds it. One open at a time. Dad's
+    shared Timeline is unchanged for now.
