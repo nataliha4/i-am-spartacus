@@ -544,3 +544,10 @@ see the ongoing conversation for what's actively being worked on.
     👤 Account card in Settings now shows the email). The tabs sit in a
     bar fixed at the bottom of the screen with short labels: Home, Stats,
     Plan, Family, Settings.
+
+65. **Camera for food photos.** Android drops the camera from its picker
+    when several photos may be picked, so food photos get two buttons:
+    📸 Camera (opens the camera, one shot) and 🖼️ Gallery (pick up to 5).
+    In Add Entry's "From a photo", in its tray (another shot or more
+    photos), and in an opened meal's "Add from a photo". Dad's screenshot
+    import stays gallery-only.

@@ -2649,19 +2649,33 @@ test("a photo of a meal becomes a Food entry after review", async ({
   await openAddEntry(page);
   // A 1×1 PNG stands in for the meal photo; the test server answers with a
   // canned food reading instead of calling the model.
-  await page.getByLabel("Pick food photos").setInputFiles({
+  const lunch = {
     name: "lunch.png",
     mimeType: "image/png",
     buffer: Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "base64",
     ),
-  });
+  };
+  // Camera opens the camera (one shot); Gallery picks one or more.
+  const camera = page.getByLabel("Take a food photo");
+  await expect(camera).toHaveAttribute("capture", "environment");
+  await expect(camera).not.toHaveAttribute("multiple");
+  await expect(page.getByLabel("Pick food photos")).toHaveAttribute("multiple");
+  await camera.setInputFiles(lunch);
+  // The tray offers both again for a second shot.
+  await expect(page.getByLabel("Take another photo")).toHaveAttribute(
+    "capture",
+    "environment",
+  );
+  await page.getByLabel("Add another photo").setInputFiles(lunch);
   const sent = page.waitForRequest((request) =>
     request.url().endsWith("/api/v1/screenshot"),
   );
-  await page.getByRole("button", { name: "Read 1 photo", exact: true }).click();
-  expect((await sent).postDataJSON().images).toHaveLength(1);
+  await page
+    .getByRole("button", { name: "Read 2 photos", exact: true })
+    .click();
+  expect((await sent).postDataJSON().images).toHaveLength(2);
   const review = page.locator("#screenshot-review");
   await expect(review.getByText("Found 1 meal")).toBeVisible();
   await expect(
@@ -2709,6 +2723,10 @@ test("food from a photo can be added to a meal already logged", async ({
   await openTimeline(page);
   const timeline = page.locator("#day-timeline-card");
   await timeline.getByText("Oatmeal", { exact: true }).click();
+  await expect(timeline.getByLabel("Take a photo to add")).toHaveAttribute(
+    "capture",
+    "environment",
+  );
   const photo = {
     name: "berries.png",
     mimeType: "image/png",

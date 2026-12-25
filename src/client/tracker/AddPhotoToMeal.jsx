@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { PictureInput, sourceButton } from "./ScreenshotImport";
 import { api, ApiError } from "../api";
 import { localTime } from "../../shared/model";
 import {
@@ -81,7 +82,6 @@ export default function AddPhotoToMeal({
   // The last photo's food: its names, and the meal fields before and after.
   const [added, setAdded] = useState(null);
   const [error, setError] = useState("");
-  const input = useRef(null);
   // The meal as it is now, so typing while a photo is read isn't lost.
   const latest = useRef(editData);
   latest.current = editData;
@@ -98,7 +98,6 @@ export default function AddPhotoToMeal({
 
   async function read(fileList) {
     const files = [...(fileList || [])].slice(0, MAX_SCREENSHOTS);
-    if (input.current) input.current.value = "";
     if (files.length === 0) return;
     if (files.some((file) => !file.type.startsWith("image/"))) {
       setError("That isn't a picture. Pick a photo instead.");
@@ -197,18 +196,35 @@ export default function AddPhotoToMeal({
         </div>
       )}
       {phase === "idle" && (
-        <label style={{ ...linkStyle, display: "inline-block" }}>
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            multiple
-            aria-label="Add from a photo"
-            style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-            onChange={(event) => void read(event.target.files)}
-          />
-          📷 Add from a photo
-        </label>
+        <div style={{ marginTop: "0.5rem" }}>
+          <div
+            style={{
+              fontSize: "14px",
+              fontWeight: 700,
+              color: "#3d2a70",
+              marginBottom: "0.4rem",
+            }}
+          >
+            📷 Add from a photo
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <label style={sourceButton}>
+              <PictureInput
+                camera
+                label="Take a photo to add"
+                onFiles={(files) => void read(files)}
+              />
+              📸 Camera
+            </label>
+            <label style={sourceButton}>
+              <PictureInput
+                label="Add from a photo"
+                onFiles={(files) => void read(files)}
+              />
+              🖼️ Gallery
+            </label>
+          </div>
+        </div>
       )}
       {phase === "reading" && (
         <div role="status" style={box}>

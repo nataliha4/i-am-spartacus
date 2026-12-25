@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { localTime } from "../../shared/model";
 import { historyItems, timeRangeLabel } from "../../shared/selectors";
@@ -27,6 +27,70 @@ const tileStyle = {
   textAlign: "left",
   cursor: "pointer",
   fontFamily: "inherit",
+};
+
+const addTile = {
+  position: "relative",
+  width: 72,
+  height: 96,
+  borderRadius: 8,
+  border: "2px dashed #b9a6e6",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  color: "#5a4a86",
+  fontSize: "12px",
+  fontWeight: 600,
+  textAlign: "center",
+  cursor: "pointer",
+};
+
+const hiddenInput = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  opacity: 0,
+};
+
+/**
+ * A hidden picture input. `camera` opens the camera straight away (one
+ * shot); otherwise the gallery, where several can be picked. Android drops
+ * the camera from its picker once several pictures may be picked, hence
+ * two separate inputs where the camera makes sense.
+ */
+export function PictureInput({ label, camera = false, onFiles }) {
+  return (
+    <input
+      type="file"
+      accept="image/*"
+      {...(camera ? { capture: "environment" } : { multiple: true })}
+      aria-label={label}
+      style={hiddenInput}
+      onChange={(event) => {
+        const files = [...(event.target.files || [])];
+        event.target.value = "";
+        onFiles(files);
+      }}
+    />
+  );
+}
+
+export const sourceButton = {
+  position: "relative",
+  flex: "1 1 0",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: "0.4rem",
+  padding: "0.6rem 0.5rem",
+  borderRadius: "10px",
+  border: "2px solid #6c47c0",
+  background: "#fff",
+  color: "#3d2a70",
+  fontSize: "15px",
+  fontWeight: 700,
+  cursor: "pointer",
 };
 
 /**
@@ -65,7 +129,6 @@ export default function ScreenshotImport({
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const input = useRef(null);
 
   useEffect(() => {
     onActiveChange(phase !== "idle");
@@ -77,12 +140,10 @@ export default function ScreenshotImport({
     setItems([]);
     setEditingId(null);
     setError("");
-    if (input.current) input.current.value = "";
   };
 
   async function pick(fileList) {
     const files = [...(fileList || [])];
-    if (input.current) input.current.value = "";
     if (files.length === 0) return;
     if (files.some((file) => !file.type.startsWith("image/"))) {
       setError(`That isn't a picture. Pick a ${word} instead.`);
@@ -222,30 +283,74 @@ export default function ScreenshotImport({
   if (phase === "idle")
     return (
       <>
-        <label style={tileStyle}>
-          <input
-            ref={input}
-            type="file"
-            accept="image/*"
-            multiple
-            aria-label={foodOnly ? "Pick food photos" : "Pick screenshots"}
-            style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-            onChange={(event) => void pick(event.target.files)}
-          />
-          <span aria-hidden="true" style={{ fontSize: "28px", lineHeight: 1 }}>
-            📷
-          </span>
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: "16px", fontWeight: 700 }}>
-              {foodOnly ? "From a photo" : "From a screenshot"}
+        {foodOnly ? (
+          <div style={{ ...tileStyle, display: "block", cursor: "default" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "0.85rem",
+                marginBottom: "0.7rem",
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{ fontSize: "28px", lineHeight: 1 }}
+              >
+                📷
+              </span>
+              <span
+                style={{ display: "flex", flexDirection: "column", gap: 2 }}
+              >
+                <span style={{ fontSize: "16px", fontWeight: 700 }}>
+                  From a photo
+                </span>
+                <span style={{ fontSize: "13px", color: "#5a4a86" }}>
+                  Snap or pick a photo of your meal. You check it before
+                  it&apos;s added.
+                </span>
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <label style={sourceButton}>
+                <PictureInput
+                  camera
+                  label="Take a food photo"
+                  onFiles={(files) => void pick(files)}
+                />
+                📸 Camera
+              </label>
+              <label style={sourceButton}>
+                <PictureInput
+                  label="Pick food photos"
+                  onFiles={(files) => void pick(files)}
+                />
+                🖼️ Gallery
+              </label>
+            </div>
+          </div>
+        ) : (
+          <label style={tileStyle}>
+            <PictureInput
+              label="Pick screenshots"
+              onFiles={(files) => void pick(files)}
+            />
+            <span
+              aria-hidden="true"
+              style={{ fontSize: "28px", lineHeight: 1 }}
+            >
+              📷
             </span>
-            <span style={{ fontSize: "13px", color: "#5a4a86" }}>
-              {foodOnly
-                ? "Snap or pick a photo of your meal. You check it before it's added."
-                : `Pick or paste up to ${MAX_SCREENSHOTS}. You check every reading before it's added.`}
+            <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontSize: "16px", fontWeight: 700 }}>
+                From a screenshot
+              </span>
+              <span style={{ fontSize: "13px", color: "#5a4a86" }}>
+                {`Pick or paste up to ${MAX_SCREENSHOTS}. You check every reading before it's added.`}
+              </span>
             </span>
-          </span>
-        </label>
+          </label>
+        )}
         {error && (
           <div role="alert" style={{ marginBottom: "0.75rem" }}>
             {error}
@@ -344,40 +449,25 @@ export default function ScreenshotImport({
               </button>
             </div>
           ))}
+          {picked.length < MAX_SCREENSHOTS && foodOnly && (
+            <label style={addTile}>
+              <PictureInput
+                camera
+                label="Take another photo"
+                onFiles={(files) => void pick(files)}
+              />
+              <span style={{ fontSize: "22px" }}>📸</span>
+              Camera
+            </label>
+          )}
           {picked.length < MAX_SCREENSHOTS && (
-            <label
-              style={{
-                width: 72,
-                height: 96,
-                borderRadius: 8,
-                border: "2px dashed #b9a6e6",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#5a4a86",
-                fontSize: "12px",
-                fontWeight: 600,
-                textAlign: "center",
-                cursor: "pointer",
-              }}
-            >
-              <input
-                ref={input}
-                type="file"
-                accept="image/*"
-                multiple
-                aria-label={`Add another ${word}`}
-                style={{
-                  position: "absolute",
-                  width: 1,
-                  height: 1,
-                  opacity: 0,
-                }}
-                onChange={(event) => void pick(event.target.files)}
+            <label style={addTile}>
+              <PictureInput
+                label={`Add another ${word}`}
+                onFiles={(files) => void pick(files)}
               />
               <span style={{ fontSize: "22px" }}>＋</span>
-              Add another
+              {foodOnly ? "Gallery" : "Add another"}
             </label>
           )}
         </div>
