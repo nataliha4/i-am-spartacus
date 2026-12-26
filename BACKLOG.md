@@ -565,3 +565,9 @@ see the ongoing conversation for what's actively being worked on.
     told the tracker's timezone (the owner's, from settings), so a note
     about another timezone converts times and dates. Dad's screenshot
     import and my own food photos; the privacy page mentions it.
+
+68. **Add Entry folds after adding.** After an entry is added, from a
+    form or from a photo, the Add Entry card folds to its title with a
+    confirmation line under it ("✓ Food logged", "✓ Added 1 meal from the
+    photo."), cleared when the card is opened again. My own Timeline;
+    Dad's is unchanged for now.

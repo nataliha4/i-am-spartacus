@@ -2738,7 +2738,23 @@ test("a photo of a meal becomes a Food entry after review", async ({
   await review
     .getByRole("button", { name: "Add 1 entry", exact: true })
     .click();
-  await expect(page.getByText("Added 1 meal from the photo.")).toBeVisible();
+  // The card folds, keeping the confirmation under its title.
+  const added = page.getByText("✓ Added 1 meal from the photo.");
+  await expect(added).toBeVisible();
+  await expect(page.getByLabel("Take a food photo")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Symptom/ })).toHaveCount(0);
+  // Logging an entry the usual way folds it too; opening clears the line.
+  await openAddEntry(page);
+  await expect(added).toHaveCount(0);
+  await page.getByRole("button", { name: /Journal/ }).click();
+  await page
+    .getByPlaceholder("e.g., Took a nap, called the doctor about a refill")
+    .fill("Walked the dog");
+  await page
+    .getByRole("button", { name: "Log Journal Entry", exact: true })
+    .click();
+  await expect(page.getByText("✓ Journal entry logged")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Symptom/ })).toHaveCount(0);
 
   const snapshot = await (await page.request.get("/api/v1/state")).json();
   const food = snapshot.rows.filter(

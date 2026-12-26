@@ -99,7 +99,25 @@ export default function AddEntryCard({ model }) {
   // 📷 From a photo: only offered when the server can read pictures.
   const [photoImport, setPhotoImport] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [importNotice, setImportNotice] = useState("");
+  // "Food logged" or "Added 1 meal from the photo.", shown under the
+  // folded title once an entry is added, until the card is opened again.
+  const [notice, setNotice] = useState("");
+  const SAVED_LABELS = {
+    symptoms: "Symptom",
+    food: "Food",
+    supplements: "Pill",
+    gym: "Activity",
+    journal: "Journal entry",
+    medical: "Visit",
+    weight: "Weight",
+    vitals: "Blood pressure",
+    sleep: "Sleep",
+  };
+  const saved = (category) => {
+    setNotice(`${SAVED_LABELS[category] || "Entry"} logged`);
+    setAddEntryType(null);
+    setOpen(false);
+  };
   useEffect(() => {
     let cancelled = false;
     api("/features")
@@ -154,7 +172,14 @@ export default function AddEntryCard({ model }) {
           cursor: addEntryType ? "default" : "pointer",
           ...(expanded ? {} : { marginBottom: 0 }),
         }}
-        onClick={addEntryType ? undefined : () => setOpen((v) => !v)}
+        onClick={
+          addEntryType
+            ? undefined
+            : () => {
+                setNotice("");
+                setOpen((v) => !v);
+              }
+        }
       >
         <span>➕ Add Entry</span>
         {!addEntryType && (
@@ -194,20 +219,16 @@ export default function AddEntryCard({ model }) {
           </span>
         </div>
       )}
-      {open && !addEntryType && importNotice && !importing && (
+      {!expanded && notice && (
         <div
           role="status"
           style={{
-            backgroundColor: "#eafaf1",
-            border: "1px solid #27ae60",
-            borderRadius: "8px",
-            padding: "0.6rem 0.9rem",
-            fontSize: "14px",
+            marginTop: "0.6rem",
+            fontSize: "15px",
             color: "#1e7e4f",
-            marginBottom: "0.75rem",
           }}
         >
-          {importNotice}
+          ✓ {notice}
         </div>
       )}
       {open && !addEntryType && photoImport && (
@@ -229,9 +250,10 @@ export default function AddEntryCard({ model }) {
           onActiveChange={setImporting}
           onSaved={async (count) => {
             await refresh();
-            setImportNotice(
+            setNotice(
               `Added ${count} ${count === 1 ? "meal" : "meals"} from the photo.`,
             );
+            setOpen(false);
           }}
           renderEditor={(item, onSubmit, onCancel) => (
             <PhotoFoodEditor
@@ -464,7 +486,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("symptoms");
                     }
                   }}
                   style={styles.button}
@@ -548,7 +570,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("food");
                     }
                   }}
                   style={styles.button}
@@ -627,7 +649,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("supplements");
                     }
                   }}
                   style={styles.button}
@@ -706,7 +728,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("gym");
                     }
                   }}
                   style={styles.button}
@@ -769,7 +791,7 @@ export default function AddEntryCard({ model }) {
                       }))
                     )
                       return false;
-                    setAddEntryType(null);
+                    saved("journal");
                   }}
                   style={styles.button}
                 >
@@ -847,7 +869,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("medical");
                     }
                   }}
                   style={styles.button}
@@ -922,7 +944,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("weight");
                     }
                   }}
                   style={styles.button}
@@ -1046,7 +1068,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("vitals");
                     }
                   }}
                   style={styles.button}
@@ -1222,7 +1244,7 @@ export default function AddEntryCard({ model }) {
                         }))
                       )
                         return false;
-                      setAddEntryType(null);
+                      saved("sleep");
                     }
                   }}
                   style={styles.button}
