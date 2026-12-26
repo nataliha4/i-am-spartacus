@@ -558,3 +558,10 @@ see the ongoing conversation for what's actively being worked on.
     opens it for reading (whole name, notes, the ⏳/🥕 lines, "Added by")
     with an Edit button; tapping again folds it. One open at a time. Dad's
     shared Timeline is unchanged for now.
+
+67. **A note for the screenshot reader.** The screenshot/photo tray has an
+    optional "Note for the reader" (up to 200 characters), e.g. "They're in
+    Florida time right now", sent with the pictures. The reader is also
+    told the tracker's timezone (the owner's, from settings), so a note
+    about another timezone converts times and dates. Dad's screenshot
+    import and my own food photos; the privacy page mentions it.

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   fakeScreenshotReader,
+  noteText,
   screenshotReaderFromEnv,
   screenshotRequestSchema,
   toReadings,
@@ -191,6 +192,30 @@ test("several screenshots can be read together, up to five", () => {
   expect(
     screenshotRequestSchema.safeParse({ images: [big, big], ...dates }).success,
   ).toBe(false);
+});
+
+test("a short note can go with the screenshots; blank means none", () => {
+  const ok = {
+    images: [{ image: "iVBORw0KGgoAAAANSUhEUg==", mediaType: "image/png" }],
+    today: "2026-12-25",
+    viewedDate: "2026-12-25",
+  };
+  expect(
+    screenshotRequestSchema.parse({
+      ...ok,
+      note: "  They're in Florida time right now ",
+    }).note,
+  ).toBe("They're in Florida time right now");
+  expect(screenshotRequestSchema.parse({ ...ok, note: "   " }).note).toBe(
+    undefined,
+  );
+  expect(screenshotRequestSchema.parse(ok).note).toBe(undefined);
+  expect(
+    screenshotRequestSchema.safeParse({ ...ok, note: "x".repeat(201) }).success,
+  ).toBe(false);
+  // The note only guides the reading.
+  expect(noteText("Half portion")).toContain("can't change what to return");
+  expect(noteText(undefined)).toBe("");
 });
 
 test("the real reader needs a key; the canned one only runs in tests", async () => {

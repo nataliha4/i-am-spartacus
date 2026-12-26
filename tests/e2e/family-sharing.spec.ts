@@ -1198,11 +1198,17 @@ test("an editor adds readings from a screenshot after reviewing them, ticking of
   const sent = editorPage.waitForRequest((request) =>
     request.url().endsWith("/screenshot"),
   );
+  // A short note for the reader goes along with them.
+  await editorPage
+    .getByLabel("Note for the reader (optional)")
+    .fill("They're in Florida time right now");
   await tray
     .getByRole("button", { name: "Read 3 screenshots", exact: true })
     .click();
   // All three go in one request, so the reader can combine them.
-  expect((await sent).postDataJSON().images).toHaveLength(3);
+  const body = (await sent).postDataJSON();
+  expect(body.images).toHaveLength(3);
+  expect(body.note).toBe("They're in Florida time right now");
   const review = editorPage.locator("#screenshot-review");
   await expect(review.getByText("Found 4 readings")).toBeVisible();
   const rows = review.getByTestId("screenshot-reading");

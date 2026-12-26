@@ -5,3 +5,5 @@ export const IMPORT_BODY_BYTES = 16 * 1024 * 1024;
 export const IMPORT_FILE_BYTES = IMPORT_BODY_BYTES - 1024;
 export const isImportPath = (path: string) =>
   path === "/api/v1/import" || path === "/api/v1/import/preview";
+// A short note sent with screenshots or photos to guide the reader.
+export const MAX_READER_NOTE = 200;

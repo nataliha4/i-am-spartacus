@@ -33,9 +33,10 @@ export async function policyPage(path: string) {
         <p>
           If you use "From a photo" on your own Timeline, or "From a screenshot"
           on a Timeline shared with you, the picture you choose is sent to
-          Anthropic's Claude API to read the food or readings in it. Spartacus
-          does not store the picture; only the entries you review and add are
-          saved.
+          Anthropic's Claude API to read the food or readings in it, together
+          with any note you add for the reader and that Timeline's timezone.
+          Spartacus does not store the picture or the note; only the entries you
+          review and add are saved.
         </p>
         <h2>Access and retention</h2>
         <p>

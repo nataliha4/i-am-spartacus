@@ -2726,7 +2726,10 @@ test("a photo of a meal becomes a Food entry after review", async ({
   await page
     .getByRole("button", { name: "Read 2 photos", exact: true })
     .click();
-  expect((await sent).postDataJSON().images).toHaveLength(2);
+  const body = (await sent).postDataJSON();
+  expect(body.images).toHaveLength(2);
+  // Left blank, no note is sent.
+  expect(body).not.toHaveProperty("note");
   const review = page.locator("#screenshot-review");
   await expect(review.getByText("Found 1 meal")).toBeVisible();
   await expect(

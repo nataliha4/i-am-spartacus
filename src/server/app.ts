@@ -42,6 +42,7 @@ import {
   readSharedRows,
   readSnapshot,
   removeShare,
+  readTimezone,
   writeOnce,
 } from "./store";
 
@@ -381,7 +382,11 @@ export function createApp(
     const release = screenshotReads.acquire(userId);
     try {
       return c.json({
-        readings: await readScreenshot({ ...request, foodOnly: true }),
+        readings: await readScreenshot({
+          ...request,
+          foodOnly: true,
+          timezone: await readTimezone(database, userId),
+        }),
       });
     } finally {
       release();
@@ -416,7 +421,12 @@ export function createApp(
     }
     const release = screenshotReads.acquire(viewerUserId);
     try {
-      return c.json({ readings: await readScreenshot(request) });
+      return c.json({
+        readings: await readScreenshot({
+          ...request,
+          timezone: await readTimezone(database, c.req.param("ownerUserId")),
+        }),
+      });
     } finally {
       release();
     }

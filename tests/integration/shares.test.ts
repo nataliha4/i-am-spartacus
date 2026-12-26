@@ -535,6 +535,45 @@ describe("reading a screenshot for a shared Timeline", () => {
       ).status,
     ).toBe(503);
   });
+  test("the reader gets the note and the owner's timezone", async () => {
+    const seen: { note?: string; timezone?: string; foodOnly?: boolean }[] = [];
+    const { app: recordingApp } = createApp(database, {
+      readScreenshot: async ({ note, timezone, foodOnly }) => {
+        seen.push({ note, timezone, foodOnly });
+        return [];
+      },
+    });
+    const ownerTimezone = (
+      (await (await request("/state", ownerCookie)).json()) as {
+        rows: Row[];
+      }
+    ).rows.find((row) => row.kind === "settings")?.data.timezone;
+    expect(typeof ownerTimezone).toBe("string");
+    const shared = await request(
+      `/shared/${ownerId}/screenshot`,
+      viewerCookie,
+      { ...screenshot, note: "They're in Florida time right now" },
+      crypto.randomUUID(),
+      recordingApp,
+    );
+    expect(shared.status).toBe(200);
+    const own = await request(
+      "/screenshot",
+      ownerCookie,
+      { ...screenshot, note: " " },
+      crypto.randomUUID(),
+      recordingApp,
+    );
+    expect(own.status).toBe(200);
+    expect(seen).toEqual([
+      {
+        note: "They're in Florida time right now",
+        timezone: ownerTimezone as string,
+        foodOnly: undefined,
+      },
+      { note: undefined, timezone: ownerTimezone as string, foodOnly: true },
+    ]);
+  });
   test("a malformed request is rejected before anything is read", async () => {
     expect(
       (await read(viewerCookie, { ...screenshot, mediaType: "image/tiff" }))

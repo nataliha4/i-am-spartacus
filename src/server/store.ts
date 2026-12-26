@@ -55,6 +55,16 @@ export async function readRows(
   }
   return rows;
 }
+/** The tracker's timezone from its settings, if it has any yet. */
+export async function readTimezone(
+  database: Database,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await database.client<{ timezone: string | null }[]>`
+    SELECT data->>'timezone' AS timezone FROM tracking_settings
+    WHERE user_id=${userId} LIMIT 1`;
+  return row?.timezone ?? undefined;
+}
 export async function readSnapshot(
   database: Database,
   userId: string,

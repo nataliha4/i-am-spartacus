@@ -1,5 +1,9 @@
 [
   {
+    "id": 27,
+    "text": "Screenshots and photos: add a short note for the reader, like \"They're in Florida time right now\""
+  },
+  {
     "id": 26,
     "text": "Day Timeline is tidier: each entry shows its name and time, tap one to read it all (and Edit)"
   },

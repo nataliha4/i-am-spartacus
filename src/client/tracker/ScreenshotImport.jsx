@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
+import { MAX_READER_NOTE } from "../../shared/limits";
 import { localTime } from "../../shared/model";
 import { historyItems, timeRangeLabel } from "../../shared/selectors";
 import {
@@ -129,6 +130,8 @@ export default function ScreenshotImport({
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // A short note for the reader, such as "they're in Florida time".
+  const [note, setNote] = useState("");
 
   useEffect(() => {
     onActiveChange(phase !== "idle");
@@ -140,6 +143,7 @@ export default function ScreenshotImport({
     setItems([]);
     setEditingId(null);
     setError("");
+    setNote("");
   };
 
   async function pick(fileList) {
@@ -195,6 +199,7 @@ export default function ScreenshotImport({
           images: shots.map(({ image, mediaType }) => ({ image, mediaType })),
           today,
           viewedDate,
+          ...(note.trim() ? { note: note.trim() } : {}),
         },
         crypto.randomUUID(),
       );
@@ -471,6 +476,36 @@ export default function ScreenshotImport({
             </label>
           )}
         </div>
+        <label
+          htmlFor="reader-note"
+          style={{
+            display: "block",
+            fontSize: "13px",
+            fontWeight: 600,
+            color: "#5a4a86",
+            margin: "0.75rem 0 0.3rem",
+          }}
+        >
+          Note for the reader (optional)
+        </label>
+        <input
+          id="reader-note"
+          type="text"
+          value={note}
+          maxLength={MAX_READER_NOTE}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder={
+            foodOnly
+              ? "e.g., Half portion; this was yesterday's dinner"
+              : "e.g., They're in Florida time right now"
+          }
+          style={{
+            ...styles.editInput,
+            width: "100%",
+            boxSizing: "border-box",
+            marginBottom: "0.75rem",
+          }}
+        />
         {error && (
           <div role="alert" style={{ marginBottom: "0.75rem" }}>
             {error}
