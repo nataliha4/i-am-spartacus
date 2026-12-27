@@ -571,3 +571,7 @@ see the ongoing conversation for what's actively being worked on.
     confirmation line under it ("✓ Food logged", "✓ Added 1 meal from the
     photo."), cleared when the card is opened again. My own Timeline;
     Dad's is unchanged for now.
+
+69. **Today's Plan Completion folds.** On the Dashboard it starts folded
+    to its title and "0% · 0 done · 10 skipped · 0 pending"; tapping opens
+    the big percentage and bar (which still lead to the Plan tab).

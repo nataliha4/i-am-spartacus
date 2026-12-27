@@ -1533,6 +1533,18 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
       ),
   );
   expect(completionFollowsTimeline).toBe(true);
+  // Folded to a one-line summary; tapping opens the big percentage.
+  const card = page.locator("#plan-completion-card");
+  await expect(card).toContainText("0% · 0 done · 0 skipped · 1 pending");
+  await expect(card.getByText("0%", { exact: true })).toHaveCount(0);
+  await completion.click();
+  await expect(card.getByText("0%", { exact: true })).toBeVisible();
+  await expect(card).toContainText("0 done · 0 skipped · 1 pending");
+  // Open, the percentage still leads to the Plan tab.
+  await card.getByText("0%", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Plan for Today", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("the Fasting card edits a running fast's start time in place", async ({
