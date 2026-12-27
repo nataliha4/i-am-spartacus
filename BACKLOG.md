@@ -597,3 +597,8 @@ see the ongoing conversation for what's actively being worked on.
     a meal with an "until" gets a thin red line under the bar. Meals close
     together share one apple with a count. Tapping an apple shows what and
     when ("Matcha latte, steamed milk · 11:35 AM").
+
+73. **Plan Completion moves to the Plan screen.** The card leaves the
+    Dashboard and sits at the top of the Plan tab, open by default (tap the
+    title to fold it to one line). On another day it's titled "Plan
+    Completion".

@@ -1,6 +1,7 @@
 import { localDate, scheduledOn } from "../../shared/model";
 import { actualCompletionTime, planForDay } from "../../shared/checklist";
 import MoveTime, { movedNote } from "./MoveTime";
+import PlanCompletion from "./PlanCompletion";
 export default function Plan({ model }) {
   const {
     styles,
@@ -108,6 +109,7 @@ export default function Plan({ model }) {
   };
   return (
     <div style={styles.content}>
+      <PlanCompletion model={model} />
       {(() => {
         const planItems = planForDay(
           { entries, recurringSupps, recurringGym, recurringMeals },

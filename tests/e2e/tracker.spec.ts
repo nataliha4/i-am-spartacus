@@ -1508,7 +1508,7 @@ test("on a phone, an entry's Date and Time fields stay inside the edit form", as
   ).toBe(true);
 });
 
-test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day Timeline", async ({
+test("Today's Plan Completion sits at the top of the Plan screen, not on the Dashboard", async ({
   page,
 }) => {
   await login(page, await createAccount());
@@ -1529,33 +1529,30 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
     .fill("Toast");
   await page.getByRole("button", { name: "Log Food" }).click();
 
-  const timeline = page.locator("#day-timeline-card");
-  const completion = page.getByText("🎯 Today's Plan Completion", {
-    exact: true,
-  });
-  await expect(timeline).toBeVisible();
-  await expect(completion).toBeVisible();
-  const completionFollowsTimeline = await completion.evaluate(
-    (node) =>
-      !!(
-        document
-          .querySelector("#day-timeline-card")!
-          .compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
-      ),
-  );
-  expect(completionFollowsTimeline).toBe(true);
-  // Folded to a one-line summary; tapping opens the big percentage.
+  // Not on the Dashboard any more.
+  await expect(page.locator("#plan-completion-card")).toHaveCount(0);
+
+  // At the top of Plan, open: the percentage and the counts.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
   const card = page.locator("#plan-completion-card");
-  await expect(card).toContainText("0% · 0 done · 0 skipped · 1 pending");
-  await expect(card.getByText("0%", { exact: true })).toHaveCount(0);
-  await completion.click();
+  await expect(card).toContainText("🎯 Today's Plan Completion");
   await expect(card.getByText("0%", { exact: true })).toBeVisible();
   await expect(card).toContainText("0 done · 0 skipped · 1 pending");
-  // Open, the percentage still leads to the Plan tab.
-  await card.getByText("0%", { exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Plan for Today", exact: true }),
-  ).toHaveAttribute("aria-current", "page");
+  const cardFirst = await card.evaluate(
+    (node) =>
+      node.parentElement!.firstElementChild === node ||
+      node.parentElement!.firstElementChild!.contains(node),
+  );
+  expect(cardFirst).toBe(true);
+  // Tapping the title folds it to one line.
+  await card.getByText("🎯 Today's Plan Completion", { exact: true }).click();
+  await expect(card.getByText("0%", { exact: true })).toHaveCount(0);
+  await expect(card).toContainText("0% · 0 done · 0 skipped · 1 pending");
+  // Another day: just "Plan Completion".
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(card).not.toContainText("Today's");
 });
 
 test("while eating, each meal shows as an apple on the eating bar", async ({
