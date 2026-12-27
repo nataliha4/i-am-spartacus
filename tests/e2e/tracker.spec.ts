@@ -2588,7 +2588,7 @@ test("Add entry opens inside the Day Timeline, and closes after saving with a co
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
   await expect(timeline.getByText("✓ Food logged")).toBeVisible();
   await expect(food).toHaveCount(0);
-  await expect(timeline).toContainText("1 entry · latest: Toast");
+  await expect(timeline).toContainText("since last meal · 1 entry");
   // Opening it again clears the line.
   await add.click();
   await expect(timeline.getByText("✓ Food logged")).toHaveCount(0);
@@ -2608,19 +2608,36 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
-    .fill("10:45");
+    .fill("00:00");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
 
-  // Still folded: the summary says what was logged.
-  await expect(
-    card.getByText("1 entry · latest: Toast, 10:45 AM", { exact: true }),
-  ).toBeVisible();
+  // Still folded. Today, the summary says how long since the last meal.
+  await expect(card.getByTestId("since-last-meal")).toHaveText(
+    /^🍎 (\d+h )?\d+m since last meal · 1 entry$/,
+  );
   await expect(card.getByText("Toast", { exact: true })).toHaveCount(0);
 
   await card.getByText("🧾 Day Timeline", { exact: true }).click();
   await expect(card.getByText("Toast", { exact: true })).toBeVisible();
+  // Open, the time since the last meal still shows.
+  await expect(card.getByTestId("since-last-meal")).toBeVisible();
   await card.getByText("🧾 Day Timeline", { exact: true }).click();
   await expect(card.getByText("Toast", { exact: true })).toHaveCount(0);
+
+  // Another day: the summary of what was logged that day instead.
+  await page.getByRole("button", { name: "Previous day" }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Porridge");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("10:45");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await expect(
+    card.getByText("1 entry · latest: Porridge, 10:45 AM", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByTestId("since-last-meal")).toHaveCount(0);
 });
 
 test("Settings cards start folded with a one-line summary each", async ({

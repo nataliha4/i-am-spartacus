@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { hoursMinutes, lastMealEnd } from "./lastMeal";
 import { timeRangeLabel } from "../../shared/selectors";
 import NoteLine from "./NoteLine";
 import EntryEditPanel from "./EntryEditPanel";
@@ -20,6 +21,9 @@ export default function Timeline({ model }) {
     editActiveFastDate,
     setEditActiveFastDate,
     saveActiveFastStartTime,
+    entries,
+    appSettings,
+    currentDate,
   } = model;
   // Folded to one summary line each time the Dashboard opens; tapping the
   // title shows the entries. An entry being edited keeps it open.
@@ -74,6 +78,21 @@ export default function Timeline({ model }) {
     </>
   );
   const expanded = open || timelineEditingKey !== null;
+  // Today: how long since the last meal ended, kept up to date each minute.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((tick) => tick + 1), 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const nowMs = Date.now();
+  const lastMeal =
+    currentDate === getTodayDateKey()
+      ? lastMealEnd(entries, { timezone: appSettings.timezone, nowMs })
+      : null;
+  const sinceMeal =
+    lastMeal === null
+      ? null
+      : `🍎 ${hoursMinutes(nowMs - lastMeal)} since last meal`;
   const latest = [...dayTimeline].reverse().find((item) => item.time);
   const summary = [
     `${dayTimeline.length} ${dayTimeline.length === 1 ? "entry" : "entries"}`,
@@ -102,13 +121,24 @@ export default function Timeline({ model }) {
               {expanded ? "▲" : "▼"}
             </span>
           </div>
-          {!expanded && (
+          {sinceMeal ? (
             <div
+              data-testid="since-last-meal"
               onClick={() => setOpen(true)}
               style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
             >
-              {summary}
+              {sinceMeal} · {dayTimeline.length}{" "}
+              {dayTimeline.length === 1 ? "entry" : "entries"}
             </div>
+          ) : (
+            !expanded && (
+              <div
+                onClick={() => setOpen(true)}
+                style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
+              >
+                {summary}
+              </div>
+            )
           )}
           {addSection}
           {expanded && (
@@ -342,8 +372,13 @@ export default function Timeline({ model }) {
           <div style={{ ...styles.cardTitle, marginBottom: "0.5rem" }}>
             🧾 Day Timeline
           </div>
-          <div style={{ fontSize: "16px", color: "#666" }}>
-            Nothing logged yet
+          <div
+            data-testid={sinceMeal ? "since-last-meal" : undefined}
+            style={{ fontSize: "16px", color: "#666" }}
+          >
+            {sinceMeal
+              ? `${sinceMeal} · nothing logged yet`
+              : "Nothing logged yet"}
           </div>
           {addSection}
         </div>

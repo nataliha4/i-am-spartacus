@@ -621,3 +621,9 @@ see the ongoing conversation for what's actively being worked on.
     review step and its reader note are gone for my own account (Dad's
     screenshot import keeps them; ScreenshotImport's food mode is now
     unused and can be removed).
+
+76. **Time since last meal on the Timeline.** Today, the Day Timeline's
+    summary reads "🍎 1h 25m since last meal · 4 entries" (folded or
+    open), counting from the last meal's until, or its start without one,
+    including last night's; it updates every minute. Other days keep "N
+    entries · latest: …"; with no meals logged it's the plain summary.
