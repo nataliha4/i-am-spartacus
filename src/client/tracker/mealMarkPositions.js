@@ -2,8 +2,9 @@ import { instant } from "../../shared/model";
 
 /**
  * The 🍎 marks for the eating window's bar: each food entry eaten between
- * startMs and endMs, at its place on the bar (0–100), with its "until" as a
- * stretch when it has one. Meals close together share one mark.
+ * startMs and endMs, at its place on the bar (0–100): its time, or the
+ * middle of its "until" stretch when it has one. Meals close together
+ * share one mark.
  */
 export function mealMarks(
   entries,
@@ -37,25 +38,28 @@ export function mealMarks(
         } catch {
           // An odd until is just left out.
         }
+      const startAt = at(ms);
       meals.push({
         ms,
         time: entry.time,
-        at: at(ms),
+        at: startAt,
         untilAt,
+        // The apple sits in the middle of a meal that lasted a while.
+        markAt: untilAt === null ? startAt : (startAt + untilAt) / 2,
         text: label(entry),
       });
     }
-  meals.sort((a, b) => a.ms - b.ms);
+  meals.sort((a, b) => a.markAt - b.markAt || a.ms - b.ms);
   // Marks closer than this (in % of the bar) would overlap: they merge.
   const near = 5;
   const marks = [];
   for (const meal of meals) {
     const last = marks[marks.length - 1];
-    if (last && meal.at - last.at < near) {
+    if (last && meal.markAt - last.at < near) {
       last.meals.push(meal);
       continue;
     }
-    marks.push({ at: meal.at, meals: [meal] });
+    marks.push({ at: meal.markAt, meals: [meal] });
   }
   return marks;
 }

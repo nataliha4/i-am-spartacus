@@ -23,10 +23,12 @@ test("each meal in the eating window becomes a mark at its time", () => {
     { startMs, endMs, timezone: tz, label, nowMs },
   );
   expect(marks).toHaveLength(2);
-  expect(marks[0]!.at).toBe(0);
   expect(marks[0]!.meals[0]!.text).toBe("Yogurt");
-  // 9:26–10:00 of a 9:26–16:30 window: 34 of 424 minutes.
+  // 9:26–10:00 of a 9:26–16:30 window: 34 of 424 minutes; the apple sits in
+  // the middle of that stretch.
+  expect(marks[0]!.meals[0]!.at).toBe(0);
   expect(marks[0]!.meals[0]!.untilAt).toBeCloseTo((34 / 424) * 100, 5);
+  expect(marks[0]!.at).toBeCloseTo((17 / 424) * 100, 5);
   expect(marks[1]!.at).toBeCloseTo((129 / 424) * 100, 5);
   expect(marks[1]!.meals[0]).toMatchObject({
     text: "Matcha latte",
