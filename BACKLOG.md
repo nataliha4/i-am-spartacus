@@ -627,3 +627,10 @@ see the ongoing conversation for what's actively being worked on.
     open), counting from the last meal's until, or its start without one,
     including last night's; it updates every minute. Other days keep "N
     entries · latest: …"; with no meals logged it's the plain summary.
+
+77. **The last eating window while fasting.** Opening the fasting card's
+    details ("You're Fasting ›") shows the eating window that just ended
+    (previous fast's end to this fast's start) as a thin bar with small
+    apples and red until-lines, "Eating window 9:26 AM – 4:45 PM · 3
+    meals"; tapping an apple shows the meal. Hidden while the details are
+    closed.

@@ -3,7 +3,7 @@ import { localDate, scheduledOn } from "../../shared/model";
 import MoveTime, { movedNote } from "./MoveTime";
 import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
-import MealMarks from "./MealMarks";
+import MealMarks, { LastEatingWindow } from "./MealMarks";
 import { mealMarks } from "./mealMarkPositions";
 import WeightCard, { isWeightDone } from "./WeightCard";
 export default function Dashboard({ model }) {
@@ -551,6 +551,12 @@ export default function Dashboard({ model }) {
                               Edit start time
                             </button>
                           </div>
+                          <LastEatingWindow
+                            entries={entries}
+                            fastStartMs={activeFast.startTimestampMs}
+                            timezone={appSettings.timezone}
+                            formatTime12h={formatTime12h}
+                          />
                         </>
                       )}
                     </div>

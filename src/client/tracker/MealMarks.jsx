@@ -1,10 +1,17 @@
 import { useEffect, useState } from "react";
+import { localTime } from "../../shared/model";
+import { mealMarks } from "./mealMarkPositions";
 
 /**
  * Wraps the eating window's bar: a 🍎 above it for each meal (tap one to
  * see what and when), and a thin line under it for a meal's "until".
  */
-export default function MealMarks({ marks, formatTime12h, children }) {
+export default function MealMarks({
+  marks,
+  formatTime12h,
+  children,
+  small = false,
+}) {
   const [open, setOpen] = useState(null);
   useEffect(() => {
     if (open === null) return undefined;
@@ -20,7 +27,7 @@ export default function MealMarks({ marks, formatTime12h, children }) {
   );
   return (
     <div data-testid="meal-marks">
-      <div style={{ position: "relative", height: "24px" }}>
+      <div style={{ position: "relative", height: small ? "18px" : "24px" }}>
         {marks.map((mark, index) => {
           const names = mark.meals
             .map((meal) => `${meal.text} · ${formatTime12h(meal.time)}`)
@@ -42,7 +49,7 @@ export default function MealMarks({ marks, formatTime12h, children }) {
                 border: 0,
                 padding: 0,
                 background: "transparent",
-                fontSize: "18px",
+                fontSize: small ? "13px" : "18px",
                 lineHeight: 1,
                 cursor: "pointer",
                 WebkitTapHighlightColor: "transparent",
@@ -74,7 +81,7 @@ export default function MealMarks({ marks, formatTime12h, children }) {
             role="status"
             style={{
               position: "absolute",
-              bottom: "26px",
+              bottom: small ? "20px" : "26px",
               left: `${place(marks[open].at)}%`,
               transform: `translateX(-${place(marks[open].at)}%)`,
               maxWidth: "min(280px, 85vw)",
@@ -114,6 +121,57 @@ export default function MealMarks({ marks, formatTime12h, children }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * While fasting, in the fasting card's details: the eating window that just
+ * ended (from the previous fast's end to this fast's start), as a thin bar
+ * with its meals as small apples.
+ */
+export function LastEatingWindow({
+  entries,
+  fastStartMs,
+  timezone,
+  formatTime12h,
+}) {
+  const fastStart = Number(fastStartMs);
+  const previousEnd = Object.values(entries || {})
+    .flatMap((day) => day?.fasting || [])
+    .map((fast) => Number(fast.endTimestampMs))
+    .filter((ms) => Number.isFinite(ms) && ms <= fastStart)
+    .reduce((latest, ms) => Math.max(latest, ms), -Infinity);
+  if (!Number.isFinite(previousEnd) || !Number.isFinite(fastStart)) return null;
+  const marks = mealMarks(entries, {
+    startMs: previousEnd,
+    endMs: fastStart,
+    timezone,
+    nowMs: fastStart,
+    label: (entry) => String(entry.note || "Meal"),
+  });
+  const meals = marks.reduce((count, mark) => count + mark.meals.length, 0);
+  const time = (ms) => formatTime12h(localTime(ms, timezone));
+  return (
+    <div
+      data-testid="last-eating-window"
+      style={{
+        marginTop: "1rem",
+        paddingTop: "0.75rem",
+        borderTop: "1px dashed #ddd",
+      }}
+    >
+      <div style={{ fontSize: "12px", color: "#777", marginBottom: "2px" }}>
+        Eating window {time(previousEnd)} – {time(fastStart)} ·{" "}
+        {meals === 0
+          ? "no meals logged"
+          : `${meals} ${meals === 1 ? "meal" : "meals"}`}
+      </div>
+      <MealMarks marks={marks} formatTime12h={formatTime12h} small>
+        <div
+          style={{ height: "5px", borderRadius: "3px", background: "#a9dfbf" }}
+        />
+      </MealMarks>
     </div>
   );
 }

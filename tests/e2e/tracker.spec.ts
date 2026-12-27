@@ -1631,6 +1631,33 @@ test("Upcoming links to the Plan screen, and stays as one line once everything's
   await expect(planTab).toHaveAttribute("aria-current", "page");
 });
 
+test("while fasting, the details show the last eating window with its meals", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
+  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Matcha latte");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await expect(page.getByTestId("meal-marks")).toBeVisible();
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
+
+  // Folded away until the details are opened.
+  const fasting = page.locator("#fasting-card");
+  const window = fasting.getByTestId("last-eating-window");
+  await expect(window).toHaveCount(0);
+  await fasting.getByRole("button", { name: /You're Fasting!/ }).click();
+  await expect(window).toContainText(/Eating window .+ – .+ · 1 meal/);
+  const apple = window.getByRole("button", { name: /^Meal: Matcha latte · / });
+  await apple.click();
+  await expect(window.getByRole("status")).toContainText("Matcha latte · ");
+  // Closing the details hides it again.
+  await fasting.getByRole("button", { name: /You're Fasting!/ }).click();
+  await expect(window).toHaveCount(0);
+});
+
 test("the Fasting card edits a running fast's start time in place", async ({
   page,
 }) => {
