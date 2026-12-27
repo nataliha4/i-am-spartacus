@@ -1,5 +1,5 @@
 import { planForDay } from "../../shared/checklist";
-import { scheduledOn } from "../../shared/model";
+import { localDate, scheduledOn } from "../../shared/model";
 import MoveTime, { movedNote } from "./MoveTime";
 import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
@@ -844,15 +844,54 @@ export default function Dashboard({ model }) {
         const nowTotalMin = now.getHours() * 60 + now.getMinutes();
         // Today's pending items, including ones moved here from another
         // day; items moved away to another day wait there instead.
-        const allPendingItems = planForDay(
+        const dayPlan = planForDay(
           { entries, recurringSupps, recurringGym, recurringMeals },
           currentDate,
           scheduledOn,
-        ).filter(
+        );
+        const allPendingItems = dayPlan.filter(
           ({ item, done, failed }) =>
             !done && !failed && !item.movedAway && item.time,
         );
-        if (allPendingItems.length === 0) return null;
+        // Nothing planned at all: no card. Everything handled: one line,
+        // still with the way to the Plan screen.
+        if (dayPlan.length === 0) return null;
+        const viewingToday =
+          currentDate === localDate(Date.now(), appSettings.timezone);
+        const openPlan = () => {
+          setActiveTab("plan");
+          window.scrollTo(0, 0);
+        };
+        const planLink = (text) => (
+          <button
+            type="button"
+            onClick={openPlan}
+            style={{
+              border: 0,
+              padding: 0,
+              background: "transparent",
+              color: "#6b46c1",
+              fontSize: "15px",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            {text}
+          </button>
+        );
+        if (allPendingItems.length === 0)
+          return (
+            <div
+              id="upcoming-card"
+              style={{ ...styles.card, padding: "1rem 1.5rem" }}
+            >
+              <span style={{ fontSize: "15px", color: "#555" }}>
+                🔔 Nothing else planned {viewingToday ? "today" : "that day"}
+                {" · "}
+              </span>
+              {planLink("See plan ›")}
+            </div>
+          );
 
         // Only show the nearest-scheduled item(s) — once marked done/skipped, the next one surfaces automatically
         const nearestTime = allPendingItems[0].item.time;
@@ -1114,6 +1153,9 @@ export default function Dashboard({ model }) {
                 </div>
               );
             })}
+            <div style={{ marginTop: "0.75rem" }}>
+              {planLink(viewingToday ? "See plan for today ›" : "See plan ›")}
+            </div>
           </div>
         );
       })()}

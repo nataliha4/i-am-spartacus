@@ -602,3 +602,10 @@ see the ongoing conversation for what's actively being worked on.
     Dashboard and sits at the top of the Plan tab, open by default (tap the
     title to fold it to one line). On another day it's titled "Plan
     Completion".
+
+74. **Upcoming links to the Plan.** The Dashboard's Upcoming card ends with
+    "See plan for today ›" (opens the Plan screen). Once everything is done
+    or skipped it stays as one line, "🔔 Nothing else planned today · See
+    plan ›", instead of disappearing; with nothing planned at all it's
+    hidden. A step towards dropping the Plan tab (also needs links from
+    Stats and Settings, and "‹ Home" on Plan).

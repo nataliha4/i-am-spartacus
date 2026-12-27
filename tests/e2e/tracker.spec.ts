@@ -1576,6 +1576,41 @@ test("while eating, each meal shows as an apple on the eating bar", async ({
   await expect(marks.getByRole("status")).toHaveCount(0);
 });
 
+test("Upcoming links to the Plan screen, and stays as one line once everything's handled", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
+  await page.getByText("+ Add Recurring Pills", { exact: true }).click();
+  const addCard = page.locator("#add-recurring-pills-card");
+  await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await addCard.locator('input[type="time"]').fill("00:00");
+  await page
+    .getByRole("button", { name: "Add Recurring Pills", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const upcoming = page.locator("#upcoming-card");
+  const planTab = page.getByRole("button", {
+    name: "Plan for Today",
+    exact: true,
+  });
+  await upcoming
+    .getByRole("button", { name: "See plan for today ›", exact: true })
+    .click();
+  await expect(planTab).toHaveAttribute("aria-current", "page");
+
+  // Skipped: Upcoming shrinks to one line that still leads to the plan.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await upcoming.getByText("Magnesium", { exact: true }).click();
+  await upcoming.getByText("Mark as Skipped", { exact: true }).click();
+  await expect(upcoming).toContainText("Nothing else planned today");
+  await upcoming
+    .getByRole("button", { name: "See plan ›", exact: true })
+    .click();
+  await expect(planTab).toHaveAttribute("aria-current", "page");
+});
+
 test("the Fasting card edits a running fast's start time in place", async ({
   page,
 }) => {
@@ -2438,9 +2473,11 @@ test("a planned item moves to tomorrow: today's row says where it went, and tomo
     }),
   ]);
 
-  // Today has nothing left pending; tomorrow has Yoga at 9:00 AM.
+  // Today has nothing left pending (one line); tomorrow has Yoga at 9:00 AM.
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  await expect(page.locator("#upcoming-card")).toHaveCount(0);
+  await expect(page.locator("#upcoming-card")).toContainText(
+    "Nothing else planned today",
+  );
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(page.getByLabel("Tracker date")).toHaveValue(tomorrow);
   const upcoming = page.locator("#upcoming-card");
