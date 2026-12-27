@@ -31,16 +31,16 @@ export async function policyPage(path: string) {
           browser-only tracker remain under your control.
         </p>
         <p>
-          If you use "From a photo" on your own Timeline, or "From a screenshot"
-          on a Timeline shared with you, the picture you choose is sent to
-          Anthropic's Claude API to read the food or readings in it, together
-          with any note you add for the reader and that Timeline's timezone. The
-          note is not stored. A smaller copy of a photo of your own meal is kept
-          with the food entry it became part of, so you can look at it again,
-          until you remove it or delete that entry or your account; exports
-          don't include these photos. Screenshots read for a Timeline shared
-          with you are not stored; only the entries you review and add are
-          saved.
+          If you fill in a meal from a photo on your own Timeline, or use "From
+          a screenshot" on a Timeline shared with you, the picture you choose is
+          sent to Anthropic's Claude API to read the food or readings in it,
+          together with any note you add for the reader and that Timeline's
+          timezone. The note is not stored. A smaller copy of a photo of your
+          own meal is kept with the food entry it became part of, so you can
+          look at it again, until you remove it or delete that entry or your
+          account; exports don't include these photos. Screenshots read for a
+          Timeline shared with you are not stored; only the entries you review
+          and add are saved.
         </p>
         <h2>Access and retention</h2>
         <p>

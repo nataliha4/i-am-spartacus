@@ -304,7 +304,9 @@ export default () => {
       severity,
       appSettings.timezone,
     );
+  // Returns the new entry's id (or false when it couldn't be saved).
   const addEntry = async (category, data) => {
+    const id = crypto.randomUUID();
     const timestamp = new Date().toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
@@ -323,7 +325,7 @@ export default () => {
                   ...data,
                   timestamp,
                   timezone,
-                  id: crypto.randomUUID(),
+                  id,
                 },
               ]
             : [
@@ -331,7 +333,7 @@ export default () => {
                   ...data,
                   timestamp,
                   timezone,
-                  id: crypto.randomUUID(),
+                  id,
                 },
               ],
         },
@@ -404,7 +406,7 @@ export default () => {
       setHistoryView("charts");
       setActiveTab("history");
     } else setActiveTab("dashboard");
-    return true;
+    return id;
   };
   const deleteEntry = async (category, id, revision, { stay = false } = {}) => {
     if (

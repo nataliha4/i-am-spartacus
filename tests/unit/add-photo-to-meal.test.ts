@@ -49,3 +49,13 @@ test("the until time only moves forward, and only for today's meal", () => {
     }),
   ).not.toHaveProperty("until");
 });
+
+test("an empty meal starts with the name as read", () => {
+  expect(
+    mergeIntoMeal(
+      { note: "", notes: "", time: "13:10" },
+      [{ note: "Grilled salmon, rice" }, { note: "Lemon water" }],
+      { now: "13:10", isToday: false },
+    ).note,
+  ).toBe("Grilled salmon, rice, lemon water");
+});

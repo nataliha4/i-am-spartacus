@@ -48,7 +48,9 @@ function monthShort(dateKey) {
 
 export default function Tracker({ email, name, onLogout, onDeleted }) {
   const model = useTrackerModel();
-  model.renderAddEntryCard = () => <AddEntryCard model={model} />;
+  model.renderAddEntryCard = (props) => (
+    <AddEntryCard model={model} {...props} />
+  );
   const {
     setActiveTab,
     parseLocalDate,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { timeRangeLabel } from "../../shared/selectors";
 import NoteLine from "./NoteLine";
 import EntryEditPanel from "./EntryEditPanel";
@@ -27,6 +27,52 @@ export default function Timeline({ model }) {
   // Each entry is folded to its name and time; tapping one opens it for
   // reading (details, notes and an Edit button). One open at a time.
   const [openId, setOpenId] = useState(null);
+  // ➕ Add entry opens the tiles inside this card; once added (or closed)
+  // they go away, leaving "✓ Food logged" under the summary.
+  // A form left open (say, while on another tab) is still there on return.
+  const [adding, setAdding] = useState(Boolean(model.addEntryType));
+  const [notice, setNotice] = useState("");
+  const closeAdding = useCallback((message) => {
+    setAdding(false);
+    if (message) setNotice(message);
+  }, []);
+  const addSection = (
+    <>
+      {notice && !adding && (
+        <div
+          role="status"
+          style={{ marginTop: "0.4rem", fontSize: "15px", color: "#1e7e4f" }}
+        >
+          ✓ {notice}
+        </div>
+      )}
+      {adding ? (
+        model.renderAddEntryCard({ onClose: closeAdding })
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setNotice("");
+            setAdding(true);
+          }}
+          style={{
+            display: "block",
+            marginTop: "0.6rem",
+            marginBottom: "0.25rem",
+            border: 0,
+            padding: 0,
+            background: "transparent",
+            color: "#6b46c1",
+            fontSize: "16px",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          ➕ Add entry
+        </button>
+      )}
+    </>
+  );
   const expanded = open || timelineEditingKey !== null;
   const latest = [...dayTimeline].reverse().find((item) => item.time);
   const summary = [
@@ -64,8 +110,9 @@ export default function Timeline({ model }) {
               {summary}
             </div>
           )}
+          {addSection}
           {expanded && (
-            <div>
+            <div style={{ marginTop: "0.75rem" }}>
               {dayTimeline.map((item) => {
                 const editingThis = timelineEditingKey === item.id;
                 if (editingThis && item.milestone) {
@@ -298,6 +345,7 @@ export default function Timeline({ model }) {
           <div style={{ fontSize: "16px", color: "#666" }}>
             Nothing logged yet
           </div>
+          {addSection}
         </div>
       )}
     </>

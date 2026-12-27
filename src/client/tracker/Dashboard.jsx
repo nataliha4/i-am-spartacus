@@ -63,7 +63,6 @@ export default function Dashboard({ model }) {
     confirmNotes,
     setConfirmNotes,
     markRecurringFailed,
-    renderAddEntryCard,
     setActiveTab,
     isWeightFailed,
     markWeightFailed,
@@ -1160,7 +1159,6 @@ export default function Dashboard({ model }) {
         );
       })()}
 
-      {renderAddEntryCard()}
       <Timeline model={model} />
     </div>
   );

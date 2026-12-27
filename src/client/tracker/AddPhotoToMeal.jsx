@@ -43,7 +43,15 @@ export function mergeIntoMeal(meal, foods, { now, isToday }) {
   const extraNotes = foods
     .map((food) => String(food.notes || "").trim())
     .filter(Boolean);
-  const note = [String(meal.note || "").trim(), ...names.map(asListItem)]
+  const start = String(meal.note || "").trim();
+  // Lower-cased only when joining a list ("Oatmeal, fresh raspberries"); an
+  // empty meal starts with the name as read.
+  const note = [
+    start,
+    ...names.map((name, index) =>
+      start || index > 0 ? asListItem(name) : name,
+    ),
+  ]
     .filter(Boolean)
     .join(", ");
   const notes = [String(meal.notes || "").trim(), ...extraNotes]
@@ -77,6 +85,7 @@ export default function AddPhotoToMeal({
   timezone,
   isToday,
   today,
+  title = "📷 Add from a photo",
   // The photos read, to keep with the meal when it's saved (Undo takes
   // them back).
   onPhotosRead = () => {},
@@ -169,6 +178,37 @@ export default function AddPhotoToMeal({
   };
   return (
     <div>
+      {phase === "idle" && (
+        <div style={{ marginTop: "0.5rem" }}>
+          <div
+            style={{
+              fontSize: "14px",
+              fontWeight: 700,
+              color: "#3d2a70",
+              marginBottom: "0.4rem",
+            }}
+          >
+            {title}
+          </div>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
+            <label style={sourceButton}>
+              <PictureInput
+                camera
+                label="Take a photo to add"
+                onFiles={(files) => void read(files)}
+              />
+              📸 Camera
+            </label>
+            <label style={sourceButton}>
+              <PictureInput
+                label="Add from a photo"
+                onFiles={(files) => void read(files)}
+              />
+              🖼️ Gallery
+            </label>
+          </div>
+        </div>
+      )}
       {added && (
         <div
           id="add-photo-to-meal"
@@ -200,37 +240,6 @@ export default function AddPhotoToMeal({
               Undo
             </button>
           )}
-        </div>
-      )}
-      {phase === "idle" && (
-        <div style={{ marginTop: "0.5rem" }}>
-          <div
-            style={{
-              fontSize: "14px",
-              fontWeight: 700,
-              color: "#3d2a70",
-              marginBottom: "0.4rem",
-            }}
-          >
-            📷 Add from a photo
-          </div>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <label style={sourceButton}>
-              <PictureInput
-                camera
-                label="Take a photo to add"
-                onFiles={(files) => void read(files)}
-              />
-              📸 Camera
-            </label>
-            <label style={sourceButton}>
-              <PictureInput
-                label="Add from a photo"
-                onFiles={(files) => void read(files)}
-              />
-              🖼️ Gallery
-            </label>
-          </div>
         </div>
       )}
       {phase === "reading" && (

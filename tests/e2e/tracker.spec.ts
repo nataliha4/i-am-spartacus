@@ -57,13 +57,33 @@ async function editEntry(
 }
 
 async function openAddEntry(page: Page) {
-  const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
-  await expect(card).toBeVisible();
-  // While a form is still open (e.g. a save in flight) there's no ▼/▲.
-  const folded = card.getByText("▼", { exact: true });
-  await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible();
-  if (await folded.isVisible())
-    await card.getByText("➕ Add Entry", { exact: true }).click();
+  // Dad's shared Timeline still has its own Add Entry card; mine opens
+  // from "➕ Add entry" inside the Day Timeline card.
+  const shared = page.locator("#shared-add-entry-card");
+  const timeline = page.locator("#day-timeline-card");
+  await expect(shared.or(timeline).first()).toBeVisible();
+  if (await shared.isVisible()) {
+    // While a form is still open (e.g. a save in flight) there's no ▼/▲.
+    const folded = shared.getByText("▼", { exact: true });
+    await expect(
+      folded.or(shared.getByText("▲", { exact: true })),
+    ).toBeVisible();
+    if (await folded.isVisible())
+      await shared.getByText("➕ Add Entry", { exact: true }).click();
+    return;
+  }
+  // Wait out a save still in flight (its form stays until it's done):
+  // then either the tiles are already open (with Close) or the link is back.
+  const link = timeline.getByRole("button", {
+    name: "➕ Add entry",
+    exact: true,
+  });
+  const close = page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: "Close", exact: true });
+  await expect(link.or(close).first()).toBeVisible({ timeout: 15000 });
+  if (await link.isVisible()) await link.click();
+  await expect(close).toBeVisible();
 }
 
 const url = process.env.TEST_DATABASE_URL;
@@ -1701,7 +1721,10 @@ test("the Weight card moves to Stats, above Weight Trend, once today's weigh-in 
 }) => {
   await login(page, await createAccount());
   const dashboardWeight = page.getByText("⚖️ Weight", { exact: true });
-  const addEntry = page.getByText("➕ Add Entry", { exact: true });
+  const addEntry = page.getByRole("button", {
+    name: "➕ Add entry",
+    exact: true,
+  });
   const comesBefore = async (first: Locator, second: Locator) =>
     first.evaluate(
       (a, b) =>
@@ -2536,32 +2559,39 @@ test("Stats Filters start folded with a summary; Search stays visible on the Lis
   await expect(page.getByLabel("Search")).toBeVisible();
 });
 
-test("Add Entry starts folded, opens on tap, and folds back after saving", async ({
+test("Add entry opens inside the Day Timeline, and closes after saving with a confirmation", async ({
   page,
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-  const card = page.locator("#add-entry-card");
-  const food = card.getByRole("button", { name: /Food/ });
-  await expect(card.getByText("➕ Add Entry", { exact: true })).toBeVisible();
+  const timeline = page.locator("#day-timeline-card");
+  const add = timeline.getByRole("button", {
+    name: "➕ Add entry",
+    exact: true,
+  });
+  const food = timeline.getByRole("button", { name: /Food/ });
+  // No separate Add Entry card: the Timeline has the link.
+  await expect(page.getByText("➕ Add Entry", { exact: true })).toHaveCount(0);
+  await expect(timeline).toContainText("Nothing logged yet");
   await expect(food).toHaveCount(0);
 
-  // Tapping the title opens the tiles; tapping again folds them.
-  await card.getByText("➕ Add Entry", { exact: true }).click();
+  // The link opens the tiles in the card; Close closes them.
+  await add.click();
   await expect(food).toBeVisible();
-  await card.getByText("➕ Add Entry", { exact: true }).click();
+  await timeline.getByRole("button", { name: "Close", exact: true }).click();
   await expect(food).toHaveCount(0);
 
-  // After logging an entry, the card folds back.
-  await card.getByText("➕ Add Entry", { exact: true }).click();
+  // After logging an entry, the tiles close with "✓ Food logged".
+  await add.click();
   await food.click();
   await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
-  await openTimeline(page);
-  await expect(
-    page.locator("#day-timeline-card").getByText("Toast", { exact: true }),
-  ).toBeVisible();
+  await expect(timeline.getByText("✓ Food logged")).toBeVisible();
   await expect(food).toHaveCount(0);
+  await expect(timeline).toContainText("1 entry · latest: Toast");
+  // Opening it again clears the line.
+  await add.click();
+  await expect(timeline.getByText("✓ Food logged")).toHaveCount(0);
 });
 
 test("the Day Timeline starts folded with a summary, and opens on tap", async ({
@@ -2770,12 +2800,13 @@ test("typical symptoms are one-tap choices when logging a symptom", async ({
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("a photo of a meal becomes a Food entry after review", async ({
+test("a photo fills in the Food form, and is kept with the meal", async ({
   page,
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
   // A 1×1 PNG stands in for the meal photo; the test server answers with a
   // canned food reading instead of calling the model.
   const lunch = {
@@ -2787,52 +2818,32 @@ test("a photo of a meal becomes a Food entry after review", async ({
     ),
   };
   // Camera opens the camera (one shot); Gallery picks one or more.
-  const camera = page.getByLabel("Take a food photo");
+  const form = page.locator("#add-entry-card");
+  await expect(form).toContainText("📷 Fill in from a photo");
+  const camera = form.getByLabel("Take a photo to add");
   await expect(camera).toHaveAttribute("capture", "environment");
   await expect(camera).not.toHaveAttribute("multiple");
-  await expect(page.getByLabel("Pick food photos")).toHaveAttribute("multiple");
-  await camera.setInputFiles(lunch);
-  // The tray offers both again for a second shot.
-  await expect(page.getByLabel("Take another photo")).toHaveAttribute(
-    "capture",
-    "environment",
-  );
-  await page.getByLabel("Add another photo").setInputFiles(lunch);
+  const gallery = form.getByLabel("Add from a photo");
+  await expect(gallery).toHaveAttribute("multiple");
   const sent = page.waitForRequest((request) =>
     request.url().endsWith("/api/v1/screenshot"),
   );
-  await page
-    .getByRole("button", { name: "Read 2 photos", exact: true })
-    .click();
-  const body = (await sent).postDataJSON();
-  expect(body.images).toHaveLength(2);
-  // Left blank, no note is sent.
-  expect(body).not.toHaveProperty("note");
-  const review = page.locator("#screenshot-review");
-  await expect(review.getByText("Found 1 meal")).toBeVisible();
+  await gallery.setInputFiles([lunch, { ...lunch, name: "lunch2.png" }]);
+  expect((await sent).postDataJSON().images).toHaveLength(2);
+  // The photo fills in what was eaten; the meal is logged as usual.
   await expect(
-    review.getByText("Time set to now; tap Edit if you ate earlier."),
-  ).toBeVisible();
-  await review
-    .getByRole("button", { name: "Add 1 entry", exact: true })
-    .click();
-  // The card folds, keeping the confirmation under its title.
-  const added = page.getByText("✓ Added 1 meal from the photo.");
-  await expect(added).toBeVisible();
-  await expect(page.getByLabel("Take a food photo")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Symptom/ })).toHaveCount(0);
-  // Logging an entry the usual way folds it too; opening clears the line.
-  await openAddEntry(page);
-  await expect(added).toHaveCount(0);
-  await page.getByRole("button", { name: /Journal/ }).click();
-  await page
-    .getByPlaceholder("e.g., Took a nap, called the doctor about a refill")
-    .fill("Walked the dog");
-  await page
-    .getByRole("button", { name: "Log Journal Entry", exact: true })
-    .click();
-  await expect(page.getByText("✓ Journal entry logged")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Symptom/ })).toHaveCount(0);
+    page.getByPlaceholder("e.g., Grilled chicken, rice, and broccoli"),
+  ).toHaveValue("Grilled salmon, rice, broccoli");
+  await expect(form).toContainText("Added: Grilled salmon, rice, broccoli");
+  const kept = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/photos") && response.status() === 200,
+  );
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await kept;
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline.getByText("✓ Food logged")).toBeVisible();
+  await expect(page.locator("#add-entry-card")).toHaveCount(0);
 
   const snapshot = await (await page.request.get("/api/v1/state")).json();
   const food = snapshot.rows.filter(
@@ -2847,7 +2858,6 @@ test("a photo of a meal becomes a Food entry after review", async ({
     }),
   ]);
   await openTimeline(page);
-  const timeline = page.locator("#day-timeline-card");
   const meal = timeline.getByText("Grilled salmon, rice, broccoli", {
     exact: true,
   });

@@ -609,3 +609,15 @@ see the ongoing conversation for what's actively being worked on.
     plan ›", instead of disappearing; with nothing planned at all it's
     hidden. A step towards dropping the Plan tab (also needs links from
     Stats and Settings, and "‹ Home" on Plan).
+
+75. **Add entry inside the Day Timeline; photos inside the Food form.** The
+    separate Add Entry card is gone: the Day Timeline card has "➕ Add
+    entry" (folded or open, and on an empty day), which opens the tiles in
+    the card with a Close button. After adding, they close and "✓ Food
+    logged" shows under the summary. The Food form has "📷 Fill in from a
+    photo" (Camera / Gallery), which fills in what was eaten and notes like
+    "Add from a photo" does in an opened meal (with Undo); the photos are
+    kept with the meal on Log Food. The separate "From a photo" tile, its
+    review step and its reader note are gone for my own account (Dad's
+    screenshot import keeps them; ScreenshotImport's food mode is now
+    unused and can be removed).

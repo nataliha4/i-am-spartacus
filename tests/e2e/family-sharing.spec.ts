@@ -44,13 +44,33 @@ async function openTimeline(page: Page) {
 // The Add Entry card starts folded; open it (when it isn't) before using
 // its tiles.
 async function openAddEntry(page: Page) {
-  const card = page.locator("#add-entry-card, #shared-add-entry-card").first();
-  await expect(card).toBeVisible();
-  // While a form is still open (e.g. a save in flight) there's no ▼/▲.
-  const folded = card.getByText("▼", { exact: true });
-  await expect(folded.or(card.getByText("▲", { exact: true }))).toBeVisible();
-  if (await folded.isVisible())
-    await card.getByText("➕ Add Entry", { exact: true }).click();
+  // Dad's shared Timeline still has its own Add Entry card; mine opens
+  // from "➕ Add entry" inside the Day Timeline card.
+  const shared = page.locator("#shared-add-entry-card");
+  const timeline = page.locator("#day-timeline-card");
+  await expect(shared.or(timeline).first()).toBeVisible();
+  if (await shared.isVisible()) {
+    // While a form is still open (e.g. a save in flight) there's no ▼/▲.
+    const folded = shared.getByText("▼", { exact: true });
+    await expect(
+      folded.or(shared.getByText("▲", { exact: true })),
+    ).toBeVisible();
+    if (await folded.isVisible())
+      await shared.getByText("➕ Add Entry", { exact: true }).click();
+    return;
+  }
+  // Wait out a save still in flight (its form stays until it's done):
+  // then either the tiles are already open (with Close) or the link is back.
+  const link = timeline.getByRole("button", {
+    name: "➕ Add entry",
+    exact: true,
+  });
+  const close = page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: "Close", exact: true });
+  await expect(link.or(close).first()).toBeVisible({ timeout: 15000 });
+  if (await link.isVisible()) await link.click();
+  await expect(close).toBeVisible();
 }
 
 const url = process.env.TEST_DATABASE_URL;
@@ -183,7 +203,7 @@ test("family read-only sharing: add, view, and revoke", async ({
     .click();
   // Back lands on the viewer's own Dashboard.
   await expect(
-    viewerPage.getByText("➕ Add Entry", { exact: true }),
+    viewerPage.getByRole("button", { name: "➕ Add entry", exact: true }),
   ).toBeVisible();
   await expect(viewerPage.getByText("👀 Shared with me")).toHaveCount(0);
 
