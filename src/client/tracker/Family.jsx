@@ -25,7 +25,7 @@ import SharedPlan from "./SharedPlan";
 import ScreenshotImport from "./ScreenshotImport";
 import { SymptomPicker } from "./TypicalSymptoms";
 
-const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
+export const firstName = (name, email) => name?.trim().split(/\s+/)[0] || email;
 
 const ENTRY_CATEGORIES = [
   { category: "symptoms", icon: "🤒", label: "Symptom" },

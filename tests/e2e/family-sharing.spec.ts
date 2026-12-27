@@ -166,6 +166,10 @@ test("family read-only sharing: add, view, and revoke", async ({
   await expect(
     viewerPage.getByRole("button", { name: "Family Sharing", exact: true }),
   ).toHaveCount(0);
+  // The bar turns teal and shows the owner's first name instead.
+  const bar = viewerPage.getByTestId("top-bar");
+  await expect(bar).toHaveCSS("background-color", "rgb(15, 124, 128)");
+  await expect(bar).toContainText("Browser");
   // Read-only: no edit/delete affordances, no Add Entry card here.
   await expect(viewerPage.getByRole("button", { name: "Delete" })).toHaveCount(
     0,

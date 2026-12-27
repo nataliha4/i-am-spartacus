@@ -584,3 +584,10 @@ see the ongoing conversation for what's actively being worked on.
     it full screen; the edit form can remove them. Photos read together go
     with every meal they became. Up to 10 per meal. Dad's screenshots aren't
     kept. Privacy page updated.
+
+71. **Name in the top bar, date as a calendar.** The purple bar shows my
+    first name (from the Google account) in the middle and, on the right,
+    a little calendar with the day number between ‹ ›; tapping it opens the
+    date picker. On another day the calendar turns orange and "Wed Dec 23
+    · Back to today" shows under the name. On Dad's Timeline the bar is
+    teal and shows his first name (Leo).

@@ -5,7 +5,7 @@ import Dashboard from "./Dashboard";
 import Plan from "./Plan";
 import Settings from "./Settings";
 import History from "./History";
-import Family from "./Family";
+import Family, { firstName } from "./Family";
 import { localDate } from "../../shared/model";
 const TABS = [
   { key: "dashboard", icon: "💪", label: "Home", name: "Dashboard" },
@@ -34,7 +34,19 @@ export function dayLabel(dateKey, today) {
   return year === Number(today.slice(0, 4)) ? label : `${label}, ${year}`;
 }
 
-export default function Tracker({ email, onLogout, onDeleted }) {
+const OWN_BAR_COLOR = "#6b46c1";
+const SHARED_BAR_COLOR = "#0f7c80";
+
+/** "DEC" for a YYYY-MM-DD day, for the little calendar. */
+function monthShort(dateKey) {
+  const [year, month] = dateKey.split("-").map(Number);
+  if (!year || !month) return "";
+  return new Intl.DateTimeFormat(undefined, { month: "short" })
+    .format(new Date(year, month - 1, 1))
+    .toUpperCase();
+}
+
+export default function Tracker({ email, name, onLogout, onDeleted }) {
   const model = useTrackerModel();
   model.renderAddEntryCard = () => <AddEntryCard model={model} />;
   const {
@@ -61,7 +73,7 @@ export default function Tracker({ email, onLogout, onDeleted }) {
     fontSize: "24px",
     fontWeight: 700,
     lineHeight: 1,
-    padding: "0.3rem 0.6rem",
+    padding: "0.3rem 0.45rem",
     cursor: "pointer",
     userSelect: "none",
     WebkitTapHighlightColor: "transparent",
@@ -75,11 +87,17 @@ export default function Tracker({ email, onLogout, onDeleted }) {
         paddingBottom: viewing ? "2rem" : "6rem",
       }}
     >
-      {/* One slim bar: 💪 (back to Home) and the day being looked at. While
-          viewing someone else's shared Timeline, this account's own date
-          and tabs don't apply to it, so only the 💪 shows, leaving that
-          Timeline's own controls and its "Back to my Spartacus" button. */}
-      <div style={styles.topBar}>
+      {/* One slim bar: 💪 (back to Home), whose Timeline this is, and a
+          calendar with the day being looked at. While viewing someone
+          else's shared Timeline it turns teal and shows their name; their
+          Timeline has its own date controls, so there's no calendar. */}
+      <div
+        data-testid="top-bar"
+        style={{
+          ...styles.topBar,
+          backgroundColor: viewing ? SHARED_BAR_COLOR : OWN_BAR_COLOR,
+        }}
+      >
         <h1
           onClick={() => setActiveTab("dashboard")}
           style={{
@@ -92,98 +110,137 @@ export default function Tracker({ email, onLogout, onDeleted }) {
         >
           💪<span className="visually-hidden"> I AM SPARTACUS</span>
         </h1>
-        {!viewing && (
-          <>
-            <div
-              style={{
-                flex: 1,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minWidth: 0,
-              }}
-            >
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            textAlign: "center",
+            lineHeight: 1.15,
+            padding: "0.35rem 0.25rem",
+          }}
+        >
+          <div
+            style={{
+              fontSize: "21px",
+              fontWeight: 700,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {viewing
+              ? firstName(viewing.name, String(viewing.email).split("@")[0])
+              : firstName(name, String(email).split("@")[0])}
+          </div>
+          {!viewing && !isToday && (
+            <div style={{ fontSize: "13px", color: "#e9e1fa", marginTop: 3 }}>
+              {dayLabel(currentDate, today)} ·{" "}
               <button
-                onClick={() => shiftDay(-1)}
-                style={arrowStyle}
-                aria-label="Previous day"
                 type="button"
-              >
-                ‹
-              </button>
-              <span
+                onClick={() => setCurrentDate(today)}
                 style={{
-                  position: "relative",
-                  fontWeight: 600,
-                  fontSize: "17px",
-                  whiteSpace: "nowrap",
-                  borderBottom: "1px dashed rgba(255,255,255,0.6)",
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  color: "#fff",
+                  fontSize: "13px",
+                  fontWeight: 700,
+                  textDecoration: "underline",
+                  cursor: "pointer",
                 }}
               >
-                {dayLabel(currentDate, today)}
-                {/* The real date picker, invisible over the label: tapping
-                    the date opens the calendar. */}
-                <input
-                  type="date"
-                  aria-label="Tracker date"
-                  value={currentDate}
-                  onChange={(e) => setCurrentDate(e.target.value)}
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker?.();
-                    } catch {
-                      // Not allowed here; the browser's own tap handling opens it.
-                    }
-                  }}
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    width: "100%",
-                    height: "100%",
-                    opacity: 0,
-                    border: 0,
-                    padding: 0,
-                    fontSize: "16px",
-                    cursor: "pointer",
-                  }}
-                />
-              </span>
-              <button
-                onClick={() => shiftDay(1)}
-                style={arrowStyle}
-                aria-label="Next day"
-                type="button"
-              >
-                ›
+                Back to today
               </button>
             </div>
-            <div
+          )}
+        </div>
+        {viewing ? (
+          <span style={{ minWidth: "2.2rem" }} />
+        ) : (
+          <div style={{ display: "flex", alignItems: "center" }}>
+            <button
+              onClick={() => shiftDay(-1)}
+              style={arrowStyle}
+              aria-label="Previous day"
+              type="button"
+            >
+              ‹
+            </button>
+            <span
+              data-testid="day-calendar"
               style={{
-                minWidth: "2.2rem",
-                display: "flex",
-                justifyContent: "flex-end",
+                position: "relative",
+                width: 38,
+                borderRadius: 7,
+                overflow: "hidden",
+                background: "#fff",
+                textAlign: "center",
+                lineHeight: 1,
+                boxShadow: isToday
+                  ? "0 1px 2px rgba(0,0,0,0.25)"
+                  : "0 0 0 3px #f39c12",
               }}
             >
-              {!isToday && (
-                <button
-                  onClick={() => setCurrentDate(today)}
-                  style={{
-                    border: 0,
-                    borderRadius: "14px",
-                    background: "#fff",
-                    color: "#6b46c1",
-                    fontWeight: 700,
-                    fontSize: "13px",
-                    padding: "0.3rem 0.7rem",
-                    cursor: "pointer",
-                  }}
-                  type="button"
-                >
-                  Today
-                </button>
-              )}
-            </div>
-          </>
+              <span
+                style={{
+                  display: "block",
+                  background: isToday ? "#e74c3c" : "#f39c12",
+                  color: "#fff",
+                  fontSize: "9px",
+                  fontWeight: 700,
+                  letterSpacing: "0.5px",
+                  padding: "3px 0 2px",
+                }}
+              >
+                {monthShort(currentDate)}
+              </span>
+              <span
+                style={{
+                  display: "block",
+                  color: "#333",
+                  fontSize: "18px",
+                  fontWeight: 800,
+                  padding: "3px 0 4px",
+                }}
+              >
+                {Number(currentDate.slice(8, 10)) || ""}
+              </span>
+              {/* The real date picker, invisible over the calendar: tapping
+                  it opens the calendar. */}
+              <input
+                type="date"
+                aria-label="Tracker date"
+                value={currentDate}
+                onChange={(e) => setCurrentDate(e.target.value)}
+                onClick={(e) => {
+                  try {
+                    e.currentTarget.showPicker?.();
+                  } catch {
+                    // Not allowed here; the browser's own tap handling opens it.
+                  }
+                }}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  opacity: 0,
+                  border: 0,
+                  padding: 0,
+                  fontSize: "16px",
+                  cursor: "pointer",
+                }}
+              />
+            </span>
+            <button
+              onClick={() => shiftDay(1)}
+              style={arrowStyle}
+              aria-label="Next day"
+              type="button"
+            >
+              ›
+            </button>
+          </div>
         )}
       </div>
 

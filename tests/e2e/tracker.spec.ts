@@ -801,7 +801,9 @@ test("adding an entry while viewing a non-today date shows a clear warning", asy
     page.getByText("This will be added to Jan 2, 2020, not today."),
   ).toHaveCount(2);
 
-  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Back to today", exact: true })
+    .click();
   await expect(page.getByText(/not today\./)).toHaveCount(0);
 });
 
@@ -1377,18 +1379,23 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("on a phone, a slim top bar shows the day and the tabs sit at the bottom", async ({
+test("on a phone, a slim top bar shows whose Timeline and the day, and the tabs sit at the bottom", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, await createAccount());
-  const bar = page.getByRole("heading", { level: 1 }).locator("..");
-  await expect(bar).toContainText(/Today, \w+ \w+ \d+/);
+  const bar = page.getByTestId("top-bar");
+  const calendar = bar.getByTestId("day-calendar");
+  // My first name in the middle, today's day on the little calendar.
+  await expect(bar).toContainText("Browser");
+  const today = await page.getByLabel("Tracker date").inputValue();
+  await expect(calendar).toContainText(String(Number(today.slice(8, 10))));
+  await expect(bar).toHaveCSS("background-color", "rgb(107, 70, 193)");
   await expect(
-    page.getByRole("button", { name: "Today", exact: true }),
+    page.getByRole("button", { name: "Back to today", exact: true }),
   ).toHaveCount(0);
   const top = await bar.boundingBox();
-  expect(top!.height).toBeLessThan(70);
+  expect(top!.height).toBeLessThan(80);
 
   // The tabs stay fixed at the bottom of the screen, with short labels.
   const tabs = page.getByRole("navigation", { name: "Tabs" });
@@ -1405,11 +1412,15 @@ test("on a phone, a slim top bar shows the day and the tabs sit at the bottom", 
     tabs.getByRole("button", { name: "Plan for Today" }),
   ).toHaveAttribute("aria-current", "page");
 
-  // Another day: its date, and a Today button to come back.
+  // Another day: its date under my name, and a way back to today.
   await page.getByRole("button", { name: "Previous day" }).click();
-  await expect(bar).not.toContainText("Today,");
-  await page.getByRole("button", { name: "Today", exact: true }).click();
-  await expect(bar).toContainText("Today,");
+  await expect(bar).toContainText("Back to today");
+  await expect(page.getByLabel("Tracker date")).not.toHaveValue(today);
+  await page
+    .getByRole("button", { name: "Back to today", exact: true })
+    .click();
+  await expect(page.getByLabel("Tracker date")).toHaveValue(today);
+  await expect(bar).not.toContainText("Back to today");
   // 💪 goes back Home.
   await page.getByRole("heading", { level: 1 }).click();
   await expect(tabs.getByRole("button", { name: "Dashboard" })).toHaveAttribute(
