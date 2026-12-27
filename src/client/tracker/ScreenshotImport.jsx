@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { MAX_READER_NOTE } from "../../shared/limits";
+import { keepCopies, keepPhotos } from "./EntryPhotos";
 import { localTime } from "../../shared/model";
 import { historyItems, timeRangeLabel } from "../../shared/selectors";
 import {
@@ -269,8 +270,29 @@ export default function ScreenshotImport({
     try {
       await api(commitPath, { operations }, crypto.randomUUID());
       const count = items.filter((item) => item.checked).length;
+      // My own meals keep a smaller copy of the photos they were read from.
+      // The meals are saved either way; a failure here is only mentioned.
+      let photosKept = true;
+      if (foodOnly) {
+        const entryIds = operations
+          .filter(
+            (op) =>
+              op.action === "put" &&
+              op.row.kind === "entry" &&
+              op.row.category === "food",
+          )
+          .map((op) => op.row.id);
+        try {
+          await keepPhotos(
+            entryIds,
+            await keepCopies(picked.map((shot) => shot.file)),
+          );
+        } catch {
+          photosKept = false;
+        }
+      }
       reset();
-      await onSaved(count);
+      await onSaved(count, { photosKept });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Unable to save");
     } finally {

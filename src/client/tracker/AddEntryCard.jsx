@@ -248,10 +248,11 @@ export default function AddEntryCard({ model }) {
           formatTime12h={formatTime12h}
           parseLocalDate={parseLocalDate}
           onActiveChange={setImporting}
-          onSaved={async (count) => {
+          onSaved={async (count, { photosKept = true } = {}) => {
             await refresh();
             setNotice(
-              `Added ${count} ${count === 1 ? "meal" : "meals"} from the photo.`,
+              `Added ${count} ${count === 1 ? "meal" : "meals"} from the photo.` +
+                (photosKept ? "" : " The photo couldn't be kept."),
             );
             setOpen(false);
           }}

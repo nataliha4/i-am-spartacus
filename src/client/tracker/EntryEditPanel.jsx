@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { ApiError } from "../api";
 import { formatWeight } from "../../shared/units";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
+import EntryPhotos, { keepCopies, keepPhotos } from "./EntryPhotos";
 export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const {
     styles,
@@ -17,6 +19,9 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const weightUnit = appSettings.weightUnit || "kg";
   const [untilError, setUntilError] = useState("");
   const photoImport = usePhotoImport();
+  // Photos read with "Add from a photo", kept with the meal on Save.
+  const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [photoError, setPhotoError] = useState("");
   const labelStyle = { fontSize: "13px", color: "#666" };
   // Optional "until" for a meal or journal entry that took a while.
   const untilInput = (
@@ -343,6 +348,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
+          {item.entry?.id && <EntryPhotos entryId={item.entry.id} removable />}
           {photoImport && (
             <AddPhotoToMeal
               styles={styles}
@@ -351,7 +357,20 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               timezone={appSettings.timezone}
               today={getTodayDateKey()}
               isToday={model.editDate === getTodayDateKey()}
+              onPhotosRead={(files) =>
+                setPendingPhotos((current) => [...current, ...files])
+              }
+              onPhotosUndone={(files) =>
+                setPendingPhotos((current) =>
+                  current.filter((file) => !files.includes(file)),
+                )
+              }
             />
+          )}
+          {photoError && (
+            <div role="alert" style={{ color: "#c0392b", fontSize: "14px" }}>
+              {photoError}
+            </div>
           )}
         </>
       )}
@@ -1172,6 +1191,25 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               return false;
             }
             setUntilError("");
+            // The photos go first: if they can't be kept, nothing is saved
+            // yet and Save can simply be tapped again.
+            if (pendingPhotos.length && item.entry?.id) {
+              setPhotoError("");
+              try {
+                await keepPhotos(
+                  [item.entry.id],
+                  await keepCopies(pendingPhotos),
+                );
+                setPendingPhotos([]);
+              } catch (caught) {
+                setPhotoError(
+                  caught instanceof ApiError && caught.status
+                    ? caught.message
+                    : "Couldn't keep the photo. Check your connection and tap Save again.",
+                );
+                return false;
+              }
+            }
             if (!(await saveEdit(item.category, saveOptions))) return false;
             onClose();
           }}

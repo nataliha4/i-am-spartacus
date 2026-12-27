@@ -7,3 +7,8 @@ export const isImportPath = (path: string) =>
   path === "/api/v1/import" || path === "/api/v1/import/preview";
 // A short note sent with screenshots or photos to guide the reader.
 export const MAX_READER_NOTE = 200;
+// Photos kept with food entries: a shrunk copy each (base64 text size),
+// a few per entry, and a generous cap per account.
+export const MAX_PHOTO_TEXT = 700_000;
+export const MAX_PHOTOS_PER_ENTRY = 10;
+export const MAX_PHOTOS_PER_USER = 3000;

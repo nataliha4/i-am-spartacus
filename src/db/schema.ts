@@ -13,7 +13,13 @@ import {
   primaryKey,
   index,
   check,
+  customType,
+  foreignKey,
 } from "drizzle-orm/pg-core";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
 
 export const user = pgTable("auth_user", {
   id: text().primaryKey(),
@@ -179,6 +185,35 @@ export const fasts = pgTable("tracking_fasts", fields(), (t) => [
     .on(t.userId)
     .where(sql`${t.data}->>'endTimestampMs' IS NULL`),
 ]);
+// A shrunk copy of a photo a food entry was read from, kept so it can be
+// looked at again. Deleting the entry (or the account) deletes its photos.
+export const entryPhotos = pgTable(
+  "tracking_entry_photos",
+  {
+    id: uuid().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    entryId: uuid("entry_id").notNull(),
+    mediaType: text("media_type").notNull(),
+    data: bytea().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index("entry_photos_entry_idx").on(t.userId, t.entryId),
+    foreignKey({
+      columns: [t.userId, t.entryId],
+      foreignColumns: [entries.userId, entries.id],
+    }).onDelete("cascade"),
+    check(
+      "entry_photos_media_type_valid",
+      sql`${t.mediaType} IN ('image/jpeg','image/png','image/webp')`,
+    ),
+  ],
+);
 export const receipts = pgTable(
   "mutation_receipts",
   {

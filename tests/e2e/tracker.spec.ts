@@ -2781,11 +2781,23 @@ test("a photo of a meal becomes a Food entry after review", async ({
     }),
   ]);
   await openTimeline(page);
-  await expect(
-    page
-      .locator("#day-timeline-card")
-      .getByText("Grilled salmon, rice, broccoli", { exact: true }),
-  ).toBeVisible();
+  const timeline = page.locator("#day-timeline-card");
+  const meal = timeline.getByText("Grilled salmon, rice, broccoli", {
+    exact: true,
+  });
+  await expect(meal).toBeVisible();
+  // Opened, the meal shows both photos it was read from; one opens full
+  // screen and closes again.
+  await meal.click();
+  const photos = timeline.getByTestId("entry-photos");
+  await expect(photos.getByRole("img")).toHaveCount(2);
+  await photos.getByRole("button", { name: "Open photo 1" }).click();
+  const viewer = page.getByRole("dialog", { name: "Meal photo" });
+  await expect(viewer.getByRole("img")).toBeVisible();
+  await viewer.getByRole("button", { name: "✕ Close" }).click();
+  await expect(viewer).toHaveCount(0);
+  // Still open: the tap on the photo didn't fold the entry.
+  await expect(photos.getByRole("img")).toHaveCount(2);
 });
 
 test("food from a photo can be added to a meal already logged", async ({
@@ -2835,7 +2847,13 @@ test("food from a photo can be added to a meal already logged", async ({
   );
   // Only the entry's own buttons: no second Add/Cancel pair.
   await expect(timeline.getByRole("button", { name: "Cancel" })).toHaveCount(1);
+  // Saving keeps the photo first, then the meal.
+  const saved = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") && response.status() === 200,
+  );
   await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await saved;
   await expect(
     timeline.getByText("Oatmeal, grilled salmon, rice, broccoli", {
       exact: true,
@@ -2852,4 +2870,22 @@ test("food from a photo can be added to a meal already logged", async ({
     until: expect.stringMatching(/^\d{2}:\d{2}$/),
   });
   await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // The photo is kept with the meal (the undone one isn't), and can be
+  // removed from the edit form.
+  await timeline
+    .getByText("Oatmeal, grilled salmon, rice, broccoli", { exact: true })
+    .click();
+  const photos = timeline.getByTestId("entry-photos");
+  await expect(photos.getByRole("img")).toHaveCount(1);
+  await timeline.getByRole("button", { name: "Edit", exact: true }).click();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await photos.getByRole("button", { name: "Remove photo 1" }).click();
+  await expect(timeline.getByTestId("entry-photos")).toHaveCount(0);
+  const kept = await (
+    await page.request.get(
+      `/api/v1/photos?entryId=${snapshot.rows.find((row: { category: string }) => row.category === "food").id}`,
+    )
+  ).json();
+  expect(kept.photos).toEqual([]);
 });

@@ -77,6 +77,10 @@ export default function AddPhotoToMeal({
   timezone,
   isToday,
   today,
+  // The photos read, to keep with the meal when it's saved (Undo takes
+  // them back).
+  onPhotosRead = () => {},
+  onPhotosUndone = () => {},
 }) {
   const [phase, setPhase] = useState("idle");
   // The last photo's food: its names, and the meal fields before and after.
@@ -142,7 +146,9 @@ export default function AddPhotoToMeal({
         names: found.map((food) => food.note).join(", "),
         before: pick(meal),
         after: pick(merged),
+        files,
       });
+      onPhotosRead(files);
       setPhase("idle");
     } catch (caught) {
       setPhase("idle");
@@ -186,6 +192,7 @@ export default function AddPhotoToMeal({
               type="button"
               onClick={() => {
                 setEditData({ ...editData, ...added.before });
+                onPhotosUndone(added.files);
                 setAdded(null);
               }}
               style={{ ...linkStyle, padding: 0, textDecoration: "underline" }}

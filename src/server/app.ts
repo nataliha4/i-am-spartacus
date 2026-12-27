@@ -11,6 +11,9 @@ import {
 } from "./screenshot";
 import {
   IMPORT_BODY_BYTES,
+  MAX_PHOTO_TEXT,
+  MAX_PHOTOS_PER_ENTRY,
+  MAX_PHOTOS_PER_USER,
   REQUEST_BODY_BYTES,
   isImportPath,
 } from "../shared/limits";
@@ -43,6 +46,9 @@ import {
   readSnapshot,
   removeShare,
   readTimezone,
+  savePhotos,
+  listPhotos,
+  deletePhoto,
   writeOnce,
 } from "./store";
 
@@ -298,7 +304,7 @@ export function createApp(
       SELECT id,hash FROM app_schema_migrations
       UNION ALL SELECT 0,'' FROM auth_user, tracking_entries, tracking_schedules,
         tracking_checklists, tracking_settings, tracking_fasts, tracking_shares,
-        request_buckets WHERE false
+        tracking_entry_photos, request_buckets WHERE false
       ORDER BY id`;
     return expectedMigrations.some(
       (migration, id) =>
@@ -430,6 +436,53 @@ export function createApp(
     } finally {
       release();
     }
+  });
+  // Photos kept with one's own food entries, to look at again later.
+  const photoSchema = z
+    .object({
+      image: z
+        .string()
+        .min(1)
+        .max(MAX_PHOTO_TEXT)
+        .regex(/^[A-Za-z0-9+/]+={0,2}$/),
+      mediaType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    })
+    .strict();
+  app.post("/api/v1/photos", async (c) => {
+    const body = z
+      .object({
+        entryIds: z.array(z.uuid()).min(1).max(5),
+        images: z.array(photoSchema).min(1).max(5),
+      })
+      .strict()
+      .refine(
+        ({ images }) =>
+          images.reduce((total, { image }) => total + image.length, 0) <=
+          3_500_000,
+        "The photos are too large together",
+      )
+      .parse(await c.req.json());
+    const key = z.uuid().parse(c.req.header("idempotency-key"));
+    return c.json(
+      await savePhotos(database, c.get("userId"), key, body, {
+        perEntry: MAX_PHOTOS_PER_ENTRY,
+        perUser: MAX_PHOTOS_PER_USER,
+      }),
+    );
+  });
+  app.get("/api/v1/photos", async (c) => {
+    const entryId = z.uuid().parse(c.req.query("entryId"));
+    return c.json({
+      photos: await listPhotos(database, c.get("userId"), entryId),
+    });
+  });
+  app.post("/api/v1/photos/delete", async (c) => {
+    const { id } = z
+      .object({ id: z.uuid() })
+      .strict()
+      .parse(await c.req.json());
+    await deletePhoto(database, c.get("userId"), id);
+    return c.json({ deleted: true });
   });
   // An editor can keep the owner's list of typical symptoms up to date: only
   // that one field of the owner's settings, never the rest of them.

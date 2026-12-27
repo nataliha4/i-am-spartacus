@@ -2,6 +2,7 @@ import { useState } from "react";
 import { timeRangeLabel } from "../../shared/selectors";
 import NoteLine from "./NoteLine";
 import EntryEditPanel from "./EntryEditPanel";
+import EntryPhotos from "./EntryPhotos";
 export default function Timeline({ model }) {
   const {
     styles,
@@ -235,6 +236,11 @@ export default function Timeline({ model }) {
                             ))}
                           </div>
                         )}
+                        {isOpen &&
+                          item.category === "food" &&
+                          item.entry?.id && (
+                            <EntryPhotos entryId={item.entry.id} />
+                          )}
                         {isOpen && item.addedBy && (
                           <div
                             style={{

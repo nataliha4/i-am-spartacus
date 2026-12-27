@@ -43,6 +43,13 @@
       "when": 1796315120549,
       "tag": "0005_serious_microchip",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798346334738,
+      "tag": "0006_volatile_doctor_octopus",
+      "breakpoints": true
     }
   ]
 }

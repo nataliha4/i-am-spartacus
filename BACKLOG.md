@@ -575,3 +575,12 @@ see the ongoing conversation for what's actively being worked on.
 69. **Today's Plan Completion folds.** On the Dashboard it starts folded
     to its title and "0% · 0 done · 10 skipped · 0 pending"; tapping opens
     the big percentage and bar (which still lead to the Plan tab).
+
+70. **Food photos kept with their entries.** Photos added through Add
+    Entry → "From a photo" and "Add from a photo" in an opened meal are kept
+    as a smaller copy (about 1,000 px) with the food entry, in
+    `tracking_entry_photos` (deleted with the entry or account; not in
+    exports). Opening a 🍎 entry on the Timeline shows them; tapping one opens
+    it full screen; the edit form can remove them. Photos read together go
+    with every meal they became. Up to 10 per meal. Dad's screenshots aren't
+    kept. Privacy page updated.

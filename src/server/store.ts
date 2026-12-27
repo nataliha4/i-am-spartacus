@@ -334,3 +334,89 @@ export async function writeOnce(
   });
   return result as { rows: Row[] };
 }
+
+export type PhotoUpload = { image: string; mediaType: string };
+/**
+ * Keeps photos with food entries: every photo goes with every entry listed
+ * (photos read together can become several meals). Retries with the same
+ * key are no-ops, like other writes.
+ */
+export async function savePhotos(
+  database: Database,
+  userId: string,
+  key: string,
+  body: { entryIds: string[]; images: PhotoUpload[] },
+  limits: { perEntry: number; perUser: number },
+): Promise<{ saved: number }> {
+  return database.client.begin(async (sql) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId},0))`;
+    const hash = fingerprint({ route: "photos", ...body });
+    const [receipt] =
+      await sql`SELECT hash FROM mutation_receipts WHERE user_id=${userId} AND key=${key}`;
+    if (receipt && receipt.hash !== hash)
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "This request key was already used for a different operation",
+      );
+    if (receipt) return { saved: 0 };
+    const found = await sql<{ id: string }[]>`
+      SELECT id FROM tracking_entries
+      WHERE user_id=${userId} AND id IN ${sql(body.entryIds)} AND category='food'`;
+    if (found.length !== new Set(body.entryIds).size)
+      throw new AppError(404, "NOT_FOUND", "That meal no longer exists.");
+    const counts = await sql<{ entry_id: string; count: number }[]>`
+      SELECT entry_id, count(*)::int AS count FROM tracking_entry_photos
+      WHERE user_id=${userId} AND entry_id IN ${sql(body.entryIds)}
+      GROUP BY entry_id`;
+    if (
+      counts.some(({ count }) => count + body.images.length > limits.perEntry)
+    )
+      throw new AppError(
+        422,
+        "TOO_MANY_PHOTOS",
+        `A meal can keep up to ${limits.perEntry} photos.`,
+      );
+    const [{ total }] = await sql<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM tracking_entry_photos WHERE user_id=${userId}`;
+    const adding = body.images.length * new Set(body.entryIds).size;
+    if (total + adding > limits.perUser)
+      throw new AppError(
+        422,
+        "TOO_MANY_PHOTOS",
+        "This account has reached its limit of kept photos.",
+      );
+    for (const entryId of new Set(body.entryIds))
+      for (const { image, mediaType } of body.images)
+        // clock_timestamp, not now(): photos saved together keep their order.
+        await sql`INSERT INTO tracking_entry_photos (id, user_id, entry_id, media_type, data, created_at)
+          VALUES (${crypto.randomUUID()}, ${userId}, ${entryId}, ${mediaType}, ${Buffer.from(image, "base64")}, clock_timestamp())`;
+    await sql`INSERT INTO mutation_receipts (user_id,key,hash) VALUES (${userId},${key},${hash})`;
+    return { saved: adding };
+  }) as Promise<{ saved: number }>;
+}
+/** The photos kept with one of this account's entries, oldest first. */
+export async function listPhotos(
+  database: Database,
+  userId: string,
+  entryId: string,
+): Promise<{ id: string; mediaType: string; image: string }[]> {
+  const rows = await database.client<
+    { id: string; media_type: string; data: Buffer }[]
+  >`SELECT id, media_type, data FROM tracking_entry_photos
+    WHERE user_id=${userId} AND entry_id=${entryId}
+    ORDER BY created_at, id`;
+  return rows.map((row) => ({
+    id: row.id,
+    mediaType: row.media_type,
+    image: Buffer.from(row.data).toString("base64"),
+  }));
+}
+/** Removes one kept photo; removing one that's already gone is fine. */
+export async function deletePhoto(
+  database: Database,
+  userId: string,
+  id: string,
+): Promise<void> {
+  await database.client`DELETE FROM tracking_entry_photos WHERE user_id=${userId} AND id=${id}`;
+}
