@@ -3,6 +3,8 @@ import { scheduledOn } from "../../shared/model";
 import MoveTime, { movedNote } from "./MoveTime";
 import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
+import MealMarks from "./MealMarks";
+import { mealMarks } from "./mealMarkPositions";
 import WeightCard, { isWeightDone } from "./WeightCard";
 export default function Dashboard({ model }) {
   const {
@@ -666,49 +668,59 @@ export default function Dashboard({ model }) {
                             <span>{formatTime12h(progress.startTime)}</span>
                             <span>{formatTime12h(progress.endTime)} →</span>
                           </div>
-                          <div
-                            style={{
-                              position: "relative",
-                              height: "14px",
-                              marginBottom: eatDetailsOpen ? "10px" : 0,
-                            }}
+                          <MealMarks
+                            marks={mealMarks(entries, {
+                              startMs: progress.startMs,
+                              endMs: progress.endMs,
+                              timezone: appSettings.timezone,
+                              label: (entry) => String(entry.note || "Meal"),
+                            })}
+                            formatTime12h={formatTime12h}
                           >
                             <div
                               style={{
-                                position: "absolute",
-                                left: 0,
-                                top: "3px",
-                                height: "8px",
-                                width: "100%",
-                                borderRadius: "4px",
-                                backgroundColor: "#e6e6e6",
+                                position: "relative",
+                                height: "14px",
+                                marginBottom: eatDetailsOpen ? "10px" : 0,
                               }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                left: 0,
-                                top: "3px",
-                                height: "8px",
-                                width: `${progress.percent}%`,
-                                borderRadius: "4px",
-                                backgroundColor: fillColor,
-                              }}
-                            />
-                            <div
-                              style={{
-                                position: "absolute",
-                                left: `${progress.percent}%`,
-                                top: "50%",
-                                transform: "translate(-30%, -50%)",
-                                width: 0,
-                                height: 0,
-                                borderTop: "7px solid transparent",
-                                borderBottom: "7px solid transparent",
-                                borderLeft: `11px solid ${arrowColor}`,
-                              }}
-                            />
-                          </div>
+                            >
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  left: 0,
+                                  top: "3px",
+                                  height: "8px",
+                                  width: "100%",
+                                  borderRadius: "4px",
+                                  backgroundColor: "#e6e6e6",
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  left: 0,
+                                  top: "3px",
+                                  height: "8px",
+                                  width: `${progress.percent}%`,
+                                  borderRadius: "4px",
+                                  backgroundColor: fillColor,
+                                }}
+                              />
+                              <div
+                                style={{
+                                  position: "absolute",
+                                  left: `${progress.percent}%`,
+                                  top: "50%",
+                                  transform: "translate(-30%, -50%)",
+                                  width: 0,
+                                  height: 0,
+                                  borderTop: "7px solid transparent",
+                                  borderBottom: "7px solid transparent",
+                                  borderLeft: `11px solid ${arrowColor}`,
+                                }}
+                              />
+                            </div>
+                          </MealMarks>
                           {eatDetailsOpen && (
                             <>
                               <div

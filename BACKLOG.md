@@ -591,3 +591,9 @@ see the ongoing conversation for what's actively being worked on.
     date picker. On another day the calendar turns orange and "Wed Dec 23
     · Back to today" shows under the name. On Dad's Timeline the bar is
     teal and shows his first name (Leo).
+
+72. **Apples on the eating bar.** While eating, the Fasting card's bar has
+    a 🍎 above it for each meal logged in this eating window, at its time;
+    a meal with an "until" gets a thin red line under the bar. Meals close
+    together share one apple with a count. Tapping an apple shows what and
+    when ("Matcha latte, steamed milk · 11:35 AM").

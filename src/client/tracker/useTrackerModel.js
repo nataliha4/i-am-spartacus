@@ -1182,6 +1182,8 @@ export default () => {
     const elapsedMinutes = Math.floor(elapsedMs / 60000);
     return {
       percent,
+      startMs,
+      endMs,
       elapsedHoursPart: Math.floor(elapsedMinutes / 60),
       elapsedMinutesPart: elapsedMinutes % 60,
       startTime: status.end,

@@ -1558,6 +1558,27 @@ test("Today's Plan Completion sits at the bottom of the Dashboard, after the Day
   ).toHaveAttribute("aria-current", "page");
 });
 
+test("while eating, each meal shows as an apple on the eating bar", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
+  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  await expect(page.getByTestId("meal-marks")).toHaveCount(0);
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Matcha latte");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  const marks = page.getByTestId("meal-marks");
+  const apple = marks.getByRole("button", { name: /^Meal: Matcha latte · / });
+  await expect(apple).toBeVisible();
+  // Tapping it shows what and when; tapping elsewhere hides it again.
+  await apple.click();
+  await expect(marks.getByRole("status")).toContainText("Matcha latte · ");
+  await page.getByTestId("top-bar").click({ position: { x: 200, y: 10 } });
+  await expect(marks.getByRole("status")).toHaveCount(0);
+});
+
 test("the Fasting card edits a running fast's start time in place", async ({
   page,
 }) => {
