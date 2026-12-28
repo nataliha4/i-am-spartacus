@@ -657,3 +657,9 @@ see the ongoing conversation for what's actively being worked on.
     one row (its color as the border) with icon-only 🍎 🤸 💊 toggles and ✕,
     instead of chips plus a second list with labelled buttons that wrapped.
     Dad's list keeps its chips (no relations there yet).
+
+81. **Timezone change in slate grey.** The 🌐 "Timezone changed" card on the
+    Timeline is shaded slate grey instead of fasting's green. (Noticed:
+    its Edit button goes down the fasting-milestone path, which expects a
+    running fast; worth fixing separately.) It's logged when the saved
+    timezone differs from the device's, which then becomes the setting.

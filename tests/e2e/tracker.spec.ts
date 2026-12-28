@@ -1722,6 +1722,34 @@ test("Skip all remaining skips everything still open, can be undone, and one can
   await skipped("Magnesium");
 });
 
+test("a timezone change shows on the Timeline in slate grey, not fasting green", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByText("👤 Account", { exact: true }).click();
+  await page.getByLabel("Tracker timezone").fill("Pacific/Chatham");
+  await page.getByRole("button", { name: "Save timezone" }).click();
+  // The device's own zone differs, so the app logs the change and adopts
+  // the device's zone again; wait until that's stored, then start afresh.
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/api/v1/state")).json()).rows.some(
+          (row: { category: string }) => row.category === "timezone",
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(true);
+  await page.reload();
+  await openTimeline(page);
+  const card = page
+    .locator("#day-timeline-card")
+    .locator("[data-open]")
+    .filter({ hasText: "Timezone changed" });
+  await expect(card).toHaveCSS("background-color", "rgb(241, 243, 246)");
+});
+
 test("the Fasting card edits a running fast's start time in place", async ({
   page,
 }) => {

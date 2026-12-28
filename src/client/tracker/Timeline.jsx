@@ -236,7 +236,14 @@ export default function Timeline({ model }) {
                   startEdit(item.category, item.entry, item.sourceDate);
                   setTimelineEditingKey(item.id);
                 };
-                const accent = item.milestone ? "#1e7e4f" : "#333";
+                // Fasting milestones are green; a timezone change (travel) is
+                // shaded slate grey, so it isn't mistaken for fasting.
+                const travel = item.category === "timezone";
+                const accent = travel
+                  ? "#3d4852"
+                  : item.milestone
+                    ? "#1e7e4f"
+                    : "#333";
                 return (
                   <div
                     key={item.id}
@@ -247,12 +254,17 @@ export default function Timeline({ model }) {
                       marginBottom: "0.75rem",
                       lineHeight: 1.35,
                       cursor: "pointer",
-                      ...(item.milestone
+                      ...(travel
                         ? {
-                            backgroundColor: "#eafaf1",
-                            border: "2px solid #27ae60",
+                            backgroundColor: "#f1f3f6",
+                            border: "2px solid #9aa5b1",
                           }
-                        : {}),
+                        : item.milestone
+                          ? {
+                              backgroundColor: "#eafaf1",
+                              border: "2px solid #27ae60",
+                            }
+                          : {}),
                       ...(isOpen ? { border: "2px solid #6b46c1" } : {}),
                     }}
                     onClick={() => setOpenId(isOpen ? null : item.id)}
