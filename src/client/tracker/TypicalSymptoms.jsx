@@ -88,68 +88,67 @@ export function TypicalSymptomsEditor({
   return (
     <div>
       <div style={{ fontSize: "13px", color: "#666", marginBottom: "0.6rem" }}>
-        Offered as one-tap choices when logging a symptom.
+        {onSaveLinks
+          ? "One-tap choices when logging a symptom. Tap 🍎 food · 🤸 activity · 💊 pills to choose what's noted with each."
+          : "Offered as one-tap choices when logging a symptom."}
       </div>
       {symptoms.length === 0 && (
         <div style={{ ...styles.emptyState, padding: "0.5rem 0" }}>
           No typical symptoms yet.
         </div>
       )}
-      <div
-        style={{
-          display: "flex",
-          gap: "0.5rem",
-          flexWrap: "wrap",
-          marginBottom: "0.75rem",
-        }}
-      >
-        {symptoms.map((symptom) => (
-          <span
-            key={symptom}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.35rem",
-              padding: "0.4rem 0.7rem",
-              borderRadius: "999px",
-              border: `2px solid ${symptomColor(symptom).border}`,
-              background: symptomColor(symptom).bg,
-              color: "#333",
-              fontSize: "15px",
-              fontWeight: 600,
-            }}
-          >
-            🤒 {symptom}
-            {onSave && (
-              <button
-                type="button"
-                aria-label={`Remove ${symptom}`}
-                disabled={busy}
-                onClick={() =>
-                  void save(symptoms.filter((item) => item !== symptom))
-                }
-                style={{
-                  border: 0,
-                  background: "none",
-                  color: "#999",
-                  fontSize: "15px",
-                  cursor: "pointer",
-                  padding: 0,
-                }}
-              >
-                ✕
-              </button>
-            )}
-          </span>
-        ))}
-      </div>
+      {!onSaveLinks && (
+        <div
+          style={{
+            display: "flex",
+            gap: "0.5rem",
+            flexWrap: "wrap",
+            marginBottom: "0.75rem",
+          }}
+        >
+          {symptoms.map((symptom) => (
+            <span
+              key={symptom}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.35rem",
+                padding: "0.4rem 0.7rem",
+                borderRadius: "999px",
+                border: `2px solid ${symptomColor(symptom).border}`,
+                background: symptomColor(symptom).bg,
+                color: "#333",
+                fontSize: "15px",
+                fontWeight: 600,
+              }}
+            >
+              🤒 {symptom}
+              {onSave && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${symptom}`}
+                  disabled={busy}
+                  onClick={() =>
+                    void save(symptoms.filter((item) => item !== symptom))
+                  }
+                  style={{
+                    border: 0,
+                    background: "none",
+                    color: "#999",
+                    fontSize: "15px",
+                    cursor: "pointer",
+                    padding: 0,
+                  }}
+                >
+                  ✕
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
       {onSaveLinks && symptoms.length > 0 && (
-        <div data-testid="symptom-links" style={{ marginBottom: "0.9rem" }}>
-          <div
-            style={{ fontSize: "13px", color: "#666", marginBottom: "0.4rem" }}
-          >
-            What each one relates to (what&apos;s noted when you log it):
-          </div>
+        <div data-testid="symptom-links" style={{ marginBottom: "0.75rem" }}>
           {symptoms.map((symptom) => {
             const links = linksFor(symptomLinks, symptom);
             return (
@@ -158,20 +157,24 @@ export function TypicalSymptomsEditor({
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.4rem",
-                  marginBottom: "0.35rem",
-                  flexWrap: "wrap",
+                  gap: "0.3rem",
+                  marginBottom: "0.5rem",
+                  padding: "0.45rem 0.5rem 0.45rem 0.6rem",
+                  borderRadius: "12px",
+                  border: `2px solid ${symptomColor(symptom).border}`,
+                  background: "#fff",
                 }}
               >
                 <span
                   style={{
-                    flex: "1 1 120px",
-                    fontSize: "15px",
-                    fontWeight: 600,
+                    flex: 1,
                     minWidth: 0,
+                    fontSize: "16px",
+                    fontWeight: 600,
+                    overflowWrap: "anywhere",
                   }}
                 >
-                  {symptom}
+                  🤒 {symptom}
                 </span>
                 {RELATIONS.map((relation) => {
                   const on = links.includes(relation.key);
@@ -181,6 +184,7 @@ export function TypicalSymptomsEditor({
                       type="button"
                       aria-pressed={on}
                       aria-label={`${symptom}: ${relation.label}`}
+                      title={relation.label}
                       disabled={busy}
                       onClick={async () => {
                         setBusy(true);
@@ -199,12 +203,46 @@ export function TypicalSymptomsEditor({
                           setBusy(false);
                         }
                       }}
-                      style={relationChip(on)}
+                      style={{
+                        width: 34,
+                        height: 32,
+                        flexShrink: 0,
+                        borderRadius: "9px",
+                        border: `2px solid ${on ? "#6b46c1" : "#ddd"}`,
+                        background: on ? "#eee6fb" : "#fff",
+                        fontSize: "16px",
+                        lineHeight: 1,
+                        padding: 0,
+                        cursor: "pointer",
+                        filter: on ? "none" : "grayscale(1)",
+                        opacity: on ? 1 : 0.45,
+                      }}
                     >
-                      {relation.icon} {relation.label}
+                      {relation.icon}
                     </button>
                   );
                 })}
+                {onSave && (
+                  <button
+                    type="button"
+                    aria-label={`Remove ${symptom}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void save(symptoms.filter((item) => item !== symptom))
+                    }
+                    style={{
+                      border: 0,
+                      background: "none",
+                      color: "#999",
+                      fontSize: "16px",
+                      cursor: "pointer",
+                      padding: "0 0 0 0.2rem",
+                      flexShrink: 0,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             );
           })}

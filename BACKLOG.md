@@ -652,3 +652,8 @@ see the ongoing conversation for what's actively being worked on.
     hour ("35m ago") and counts from a meal's until. Dad's typical symptoms
     keep no relations for now. Later: a per-symptom chart in Stats using
     these relations.
+
+80. **Typical symptoms as one compact list.** In Settings each symptom is
+    one row (its color as the border) with icon-only 🍎 🤸 💊 toggles and ✕,
+    instead of chips plus a second list with labelled buttons that wrapped.
+    Dad's list keeps its chips (no relations there yet).
