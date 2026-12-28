@@ -5,6 +5,7 @@ export const RELATIONS = [
   { key: "food", icon: "🍎", label: "Food" },
   { key: "activity", icon: "🤸", label: "Activity" },
   { key: "pills", icon: "💊", label: "Pills" },
+  { key: "journal", icon: "📔", label: "Journal" },
 ];
 const KEYS = RELATIONS.map((relation) => relation.key);
 
@@ -47,7 +48,8 @@ export function agoLabel(ms) {
 
 /**
  * The lines added to a symptom's notes for what it relates to, relative to
- * now: meals (and a running fast), activities, pills. Each kind lists what
+ * now: meals (and a running fast), activities, pills, journal entries.
+ * Each kind lists what
  * was logged today before now, or else the most recent earlier one.
  *
  * @param {Record<string, any>} entries
@@ -111,5 +113,8 @@ export function contextLines(
   if (related.includes("pills"))
     for (const item of recent("supplements"))
       lines.push(line("💊", item, item.entry.name));
+  if (related.includes("journal"))
+    for (const item of recent("journal"))
+      lines.push(line("📔", item, item.entry.text));
   return lines;
 }

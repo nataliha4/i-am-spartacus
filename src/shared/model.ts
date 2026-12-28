@@ -72,7 +72,7 @@ export const settingsSchema = z
     symptomLinks: z
       .record(
         z.string().max(60),
-        z.array(z.enum(["food", "activity", "pills"])).max(3),
+        z.array(z.enum(["food", "activity", "pills", "journal"])).max(4),
       )
       .refine((links) => Object.keys(links).length <= 20, "Too many symptoms")
       .optional(),

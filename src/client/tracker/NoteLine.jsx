@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-// Matches only the ⌛/🥕/🤸/💊 auto-generated note lines (from
+// Matches only the ⌛/🥕/🤸/💊/📔 auto-generated note lines (from
 // symptomContext's agoLabel, "<number> hrs" or "<minutes>m"), so free-typed user notes that
 // happen to start with those words are never reformatted. The optional
 // " ago" and parenthetical food description are split out so the
 // description alone can be collapsed, leaving the duration always visible.
 const AUTO_NOTE_PATTERN =
-  /^(⌛ Fasting for |🥕 |🤸 |💊 )(\d+(?:\.\d+)? hrs|\d+m)( ago)?( \(.*\))?$/;
+  /^(⌛ Fasting for |🥕 |🤸 |💊 |📔 )(\d+(?:\.\d+)? hrs|\d+m)( ago)?( \(.*\))?$/;
 
 export default function NoteLine({ line, collapsible = false }) {
   const [expanded, setExpanded] = useState(false);

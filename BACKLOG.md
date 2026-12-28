@@ -663,3 +663,10 @@ see the ongoing conversation for what's actively being worked on.
     its Edit button goes down the fasting-milestone path, which expects a
     running fast; worth fixing separately.) It's logged when the saved
     timezone differs from the device's, which then becomes the setting.
+
+82. **Journal as a symptom relation; timezone card's Edit fixed.** Symptoms
+    can also relate to 📔 Journal (a fourth toggle in Settings and chip in
+    the Symptom form): today's journal entries before now (or the latest
+    earlier one) are noted, counting from their until, e.g. "📔 2 hrs ago
+    (Drove 6 hours)". The "Timezone changed" card's Edit now opens its own
+    form instead of the fast-start editor (only "Fast started" uses that).

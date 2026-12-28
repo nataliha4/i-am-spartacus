@@ -145,7 +145,10 @@ export default function Timeline({ model }) {
             <div style={{ marginTop: "0.75rem" }}>
               {dayTimeline.map((item) => {
                 const editingThis = timelineEditingKey === item.id;
-                if (editingThis && item.milestone) {
+                // The running fast's "Fast started" has its own start-time
+                // editor; a timezone change (also shaded) edits like an entry.
+                const fastStart = item.milestone && !item.category;
+                if (editingThis && fastStart) {
                   return (
                     <div
                       key={item.id}
@@ -225,7 +228,7 @@ export default function Timeline({ model }) {
                 const isOpen = openId === item.id;
                 const startEditing = () => {
                   setOpenId(null);
-                  if (item.milestone) {
+                  if (fastStart) {
                     setEditingActiveFastStart(false);
                     setActiveFastDraft({ ...activeFast });
                     setEditActiveFastTime(activeFast.startTime);

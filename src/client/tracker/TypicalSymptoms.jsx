@@ -56,7 +56,7 @@ export function TypicalSymptomsEditor({
   symptoms = [],
   styles,
   onSave,
-  // With these, each symptom also shows what it relates to (🍎 🤸 💊).
+  // With these, each symptom also shows what it relates to (🍎 🤸 💊 📔).
   symptomLinks,
   onSaveLinks,
 }) {
@@ -89,7 +89,7 @@ export function TypicalSymptomsEditor({
     <div>
       <div style={{ fontSize: "13px", color: "#666", marginBottom: "0.6rem" }}>
         {onSaveLinks
-          ? "One-tap choices when logging a symptom. Tap 🍎 food · 🤸 activity · 💊 pills to choose what's noted with each."
+          ? "One-tap choices when logging a symptom. Tap 🍎 food · 🤸 activity · 💊 pills · 📔 journal to choose what's noted with each."
           : "Offered as one-tap choices when logging a symptom."}
       </div>
       {symptoms.length === 0 && (

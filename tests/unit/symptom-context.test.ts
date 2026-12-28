@@ -12,6 +12,7 @@ const nowMs = instant("2026-12-28", "16:11", tz);
 const entries = {
   "2026-12-27": {
     gym: [{ activity: "Planet fitness", time: "18:00" }],
+    journal: [{ text: "Drove to Toronto", time: "09:00", until: "15:00" }],
   },
   "2026-12-28": {
     food: [
@@ -62,6 +63,8 @@ test("context lines follow what the symptom relates to", () => {
   // Nothing today: the most recent earlier activity.
   expect(at(["activity"])).toEqual(["🤸 22 hrs ago (Planet fitness)"]);
   expect(at(["pills"])).toEqual(["💊 6 hrs ago (Hair gummy)"]);
+  // A journal entry with an until counts from when it ended.
+  expect(at(["journal"])).toEqual(["📔 25 hrs ago (Drove to Toronto)"]);
   expect(at([])).toEqual([]);
 });
 

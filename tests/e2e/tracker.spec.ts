@@ -1748,6 +1748,19 @@ test("a timezone change shows on the Timeline in slate grey, not fasting green",
     .locator("[data-open]")
     .filter({ hasText: "Timezone changed" });
   await expect(card).toHaveCSS("background-color", "rgb(241, 243, 246)");
+  // Edit opens the timezone change's own form, not the fast-start editor.
+  await card.click();
+  await page
+    .locator("#day-timeline-card")
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  const timeline = page.locator("#day-timeline-card");
+  await expect(timeline.getByText("From", { exact: true })).toBeVisible();
+  await expect(timeline.locator('input[type="text"]').first()).toHaveValue(
+    "Pacific/Chatham",
+  );
+  await expect(timeline.getByText("Actual fast start time")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("the Fasting card edits a running fast's start time in place", async ({
@@ -2899,6 +2912,9 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
   const activity = card.getByRole("button", { name: "Knee pain: Activity" });
   await activity.click();
   await expect(activity).toHaveAttribute("aria-pressed", "true");
+  const journal = card.getByRole("button", { name: "Knee pain: Journal" });
+  await journal.click();
+  await expect(journal).toHaveAttribute("aria-pressed", "true");
 
   // A meal and a gym session today.
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
@@ -2920,6 +2936,13 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
     .first()
     .fill("00:00");
   await page.getByRole("button", { name: "Log Activity", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Journal/ }).click();
+  await page.getByLabel("What happened?").fill("Walked lots of stairs");
+  await page.locator("#add-journal-time").fill("00:00");
+  await page
+    .getByRole("button", { name: "Log Journal Entry", exact: true })
+    .click();
 
   // Knee pain: Activity is preset, and only the activity is noted.
   await openAddEntry(page);
@@ -2935,8 +2958,12 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
   await expect(
     related.getByRole("button", { name: "🍎 Food" }),
   ).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    related.getByRole("button", { name: "📔 Journal" }),
+  ).toHaveAttribute("aria-pressed", "true");
   const form = page.locator("#add-entry-card");
   await expect(form).toContainText("ago (Planet fitness)");
+  await expect(form).toContainText("ago (Walked lots of stairs)");
   await expect(form).not.toContainText("Oatmeal");
   await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
   await expect(page.locator("#add-entry-card")).toHaveCount(0);
@@ -2946,12 +2973,12 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
     (row: { category: string }) => row.category === "symptoms",
   ).data;
   expect(knee.notes).toMatch(
-    /^🤸 (\d+(\.\d+)? hrs|\d+m) ago \(Planet fitness\)$/,
+    /^🤸 (\d+(\.\d+)? hrs|\d+m) ago \(Planet fitness\)\n📔 (\d+(\.\d+)? hrs|\d+m) ago \(Walked lots of stairs\)$/,
   );
   expect(
     snapshot.rows.find((row: { kind: string }) => row.kind === "settings").data
       .symptomLinks,
-  ).toEqual({ "knee pain": ["activity"] });
+  ).toEqual({ "knee pain": ["activity", "journal"] });
 });
 
 test("typical symptoms are one-tap choices when logging a symptom", async ({
