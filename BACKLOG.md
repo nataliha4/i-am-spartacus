@@ -641,3 +641,14 @@ see the ongoing conversation for what's actively being worked on.
     "Skipped 9 items · Undo" puts them back. Tapping a skipped item still
     un-skips just that one. Idea for later: a travel mode skipping
     everything through a chosen date.
+
+79. **What a symptom relates to.** Each typical symptom can relate to 🍎
+    Food, 🤸 Activity and/or 💊 Pills (Settings → Typical Symptoms; saved
+    as settings.symptomLinks by lower-cased name; unset means Food, as
+    before). The Symptom form shows the same chips, preset from the
+    symptom and changeable for that entry. The context lines added to the
+    notes follow the choice: ⌛ fasting and 🥕 meals for Food, 🤸 recent
+    activities, 💊 recent pills, or none. "Ago" reads in minutes under an
+    hour ("35m ago") and counts from a meal's until. Dad's typical symptoms
+    keep no relations for now. Later: a per-symptom chart in Stats using
+    these relations.

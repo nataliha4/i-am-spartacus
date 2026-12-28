@@ -67,6 +67,15 @@ export const settingsSchema = z
     // Symptoms the person watches regularly, offered as one-tap choices
     // when logging a symptom. Absent until a list is first saved.
     typicalSymptoms: typicalSymptomsSchema.optional(),
+    // What each typical symptom relates to (by lower-cased name), choosing
+    // the context lines added when it's logged. Unset means food.
+    symptomLinks: z
+      .record(
+        z.string().max(60),
+        z.array(z.enum(["food", "activity", "pills"])).max(3),
+      )
+      .refine((links) => Object.keys(links).length <= 20, "Too many symptoms")
+      .optional(),
     // Piped so the length check short-circuits: chaining .refine() after
     // .max() still runs the refinement, and resolving a multi-megabyte zone
     // name costs hundreds of milliseconds of blocking CPU. Longest real IANA

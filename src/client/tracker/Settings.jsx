@@ -493,6 +493,10 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           onSave={(typicalSymptoms) =>
             persistSettings({ ...savedSettings, typicalSymptoms })
           }
+          symptomLinks={savedSettings.symptomLinks}
+          onSaveLinks={(symptomLinks) =>
+            persistSettings({ ...savedSettings, symptomLinks })
+          }
         />
       </FoldCard>
 

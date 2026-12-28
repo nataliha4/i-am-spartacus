@@ -189,17 +189,6 @@ export default () => {
     const minutes = totalMinutes % 60;
     return `${hours}h ${minutes}m`;
   };
-  // Rounds to the nearest half hour, e.g. "5.5 hrs" — used only for the
-  // auto-generated note lines, which don't need minute-level precision.
-  const formatHoursRounded = (ms) => {
-    const hours = Math.round((Math.max(0, ms) / 3600000) * 2) / 2;
-    const value = Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
-    return `${value} hrs`;
-  };
-  const getElapsedFastHoursLabel = () =>
-    activeFast
-      ? formatHoursRounded(Date.now() - activeFast.startTimestampMs)
-      : null;
   const getNextFastPrediction = () =>
     fastReminder(
       appSettings.fastingStartTime,
@@ -246,53 +235,6 @@ export default () => {
       }
     }
     return null;
-  };
-  const getMostRecentFood = () => {
-    const dates = Object.keys(entries).sort().reverse();
-    for (const d of dates) {
-      const dayFoods = (entries[d] && entries[d].food) || [];
-      const withTime = dayFoods.filter(
-        (f) => f.time && f.time !== "No time set",
-      );
-      if (withTime.length > 0) {
-        const latest = withTime
-          .slice()
-          .sort((a, b) => b.time.localeCompare(a.time))[0];
-        return { entry: latest, date: d };
-      }
-    }
-    return null;
-  };
-  // One line per meal logged today (earliest first), each showing how long
-  // ago it was eaten — lets a symptom note be checked against every meal of
-  // the day, not just the most recent. Falls back to the single most recent
-  // meal from an earlier day when nothing has been logged yet today.
-  const getMealNoteLines = () => {
-    const todayFoods = (
-      (entries[dateKey] && entries[dateKey].food) ||
-      []
-    ).filter((f) => f.time && f.time !== "No time set");
-    const meals =
-      todayFoods.length > 0
-        ? todayFoods
-            .slice()
-            .sort((a, b) => a.time.localeCompare(b.time))
-            .map((entry) => ({ entry, date: dateKey }))
-        : (() => {
-            const found = getMostRecentFood();
-            return found ? [found] : [];
-          })();
-    return meals.map(({ entry, date }) => {
-      // A meal that took a while counts from when it ended.
-      const ms = instant(
-        date,
-        entry.until || entry.time,
-        entry.timezone ?? appSettings.timezone,
-      );
-      const label = formatHoursRounded(Date.now() - ms);
-      const desc = entry.note ? ` (${entry.note})` : "";
-      return `🥕 ${label} ago${desc}`;
-    });
   };
   const buildDayItemsForHistory = historyItems;
   const getSymptomFoodContext = (from, to, hours, severity) =>
@@ -351,6 +293,7 @@ export default () => {
       symptomNotes: "",
       symptomDate: "",
       symptomTime: "",
+      symptomRelated: null,
       weight: "",
       targetWeight: "",
       foodNote: "",
@@ -1754,7 +1697,6 @@ export default () => {
     stopFast,
     saveActiveFastStartTime,
     getElapsedFastLabel,
-    getElapsedFastHoursLabel,
     getNextFastPrediction,
     getFastTargetEnd,
     formatTime12h,
@@ -1763,7 +1705,6 @@ export default () => {
     isSuppScheduledToday,
     getTodayEntries,
     getMostRecentWeight,
-    getMealNoteLines,
     buildDayItemsForHistory,
     getSymptomFoodContext,
     addEntry,

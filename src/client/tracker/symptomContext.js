@@ -1,0 +1,115 @@
+import { instant } from "../../shared/model";
+
+/** What a symptom can relate to; its context lines follow this choice. */
+export const RELATIONS = [
+  { key: "food", icon: "🍎", label: "Food" },
+  { key: "activity", icon: "🤸", label: "Activity" },
+  { key: "pills", icon: "💊", label: "Pills" },
+];
+const KEYS = RELATIONS.map((relation) => relation.key);
+
+/**
+ * What a symptom relates to, from settings' symptomLinks (by lower-cased
+ * name). Unset — every symptom before this existed, and any not on the
+ * list — means food, as before.
+ */
+export function linksFor(symptomLinks, name) {
+  const saved =
+    symptomLinks?.[
+      String(name || "")
+        .trim()
+        .toLowerCase()
+    ];
+  return Array.isArray(saved)
+    ? KEYS.filter((key) => saved.includes(key))
+    : ["food"];
+}
+
+/** symptomLinks with one symptom's relations set (kept to listed names). */
+export function withLinks(symptomLinks, symptoms, name, links) {
+  const names = new Set(symptoms.map((s) => s.trim().toLowerCase()));
+  const next = Object.fromEntries(
+    Object.entries(symptomLinks || {}).filter(([key]) => names.has(key)),
+  );
+  next[String(name).trim().toLowerCase()] = KEYS.filter((key) =>
+    links.includes(key),
+  );
+  return next;
+}
+
+/** "35m" under an hour, otherwise to the nearest half hour: "2.5 hrs". */
+export function agoLabel(ms) {
+  const minutes = Math.max(0, Math.floor(ms / 60000));
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.round((minutes / 60) * 2) / 2;
+  return `${Number.isInteger(hours) ? hours : hours.toFixed(1)} hrs`;
+}
+
+/**
+ * The lines added to a symptom's notes for what it relates to, relative to
+ * now: meals (and a running fast), activities, pills. Each kind lists what
+ * was logged today before now, or else the most recent earlier one.
+ *
+ * @param {Record<string, any>} entries
+ * @param {{ related: string[], dateKey: string, timezone: string,
+ *   nowMs?: number, fastStartMs?: number | null }} options
+ */
+export function contextLines(
+  entries,
+  { related, dateKey, timezone, nowMs = Date.now(), fastStartMs = null },
+) {
+  const lines = [];
+  const when = (day, entry, field) => {
+    const time = String(entry[field] || "");
+    if (!/^\d{2}:\d{2}$/.test(time)) return null;
+    try {
+      return instant(day, time, String(entry.timezone || timezone));
+    } catch {
+      return null;
+    }
+  };
+  // Today's logged items of a category that already happened, else the
+  // latest earlier one; each with when it ended (until, or its time).
+  const recent = (category) => {
+    const items = (day) =>
+      (entries?.[day]?.[category] || [])
+        .map((entry) => {
+          const start = when(day, entry, "time");
+          const until = when(day, entry, "until");
+          return {
+            entry,
+            start,
+            end:
+              until !== null && until > start ? Math.min(until, nowMs) : start,
+          };
+        })
+        .filter(({ start }) => start !== null && start <= nowMs)
+        .sort((a, b) => a.start - b.start);
+    const today = items(dateKey);
+    if (today.length) return today;
+    const earlier = Object.keys(entries || {})
+      .filter((day) => day < dateKey)
+      .sort()
+      .reverse();
+    for (const day of earlier) {
+      const found = items(day);
+      if (found.length) return [found[found.length - 1]];
+    }
+    return [];
+  };
+  const line = (icon, item, text) =>
+    `${icon} ${agoLabel(nowMs - item.end)} ago${text ? ` (${text})` : ""}`;
+  if (related.includes("food")) {
+    if (fastStartMs !== null)
+      lines.push(`⌛ Fasting for ${agoLabel(nowMs - fastStartMs)}`);
+    for (const item of recent("food"))
+      lines.push(line("🥕", item, item.entry.note));
+  }
+  if (related.includes("activity"))
+    for (const item of recent("gym"))
+      lines.push(line("🤸", item, item.entry.activity));
+  if (related.includes("pills"))
+    for (const item of recent("supplements"))
+      lines.push(line("💊", item, item.entry.name));
+  return lines;
+}

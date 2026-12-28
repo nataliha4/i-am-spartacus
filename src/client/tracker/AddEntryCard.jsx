@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import NoteLine from "./NoteLine";
-import { SymptomPicker } from "./TypicalSymptoms";
+import { SymptomPicker, relationChip } from "./TypicalSymptoms";
+import { RELATIONS, contextLines, linksFor } from "./symptomContext";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import { keepCopies, keepPhotos } from "./EntryPhotos";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
@@ -22,14 +23,25 @@ export default function AddEntryCard({ model, onClose }) {
     setFormData,
     addEntry,
     getCurrentTimeHHMM,
-    getElapsedFastHoursLabel,
-    getMealNoteLines,
+    activeFast,
     isViewingToday,
     parseLocalDate,
     setCurrentDate,
     getTodayDateKey,
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
+  // What this symptom relates to: set for this entry, or else from Settings
+  // (food by default); its context lines are added to the notes.
+  const symptomRelated =
+    formData.symptomRelated ??
+    linksFor(appSettings.symptomLinks, formData.symptom);
+  const symptomLines = () =>
+    contextLines(entries, {
+      related: symptomRelated,
+      dateKey: currentDate,
+      timezone: appSettings.timezone,
+      fastStartMs: activeFast ? Number(activeFast.startTimestampMs) : null,
+    });
   const [untilError, setUntilError] = useState("");
   // 📷 Fill in from a photo (Food): only when the server can read pictures.
   const photoImport = usePhotoImport();
@@ -240,7 +252,9 @@ export default function AddEntryCard({ model, onClose }) {
               <SymptomPicker
                 symptoms={appSettings.typicalSymptoms || []}
                 value={formData.symptom}
-                onChange={(symptom) => setFormData({ ...formData, symptom })}
+                onChange={(symptom) =>
+                  setFormData({ ...formData, symptom, symptomRelated: null })
+                }
                 styles={styles}
                 onAddTypical={(symptom) =>
                   setAppSettings({
@@ -252,6 +266,39 @@ export default function AddEntryCard({ model, onClose }) {
                   })
                 }
               />
+              {formData.symptom && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Related to</label>
+                  <div
+                    data-testid="symptom-related"
+                    style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}
+                  >
+                    {RELATIONS.map((relation) => {
+                      const on = symptomRelated.includes(relation.key);
+                      return (
+                        <button
+                          key={relation.key}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              symptomRelated: on
+                                ? symptomRelated.filter(
+                                    (key) => key !== relation.key,
+                                  )
+                                : [...symptomRelated, relation.key],
+                            })
+                          }
+                          style={relationChip(on)}
+                        >
+                          {relation.icon} {relation.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               <div style={styles.formGroup}>
                 <label style={styles.label}>Severity (1-5)</label>
                 <input
@@ -308,11 +355,7 @@ export default function AddEntryCard({ model, onClose }) {
                   style={styles.textarea}
                 />
                 {(() => {
-                  const fastLabel = getElapsedFastHoursLabel();
-                  const autoLines = [
-                    fastLabel ? `⌛ Fasting for ${fastLabel}` : "",
-                    ...getMealNoteLines(),
-                  ].filter(Boolean);
+                  const autoLines = symptomLines();
                   return (
                     autoLines.length > 0 && (
                       <div style={styles.entryMeta}>
@@ -337,11 +380,7 @@ export default function AddEntryCard({ model, onClose }) {
                 <button
                   onClick={async () => {
                     if (formData.symptom) {
-                      const fastLabel = getElapsedFastHoursLabel();
-                      const autoLines = [
-                        fastLabel ? `⌛ Fasting for ${fastLabel}` : "",
-                        ...getMealNoteLines(),
-                      ].filter(Boolean);
+                      const autoLines = symptomLines();
                       const notes = [formData.symptomNotes, ...autoLines]
                         .filter(Boolean)
                         .join("\n");

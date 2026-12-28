@@ -2854,6 +2854,78 @@ test("a journal entry and a meal can span a time range, and until must be after 
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("a symptom notes what it relates to: activity for knee pain, not meals", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const card = page.locator("#typical-symptoms-card");
+  await card.getByText("🤒 Typical Symptoms", { exact: true }).click();
+  await card.getByLabel("New typical symptom").fill("Knee pain");
+  await card.getByRole("button", { name: "Add", exact: true }).click();
+  // Food by default; knee pain is set to Activity instead.
+  const food = card.getByRole("button", { name: "Knee pain: Food" });
+  await expect(food).toHaveAttribute("aria-pressed", "true");
+  await food.click();
+  await expect(food).toHaveAttribute("aria-pressed", "false");
+  const activity = card.getByRole("button", { name: "Knee pain: Activity" });
+  await activity.click();
+  await expect(activity).toHaveAttribute("aria-pressed", "true");
+
+  // A meal and a gym session today.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("00:00");
+  await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Activity/ }).click();
+  await page
+    .getByPlaceholder("e.g., Planet Fitness — Chest & Triceps")
+    .fill("Planet fitness");
+  await page
+    .locator('#add-entry-card input[type="time"]')
+    .first()
+    .fill("00:00");
+  await page.getByRole("button", { name: "Log Activity", exact: true }).click();
+
+  // Knee pain: Activity is preset, and only the activity is noted.
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Symptom/ }).click();
+  await page
+    .getByRole("group", { name: "Typical symptoms" })
+    .getByRole("button", { name: "Knee pain", exact: true })
+    .click();
+  const related = page.getByTestId("symptom-related");
+  await expect(
+    related.getByRole("button", { name: "🤸 Activity" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    related.getByRole("button", { name: "🍎 Food" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  const form = page.locator("#add-entry-card");
+  await expect(form).toContainText("ago (Planet fitness)");
+  await expect(form).not.toContainText("Oatmeal");
+  await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
+  await expect(page.locator("#add-entry-card")).toHaveCount(0);
+
+  const snapshot = await (await page.request.get("/api/v1/state")).json();
+  const knee = snapshot.rows.find(
+    (row: { category: string }) => row.category === "symptoms",
+  ).data;
+  expect(knee.notes).toMatch(
+    /^🤸 (\d+(\.\d+)? hrs|\d+m) ago \(Planet fitness\)$/,
+  );
+  expect(
+    snapshot.rows.find((row: { kind: string }) => row.kind === "settings").data
+      .symptomLinks,
+  ).toEqual({ "knee pain": ["activity"] });
+});
+
 test("typical symptoms are one-tap choices when logging a symptom", async ({
   page,
 }) => {

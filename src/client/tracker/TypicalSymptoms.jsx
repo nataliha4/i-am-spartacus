@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RELATIONS, linksFor, withLinks } from "./symptomContext";
 
 /** At most this many typical symptoms (the server allows the same). */
 export const MAX_TYPICAL_SYMPTOMS = 20;
@@ -39,7 +40,26 @@ export function typicalSymptomsSummary(symptoms) {
  * to add another. `onSave(list)` stores the new list and resolves to whether
  * it worked; without it the list is read-only.
  */
-export function TypicalSymptomsEditor({ symptoms = [], styles, onSave }) {
+/** A 🍎 / 🤸 / 💊 toggle, filled in when on. */
+export const relationChip = (on) => ({
+  border: `2px solid ${on ? "#6b46c1" : "#ddd"}`,
+  background: on ? "#eee6fb" : "#fff",
+  color: on ? "#3d2a70" : "#888",
+  borderRadius: "999px",
+  padding: "0.25rem 0.6rem",
+  fontSize: "13px",
+  fontWeight: 600,
+  cursor: "pointer",
+});
+
+export function TypicalSymptomsEditor({
+  symptoms = [],
+  styles,
+  onSave,
+  // With these, each symptom also shows what it relates to (🍎 🤸 💊).
+  symptomLinks,
+  onSaveLinks,
+}) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -123,6 +143,73 @@ export function TypicalSymptomsEditor({ symptoms = [], styles, onSave }) {
           </span>
         ))}
       </div>
+      {onSaveLinks && symptoms.length > 0 && (
+        <div data-testid="symptom-links" style={{ marginBottom: "0.9rem" }}>
+          <div
+            style={{ fontSize: "13px", color: "#666", marginBottom: "0.4rem" }}
+          >
+            What each one relates to (what&apos;s noted when you log it):
+          </div>
+          {symptoms.map((symptom) => {
+            const links = linksFor(symptomLinks, symptom);
+            return (
+              <div
+                key={symptom}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.4rem",
+                  marginBottom: "0.35rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span
+                  style={{
+                    flex: "1 1 120px",
+                    fontSize: "15px",
+                    fontWeight: 600,
+                    minWidth: 0,
+                  }}
+                >
+                  {symptom}
+                </span>
+                {RELATIONS.map((relation) => {
+                  const on = links.includes(relation.key);
+                  return (
+                    <button
+                      key={relation.key}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={`${symptom}: ${relation.label}`}
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          await onSaveLinks(
+                            withLinks(
+                              symptomLinks,
+                              symptoms,
+                              symptom,
+                              on
+                                ? links.filter((key) => key !== relation.key)
+                                : [...links, relation.key],
+                            ),
+                          );
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      style={relationChip(on)}
+                    >
+                      {relation.icon} {relation.label}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {onSave && (
         <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
           <input
