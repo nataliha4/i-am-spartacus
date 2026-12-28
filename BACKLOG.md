@@ -634,3 +634,10 @@ see the ongoing conversation for what's actively being worked on.
     apples and red until-lines, "Eating window 9:26 AM – 4:45 PM · 3
     meals"; tapping an apple shows the meal. Hidden while the details are
     closed.
+
+78. **Skip all remaining.** On the Plan screen, "Skip all remaining" (shown
+    with two or more open items) asks "Skip the 9 items left today?",
+    then skips every item not done, skipped or moved away, in one save;
+    "Skipped 9 items · Undo" puts them back. Tapping a skipped item still
+    un-skips just that one. Idea for later: a travel mode skipping
+    everything through a chosen date.

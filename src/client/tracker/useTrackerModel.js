@@ -1245,6 +1245,27 @@ export default () => {
       return false;
     return true;
   };
+  // Skips (or, with skipped=false, un-skips) several planned items in one
+  // save: [{ key, day }], each on the day it belongs to.
+  const setManyFailed = async (items, skipped = true) =>
+    Boolean(
+      await setEntries((prev) => {
+        const next = { ...prev };
+        for (const { key, day } of items) {
+          const prevDay = next[day] || {};
+          const current = prevDay.failedRecurring || [];
+          next[day] = {
+            ...prevDay,
+            failedRecurring: skipped
+              ? current.includes(key)
+                ? current
+                : [...current, key]
+              : current.filter((k) => k !== key),
+          };
+        }
+        return next;
+      }),
+    );
   const isWeightFailed = () => isRecurringFailed(WEIGHT_CHECKLIST_KEY);
   const markWeightFailed = () => markRecurringFailed(WEIGHT_CHECKLIST_KEY);
   const clearWeightFailed = () => clearRecurringFailed(WEIGHT_CHECKLIST_KEY);
@@ -1809,6 +1830,7 @@ export default () => {
     getEatingWindowStatus,
     isRecurringFailed,
     markRecurringFailed,
+    setManyFailed,
     moveRecurring,
     clearRecurringFailed,
     isWeightFailed,

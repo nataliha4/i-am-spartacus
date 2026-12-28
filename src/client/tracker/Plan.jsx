@@ -1,8 +1,12 @@
+import { useEffect, useState } from "react";
 import { localDate, scheduledOn } from "../../shared/model";
 import { actualCompletionTime, planForDay } from "../../shared/checklist";
 import MoveTime, { movedNote } from "./MoveTime";
 import PlanCompletion from "./PlanCompletion";
 export default function Plan({ model }) {
+  // "Skip all remaining": asked first, then undoable.
+  const [confirmSkipAll, setConfirmSkipAll] = useState(false);
+  const [skippedAll, setSkippedAll] = useState([]);
   const {
     styles,
     todayData,
@@ -41,6 +45,7 @@ export default function Plan({ model }) {
     setConfirmNotes,
     markRecurringFailed,
     clearRecurringFailed,
+    setManyFailed,
     moveRecurring,
     isRecurringMealDone,
     confirmRecurringMealDone,
@@ -56,6 +61,11 @@ export default function Plan({ model }) {
     getCurrentTimeHHMM,
     formatTime12h,
   } = model;
+  // A new day starts without the confirm or the Undo.
+  useEffect(() => {
+    setConfirmSkipAll(false);
+    setSkippedAll([]);
+  }, [currentDate]);
   // Each kind of planned item: how it shows, and its own confirm state.
   const kinds = {
     supplement: {
@@ -121,9 +131,92 @@ export default function Plan({ model }) {
         const title = isToday
           ? "🎯 Plan for Today"
           : `🎯 Plan for ${parseLocalDate(currentDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+        // Skip all remaining: everything still open (not done, skipped or
+        // moved to another day), each on the day it belongs to.
+        const open = planItems
+          .filter(
+            ({ done, failed, item }) => !done && !failed && !item.movedAway,
+          )
+          .map(({ key, scheduledDate }) => ({
+            key,
+            day: scheduledDate || currentDate,
+          }));
+        const linkStyle = {
+          border: 0,
+          padding: 0,
+          background: "transparent",
+          color: "#6b46c1",
+          fontSize: "15px",
+          fontWeight: 700,
+          cursor: "pointer",
+        };
+        const itemsWord = (n) => `${n} ${n === 1 ? "item" : "items"}`;
         return (
           <div style={styles.card}>
             <div style={styles.cardTitle}>{title}</div>
+            {confirmSkipAll && open.length > 0 ? (
+              <div
+                id="skip-all-confirm"
+                style={{
+                  marginBottom: "1rem",
+                  padding: "0.75rem 1rem",
+                  borderRadius: "8px",
+                  background: "#fdecea",
+                  border: "2px solid #e74c3c",
+                }}
+              >
+                <div style={{ marginBottom: "0.6rem", fontWeight: 600 }}>
+                  Skip the {itemsWord(open.length)} left{" "}
+                  {isToday ? "today" : "that day"}?
+                </div>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!(await setManyFailed(open))) return;
+                      setSkippedAll(open);
+                      setConfirmSkipAll(false);
+                    }}
+                    style={styles.deleteButton}
+                  >
+                    Skip all
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSkipAll(false)}
+                    style={styles.cancelButton}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : skippedAll.length > 0 ? (
+              <div style={{ marginBottom: "1rem", fontSize: "15px" }}>
+                Skipped {itemsWord(skippedAll.length)} ·{" "}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!(await setManyFailed(skippedAll, false))) return;
+                    setSkippedAll([]);
+                  }}
+                  style={linkStyle}
+                >
+                  Undo
+                </button>
+              </div>
+            ) : (
+              open.length >= 2 && (
+                <div style={{ marginBottom: "1rem" }}>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmSkipAll(true)}
+                    style={linkStyle}
+                  >
+                    Skip all remaining
+                  </button>
+                </div>
+              )
+            )}
             {planItems.length === 0 && (
               <div style={styles.emptyState}>
                 No recurring activities scheduled for today.

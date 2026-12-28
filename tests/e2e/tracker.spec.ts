@@ -1658,6 +1658,70 @@ test("while fasting, the details show the last eating window with its meals", as
   await expect(window).toHaveCount(0);
 });
 
+test("Skip all remaining skips everything still open, can be undone, and one can be un-skipped", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: ["Magnesium", "Vitamin D", "Zinc"].map((name, i) => ({
+        action: "put",
+        row: {
+          id: crypto.randomUUID(),
+          kind: "schedule",
+          date: null,
+          category: "supplements",
+          revision: 0,
+          data: { name, time: `0${i + 7}:00`, frequency: "daily" },
+        },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const skipped = (name: string) =>
+    expect(page.getByText(name, { exact: true })).toHaveCSS(
+      "text-decoration-line",
+      "line-through",
+    );
+  const notSkipped = (name: string) =>
+    expect(page.getByText(name, { exact: true })).not.toHaveCSS(
+      "text-decoration-line",
+      "line-through",
+    );
+
+  // Asked first; Cancel leaves everything as it was.
+  await page.getByRole("button", { name: "Skip all remaining" }).click();
+  const confirm = page.locator("#skip-all-confirm");
+  await expect(confirm).toContainText("Skip the 3 items left today?");
+  await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+  await notSkipped("Magnesium");
+
+  await page.getByRole("button", { name: "Skip all remaining" }).click();
+  await confirm.getByRole("button", { name: "Skip all", exact: true }).click();
+  await expect(page.getByText("Skipped 3 items")).toBeVisible();
+  for (const name of ["Magnesium", "Vitamin D", "Zinc"]) await skipped(name);
+
+  // Undo puts them all back.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  for (const name of ["Magnesium", "Vitamin D", "Zinc"]) await notSkipped(name);
+
+  // Skip all again, then un-skip one by tapping it.
+  await page.getByRole("button", { name: "Skip all remaining" }).click();
+  await confirm.getByRole("button", { name: "Skip all", exact: true }).click();
+  await skipped("Zinc");
+  await page.getByText("Zinc", { exact: true }).click();
+  await notSkipped("Zinc");
+  await skipped("Magnesium");
+});
+
 test("the Fasting card edits a running fast's start time in place", async ({
   page,
 }) => {
