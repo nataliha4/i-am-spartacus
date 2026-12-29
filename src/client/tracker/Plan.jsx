@@ -60,7 +60,20 @@ export default function Plan({ model }) {
     setConfirmingUncheckMealId,
     getCurrentTimeHHMM,
     formatTime12h,
+    setActiveTab,
   } = model;
+  // "Edit plan ›": open Settings at the plan's cards (Recurring Pills
+  // first), which sit near the bottom of a long page.
+  const openPlanSettings = () => {
+    setActiveTab("settings");
+    let tries = 0;
+    const scroll = () => {
+      const card = document.getElementById("recurring-pills-card");
+      if (card) card.scrollIntoView({ block: "start" });
+      else if (++tries < 20) requestAnimationFrame(scroll);
+    };
+    requestAnimationFrame(scroll);
+  };
   // A new day starts without the confirm or the Undo.
   useEffect(() => {
     setConfirmSkipAll(false);
@@ -151,10 +164,58 @@ export default function Plan({ model }) {
           cursor: "pointer",
         };
         const itemsWord = (n) => `${n} ${n === 1 ? "item" : "items"}`;
+        const showConfirm = confirmSkipAll && open.length > 0;
         return (
           <div style={styles.card}>
             <div style={styles.cardTitle}>{title}</div>
-            {confirmSkipAll && open.length > 0 ? (
+            {/* Skip all / Undo on the left; a way to the plan's settings on
+                the right, like "See plan ›" on Home leads here. */}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
+                flexWrap: "wrap",
+                gap: "0.5rem 1rem",
+                marginBottom: "1rem",
+              }}
+            >
+              {showConfirm ? (
+                <span />
+              ) : skippedAll.length > 0 ? (
+                <div style={{ fontSize: "15px" }}>
+                  Skipped {itemsWord(skippedAll.length)} ·{" "}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!(await setManyFailed(skippedAll, false))) return;
+                      setSkippedAll([]);
+                    }}
+                    style={linkStyle}
+                  >
+                    Undo
+                  </button>
+                </div>
+              ) : open.length >= 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmSkipAll(true)}
+                  style={linkStyle}
+                >
+                  Skip all remaining
+                </button>
+              ) : (
+                <span />
+              )}
+              <button
+                type="button"
+                onClick={openPlanSettings}
+                style={{ ...linkStyle, marginLeft: "auto" }}
+              >
+                Edit plan ›
+              </button>
+            </div>
+            {showConfirm && (
               <div
                 id="skip-all-confirm"
                 style={{
@@ -190,32 +251,6 @@ export default function Plan({ model }) {
                   </button>
                 </div>
               </div>
-            ) : skippedAll.length > 0 ? (
-              <div style={{ marginBottom: "1rem", fontSize: "15px" }}>
-                Skipped {itemsWord(skippedAll.length)} ·{" "}
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!(await setManyFailed(skippedAll, false))) return;
-                    setSkippedAll([]);
-                  }}
-                  style={linkStyle}
-                >
-                  Undo
-                </button>
-              </div>
-            ) : (
-              open.length >= 2 && (
-                <div style={{ marginBottom: "1rem" }}>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmSkipAll(true)}
-                    style={linkStyle}
-                  >
-                    Skip all remaining
-                  </button>
-                </div>
-              )
             )}
             {planItems.length === 0 && (
               <div style={styles.emptyState}>

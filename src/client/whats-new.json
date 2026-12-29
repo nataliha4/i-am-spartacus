@@ -1,5 +1,9 @@
 [
   {
+    "id": 34,
+    "text": "🎯 Plan has an \"Edit plan ›\" link that opens Settings at your recurring pills, activities and meals"
+  },
+  {
     "id": 33,
     "text": "🤒 Symptoms can relate to 🍎 food, 🤸 activity or 💊 pills (Settings → Typical Symptoms), and note those instead of every meal"
   },

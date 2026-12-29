@@ -685,3 +685,8 @@ see the ongoing conversation for what's actively being worked on.
     ▾") share one row. Tapping the chip opens Type (on the List), From and
     To underneath; Search stays visible on the List, and Reset filters
     shows whenever the filters aren't the default.
+
+86. **Plan links to its settings.** The Plan card has an "Edit plan ›"
+    link (to the right of "Skip all remaining") that opens Settings
+    scrolled to 🔁 Recurring Pills, with Physical Activities and Recurring
+    Meals below it, the way "See plan ›" on Home leads to Plan.

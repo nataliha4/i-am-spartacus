@@ -3209,3 +3209,17 @@ test("food from a photo can be added to a meal already logged", async ({
   ).json();
   expect(kept.photos).toEqual([]);
 });
+
+test("Plan links to its settings: Edit plan opens Settings at Recurring Pills", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Edit plan ›" }).click();
+  await expect(
+    page.getByRole("button", { name: "Settings", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("#recurring-pills-card")).toBeInViewport();
+});
