@@ -690,3 +690,9 @@ see the ongoing conversation for what's actively being worked on.
     link (to the right of "Skip all remaining") that opens Settings
     scrolled to 🔁 Recurring Pills, with Physical Activities and Recurring
     Meals below it, the way "See plan ›" on Home leads to Plan.
+
+87. **Upcoming folds while the next item is far off.** On Home, while
+    today's next planned item is more than an hour away, Upcoming is one
+    line ("🔔 Next at 2:00 PM · Pau D'arko 7 & Ginger 7 +1 more ▼"); a
+    tap opens it, ▲ folds it again. Within the hour, or overdue, it's open
+    as before. Other days and Dad's Upcoming are unchanged.

@@ -130,6 +130,9 @@ export default function Dashboard({ model }) {
   // The running fast's stats stay folded away until the header is tapped.
   const [fastDetailsOpen, setFastDetailsOpen] = useState(false);
   const [eatDetailsOpen, setEatDetailsOpen] = useState(false);
+  // Upcoming folds to one line while today's next item is more than an
+  // hour away; a tap opens it.
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
   // "Edit end time" on the eating view corrects when the last fast ended,
   // through the same edit state as the Day Timeline's "Fast ended" row.
   const lastFast = (todayData.fasting ?? [])
@@ -903,9 +906,76 @@ export default function Dashboard({ model }) {
         const upcomingItems = allPendingItems.filter(
           ({ item }) => item.time === nearestTime,
         );
+        // Today, while the next item is more than an hour away, the card
+        // folds to one line; within the hour (or overdue) it's open.
+        const [nearestH, nearestM] = nearestTime.split(":").map(Number);
+        const farAway =
+          viewingToday && nearestH * 60 + nearestM - nowTotalMin > 60;
+        const confirmingHere = upcomingItems.some(
+          ({ type, rowId }) => planKinds[type].confirmingId === rowId,
+        );
+        if (farAway && !upcomingOpen && !confirmingHere)
+          return (
+            <div
+              id="upcoming-card"
+              role="button"
+              tabIndex={0}
+              aria-expanded={false}
+              onClick={() => setUpcomingOpen(true)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") setUpcomingOpen(true);
+              }}
+              style={{
+                ...styles.card,
+                padding: "1rem 1.5rem",
+                display: "flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                cursor: "pointer",
+              }}
+            >
+              <span
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: "flex",
+                  fontSize: "15px",
+                  color: "#555",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                <span>🔔 Next at {formatTime12h(nearestTime)} ·&nbsp;</span>
+                {/* Only the name shortens, so "+N more" always shows. */}
+                <span
+                  style={{
+                    minWidth: 0,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {upcomingItems[0].item.name}
+                </span>
+                {upcomingItems.length > 1 && (
+                  <span>&nbsp;+{upcomingItems.length - 1} more</span>
+                )}
+              </span>
+              <span style={{ fontSize: "14px", color: "#666" }}>▼</span>
+            </div>
+          );
         return (
           <div id="upcoming-card" style={styles.card}>
-            <div style={styles.cardTitle}>🔔 Upcoming</div>
+            <div
+              style={{
+                ...styles.cardTitle,
+                ...(farAway ? { cursor: "pointer" } : {}),
+              }}
+              onClick={farAway ? () => setUpcomingOpen(false) : undefined}
+            >
+              <span>🔔 Upcoming</span>
+              {farAway && (
+                <span style={{ fontSize: "14px", color: "#666" }}>▲</span>
+              )}
+            </div>
             {upcomingItems.map(({ item, type, key, scheduledDate, rowId }) => {
               const kind = planKinds[type];
               const typeIcon = kind.icon;

@@ -3223,3 +3223,56 @@ test("Plan links to its settings: Edit plan opens Settings at Recurring Pills", 
   ).toHaveAttribute("aria-current", "page");
   await expect(page.locator("#recurring-pills-card")).toBeInViewport();
 });
+
+test("Upcoming folds to one line while the next item is more than an hour away, and opens within the hour", async ({
+  page,
+}) => {
+  const early = new Date();
+  early.setHours(6, 0, 0, 0);
+  await page.clock.setFixedTime(early);
+  await login(page, await createAccount());
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: ["Vitamin D", "Zinc"].map((name) => ({
+        action: "put",
+        row: {
+          id: crypto.randomUUID(),
+          kind: "schedule",
+          date: null,
+          category: "supplements",
+          revision: 0,
+          data: { name, time: "09:00", frequency: "daily" },
+        },
+      })),
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+  const upcoming = page.locator("#upcoming-card");
+
+  // 3 hours ahead: one line, tap to open, ▲ folds it again.
+  await expect(upcoming).toHaveText(
+    /🔔 Next at 9:00 AM\s·\s(Vitamin D|Zinc)\s\+1 more/,
+  );
+  await expect(upcoming.getByText("See plan for today ›")).toHaveCount(0);
+  await upcoming.click();
+  await expect(upcoming.getByText("Vitamin D", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("Zinc", { exact: true })).toBeVisible();
+  await upcoming.getByText("▲", { exact: true }).click();
+  await expect(upcoming.getByText("▼", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("See plan for today ›")).toHaveCount(0);
+  await expect(upcoming).toContainText("Next at 9:00 AM");
+
+  // Within the hour: open on its own, with no fold.
+  const soon = new Date(early);
+  soon.setHours(8, 15, 0, 0);
+  await page.clock.setFixedTime(soon);
+  await page.reload();
+  await expect(upcoming.getByText("Vitamin D", { exact: true })).toBeVisible();
+  await expect(upcoming.getByText("See plan for today ›")).toBeVisible();
+  await expect(upcoming.getByText("▲", { exact: true })).toHaveCount(0);
+});
