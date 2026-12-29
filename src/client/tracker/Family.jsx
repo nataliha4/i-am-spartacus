@@ -1285,6 +1285,153 @@ function SharedTimeline({
             </p>
           )}
 
+          {/* Adding is what's done most here, so it comes first. */}
+          {sharedView === "timeline" && isEditor && editingId === null && (
+            <div id="shared-add-entry-card" style={styles.card}>
+              <div
+                style={{
+                  ...styles.cardTitle,
+                  cursor: adding || importing ? "default" : "pointer",
+                }}
+                onClick={
+                  adding || importing
+                    ? undefined
+                    : () => setAddOpen((open) => !open)
+                }
+              >
+                <span>➕ Add Entry</span>
+                {!adding && !importing && (
+                  <span style={{ fontSize: "14px", color: "#666" }}>
+                    {addOpen ? "▲" : "▼"}
+                  </span>
+                )}
+              </div>
+              {(addOpen || adding) && !isOwnerToday && (
+                <div
+                  style={{
+                    backgroundColor: "#fff3cd",
+                    border: "1px solid #f0c36d",
+                    borderRadius: "8px",
+                    padding: "0.6rem 0.9rem",
+                    fontSize: "13px",
+                    color: "#856404",
+                    marginBottom: "1rem",
+                  }}
+                >
+                  ⚠️ This will be added to{" "}
+                  {parseLocalDate(date).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                  , not today.{" "}
+                  <span
+                    onClick={() =>
+                      setDate(localDate(Date.now(), state.appSettings.timezone))
+                    }
+                    style={{
+                      fontWeight: "600",
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Add to today instead
+                  </span>
+                </div>
+              )}
+              {adding && (
+                <EntryForm
+                  styles={styles}
+                  category={adding}
+                  initial={null}
+                  initialDate={date}
+                  busy={busy}
+                  weightUnit={weightUnit}
+                  targetWeight={state.appSettings.targetWeight}
+                  typicalSymptoms={state.appSettings.typicalSymptoms || []}
+                  onAddTypical={isEditor ? addTypicalSymptom : undefined}
+                  onCancel={() => setAdding(null)}
+                  onSubmit={(data, entryDate) =>
+                    saveEntry(adding, data, null, entryDate)
+                  }
+                />
+              )}
+              {importNotice && !adding && !importing && (
+                <div
+                  role="status"
+                  style={{
+                    backgroundColor: "#eafaf1",
+                    border: "1px solid #27ae60",
+                    borderRadius: "8px",
+                    padding: "0.6rem 0.9rem",
+                    fontSize: "14px",
+                    color: "#1e7e4f",
+                    marginBottom: "0.75rem",
+                  }}
+                >
+                  {importNotice}
+                </div>
+              )}
+              {screenshotImport && !adding && (
+                <ScreenshotImport
+                  owner={owner}
+                  state={state}
+                  rows={rows}
+                  styles={styles}
+                  viewedDate={date}
+                  today={today}
+                  weightUnit={weightUnit}
+                  formatTime12h={formatTime12h}
+                  parseLocalDate={parseLocalDate}
+                  onActiveChange={setImporting}
+                  onSaved={async (count) => {
+                    await refetch();
+                    setImportNotice(
+                      `Added ${count} ${count === 1 ? "entry" : "entries"} from the screenshot.`,
+                    );
+                  }}
+                  renderEditor={(item, onSubmit, onCancel) => (
+                    <EntryForm
+                      styles={styles}
+                      category={item.category}
+                      initial={item.data}
+                      initialDate={item.date}
+                      busy={false}
+                      weightUnit={weightUnit}
+                      targetWeight={state.appSettings.targetWeight}
+                      typicalSymptoms={state.appSettings.typicalSymptoms || []}
+                      onAddTypical={isEditor ? addTypicalSymptom : undefined}
+                      onCancel={onCancel}
+                      onSubmit={onSubmit}
+                    />
+                  )}
+                />
+              )}
+              {addOpen && !adding && !importing && (
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.5rem",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {ENTRY_CATEGORIES.map((opt) => (
+                    <button
+                      key={opt.category}
+                      style={styles.button}
+                      onClick={() => {
+                        setImportNotice("");
+                        setAdding(opt.category);
+                      }}
+                    >
+                      {opt.icon} {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {sharedView === "timeline" &&
             isOwnerToday &&
             (() => {
@@ -1658,157 +1805,6 @@ function SharedTimeline({
                   );
                 })}
               </div>
-              {isEditor && editingId === null && (
-                <div id="shared-add-entry-card" style={styles.card}>
-                  <div
-                    style={{
-                      ...styles.cardTitle,
-                      cursor: adding || importing ? "default" : "pointer",
-                    }}
-                    onClick={
-                      adding || importing
-                        ? undefined
-                        : () => setAddOpen((open) => !open)
-                    }
-                  >
-                    <span>➕ Add Entry</span>
-                    {!adding && !importing && (
-                      <span style={{ fontSize: "14px", color: "#666" }}>
-                        {addOpen ? "▲" : "▼"}
-                      </span>
-                    )}
-                  </div>
-                  {(addOpen || adding) && !isOwnerToday && (
-                    <div
-                      style={{
-                        backgroundColor: "#fff3cd",
-                        border: "1px solid #f0c36d",
-                        borderRadius: "8px",
-                        padding: "0.6rem 0.9rem",
-                        fontSize: "13px",
-                        color: "#856404",
-                        marginBottom: "1rem",
-                      }}
-                    >
-                      ⚠️ This will be added to{" "}
-                      {parseLocalDate(date).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                      , not today.{" "}
-                      <span
-                        onClick={() =>
-                          setDate(
-                            localDate(Date.now(), state.appSettings.timezone),
-                          )
-                        }
-                        style={{
-                          fontWeight: "600",
-                          textDecoration: "underline",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Add to today instead
-                      </span>
-                    </div>
-                  )}
-                  {adding && (
-                    <EntryForm
-                      styles={styles}
-                      category={adding}
-                      initial={null}
-                      initialDate={date}
-                      busy={busy}
-                      weightUnit={weightUnit}
-                      targetWeight={state.appSettings.targetWeight}
-                      typicalSymptoms={state.appSettings.typicalSymptoms || []}
-                      onAddTypical={isEditor ? addTypicalSymptom : undefined}
-                      onCancel={() => setAdding(null)}
-                      onSubmit={(data, entryDate) =>
-                        saveEntry(adding, data, null, entryDate)
-                      }
-                    />
-                  )}
-                  {importNotice && !adding && !importing && (
-                    <div
-                      role="status"
-                      style={{
-                        backgroundColor: "#eafaf1",
-                        border: "1px solid #27ae60",
-                        borderRadius: "8px",
-                        padding: "0.6rem 0.9rem",
-                        fontSize: "14px",
-                        color: "#1e7e4f",
-                        marginBottom: "0.75rem",
-                      }}
-                    >
-                      {importNotice}
-                    </div>
-                  )}
-                  {screenshotImport && !adding && (
-                    <ScreenshotImport
-                      owner={owner}
-                      state={state}
-                      rows={rows}
-                      styles={styles}
-                      viewedDate={date}
-                      today={today}
-                      weightUnit={weightUnit}
-                      formatTime12h={formatTime12h}
-                      parseLocalDate={parseLocalDate}
-                      onActiveChange={setImporting}
-                      onSaved={async (count) => {
-                        await refetch();
-                        setImportNotice(
-                          `Added ${count} ${count === 1 ? "entry" : "entries"} from the screenshot.`,
-                        );
-                      }}
-                      renderEditor={(item, onSubmit, onCancel) => (
-                        <EntryForm
-                          styles={styles}
-                          category={item.category}
-                          initial={item.data}
-                          initialDate={item.date}
-                          busy={false}
-                          weightUnit={weightUnit}
-                          targetWeight={state.appSettings.targetWeight}
-                          typicalSymptoms={
-                            state.appSettings.typicalSymptoms || []
-                          }
-                          onAddTypical={
-                            isEditor ? addTypicalSymptom : undefined
-                          }
-                          onCancel={onCancel}
-                          onSubmit={onSubmit}
-                        />
-                      )}
-                    />
-                  )}
-                  {addOpen && !adding && !importing && (
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "0.5rem",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {ENTRY_CATEGORIES.map((opt) => (
-                        <button
-                          key={opt.category}
-                          style={styles.button}
-                          onClick={() => {
-                            setImportNotice("");
-                            setAdding(opt.category);
-                          }}
-                        >
-                          {opt.icon} {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
         </>

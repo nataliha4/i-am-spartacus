@@ -675,3 +675,7 @@ see the ongoing conversation for what's actively being worked on.
     symptom only include what happened recently: 24 hours for meals and
     pills, 48 hours for activities and journal entries; older items (like
     "Home gym 104 hrs ago") are left out.
+
+84. **Dad's Add Entry above Upcoming.** On Dad's shared Timeline the Add
+    Entry card (with "From a screenshot") now comes before Upcoming and his
+    logged entries, since adding is what's done most there.

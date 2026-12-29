@@ -685,6 +685,20 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
     .click();
   await editorPage.getByText(ownerEmail, { exact: true }).click();
   const upcoming = editorPage.locator("#shared-upcoming-card");
+  // Add Entry comes before Upcoming: adding is what's done most.
+  await expect(upcoming).toBeVisible();
+  expect(
+    await editorPage
+      .locator("#shared-add-entry-card")
+      .evaluate(
+        (add) =>
+          !!(
+            add.compareDocumentPosition(
+              document.querySelector("#shared-upcoming-card")!,
+            ) & Node.DOCUMENT_POSITION_FOLLOWING
+          ),
+      ),
+  ).toBe(true);
   await expect(upcoming).toBeVisible();
   await expect(upcoming.getByText("Levadopa")).toBeVisible();
 
