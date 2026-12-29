@@ -670,3 +670,8 @@ see the ongoing conversation for what's actively being worked on.
     earlier one) are noted, counting from their until, e.g. "📔 2 hrs ago
     (Drove 6 hours)". The "Timezone changed" card's Edit now opens its own
     form instead of the fast-start editor (only "Fast started" uses that).
+
+83. **Symptom context looks back a limited time.** The lines noted with a
+    symptom only include what happened recently: 24 hours for meals and
+    pills, 48 hours for activities and journal entries; older items (like
+    "Home gym 104 hrs ago") are left out.

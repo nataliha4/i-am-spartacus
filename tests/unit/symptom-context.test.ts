@@ -73,3 +73,42 @@ test("time ago reads in minutes under an hour, else half hours", () => {
   expect(agoLabel(75 * 60000)).toBe("1.5 hrs");
   expect(agoLabel(4 * 3600000 + 16 * 60000)).toBe("4.5 hrs");
 });
+
+test("only recent enough items are noted: 24h for food and pills, 48h otherwise", () => {
+  const at = (related: string[], when: number) =>
+    contextLines(
+      {
+        "2026-12-24": {
+          gym: [{ activity: "Home gym", time: "08:00" }],
+          food: [{ note: "Old dinner", time: "19:00" }],
+        },
+      },
+      { related, dateKey: "2026-12-28", timezone: tz, nowMs: when },
+    );
+  // 104 hours after the gym session, nothing is noted.
+  expect(at(["activity", "food"], nowMs)).toEqual([]);
+  // Within the windows, they are.
+  const day = (d: string, t: string) => instant(d, t, tz);
+  expect(
+    contextLines(
+      { "2026-12-27": { gym: [{ activity: "Stairs", time: "10:00" }] } },
+      {
+        related: ["activity"],
+        dateKey: "2026-12-28",
+        timezone: tz,
+        nowMs: day("2026-12-28", "20:00"),
+      },
+    ),
+  ).toEqual(["🤸 34 hrs ago (Stairs)"]);
+  expect(
+    contextLines(
+      { "2026-12-27": { supplements: [{ name: "Ibuprofen", time: "10:00" }] } },
+      {
+        related: ["pills"],
+        dateKey: "2026-12-28",
+        timezone: tz,
+        nowMs: day("2026-12-28", "20:00"),
+      },
+    ),
+  ).toEqual([]);
+});

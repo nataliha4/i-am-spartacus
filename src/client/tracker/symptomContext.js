@@ -50,7 +50,9 @@ export function agoLabel(ms) {
  * The lines added to a symptom's notes for what it relates to, relative to
  * now: meals (and a running fast), activities, pills, journal entries.
  * Each kind lists what
- * was logged today before now, or else the most recent earlier one.
+ * was logged today before now, or else the most recent earlier one — but
+ * only within a while: 24 hours for meals and pills, 48 for activities and
+ * journal entries (their effects can show up the next day).
  *
  * @param {Record<string, any>} entries
  * @param {{ related: string[], dateKey: string, timezone: string,
@@ -72,7 +74,8 @@ export function contextLines(
   };
   // Today's logged items of a category that already happened, else the
   // latest earlier one; each with when it ended (until, or its time).
-  const recent = (category) => {
+  const recent = (category, windowHours) => {
+    const since = nowMs - windowHours * 3600000;
     const items = (day) =>
       (entries?.[day]?.[category] || [])
         .map((entry) => {
@@ -85,7 +88,9 @@ export function contextLines(
               until !== null && until > start ? Math.min(until, nowMs) : start,
           };
         })
-        .filter(({ start }) => start !== null && start <= nowMs)
+        .filter(
+          ({ start, end }) => start !== null && start <= nowMs && end >= since,
+        )
         .sort((a, b) => a.start - b.start);
     const today = items(dateKey);
     if (today.length) return today;
@@ -104,17 +109,17 @@ export function contextLines(
   if (related.includes("food")) {
     if (fastStartMs !== null)
       lines.push(`⌛ Fasting for ${agoLabel(nowMs - fastStartMs)}`);
-    for (const item of recent("food"))
+    for (const item of recent("food", 24))
       lines.push(line("🥕", item, item.entry.note));
   }
   if (related.includes("activity"))
-    for (const item of recent("gym"))
+    for (const item of recent("gym", 48))
       lines.push(line("🤸", item, item.entry.activity));
   if (related.includes("pills"))
-    for (const item of recent("supplements"))
+    for (const item of recent("supplements", 24))
       lines.push(line("💊", item, item.entry.name));
   if (related.includes("journal"))
-    for (const item of recent("journal"))
+    for (const item of recent("journal", 48))
       lines.push(line("📔", item, item.entry.text));
   return lines;
 }
