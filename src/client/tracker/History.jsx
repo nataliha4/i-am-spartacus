@@ -46,14 +46,19 @@ export default function History({ model }) {
   const [editingKey, setEditingKey] = useState(null);
   const [openKey, setOpenKey] = useState(null);
   const [density, setDensity] = useHistoryDensity();
-  // The Filters card starts folded each time Stats opens; its summary line
-  // says which dates (and, on the List, which types) are being shown.
+  // The filters chip starts folded each time Stats opens; its label says
+  // which dates (and, on the List, which types) are being shown.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const shortDate = (date) =>
     parseLocalDate(date).toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
     });
+  // "Dec 22 – 29" within one month, "Nov 28 – Dec 5" across months.
+  const rangeLabel = (from, to) =>
+    from.slice(0, 7) === to.slice(0, 7)
+      ? `${shortDate(from)} – ${Number(to.slice(8, 10))}`
+      : `${shortDate(from)} – ${shortDate(to)}`;
   const typeLabels = {
     symptoms: "Symptom",
     food: "Food",
@@ -68,7 +73,7 @@ export default function History({ model }) {
   };
   const filterSummary = [
     historyDateFrom && historyDateTo
-      ? `${shortDate(historyDateFrom)} – ${shortDate(historyDateTo)}`
+      ? rangeLabel(historyDateFrom, historyDateTo)
       : historyDateFrom
         ? `From ${shortDate(historyDateFrom)}`
         : historyDateTo
@@ -81,102 +86,261 @@ export default function History({ model }) {
     .filter(Boolean)
     .join(" · ");
 
+  const today = localDate(Date.now(), appSettings.timezone);
+  const sevenDaysAgoDate = new Date();
+  sevenDaysAgoDate.setDate(sevenDaysAgoDate.getDate() - 7);
+  const sevenDaysAgo = formatDateLocal(sevenDaysAgoDate);
+  const isDefaultFilters =
+    historyTypeFilters.length === 0 &&
+    !search &&
+    historyDateFrom === sevenDaysAgo &&
+    historyDateTo === today;
+  const switchButton = (view, label) => {
+    const active = historyView === view;
+    return (
+      <button
+        type="button"
+        aria-pressed={active}
+        onClick={() => setHistoryView(view)}
+        style={{
+          border: 0,
+          borderRadius: "6px",
+          padding: "0.4rem 0.7rem",
+          fontSize: "14px",
+          fontWeight: "700",
+          cursor: "pointer",
+          whiteSpace: "nowrap",
+          backgroundColor: active ? "#333" : "transparent",
+          color: active ? "#fff" : "#333",
+        }}
+      >
+        {label}
+      </button>
+    );
+  };
+
   return (
     <div style={styles.content}>
-      <div
-        style={{
-          fontSize: "24px",
-          fontWeight: "700",
-          color: "#333",
-          marginBottom: "1.25rem",
-        }}
-      >
-        📊 Stats and History
-      </div>
-      <div
-        style={{
-          display: "flex",
-          gap: "0.75rem",
-          marginBottom: "1.5rem",
-        }}
-      >
-        <button
-          onClick={() => setHistoryView("list")}
-          style={{
-            border: 0,
-            padding: 0,
-            background: "transparent",
-            textAlign: "inherit",
-            ...{
-              flex: 1,
-              textAlign: "center",
-              padding: "0.9rem",
-              borderRadius: "8px",
-              fontWeight: "700",
-              fontSize: "16px",
-              cursor: "pointer",
-              backgroundColor: historyView === "list" ? "#333" : "#fff",
-              color: historyView === "list" ? "#fff" : "#333",
-              border: `2px solid ${historyView === "list" ? "#333" : "#e0e0e0"}`,
-            },
-          }}
-          type="button"
-        >
-          📃 List
-        </button>
-        <button
-          onClick={() => setHistoryView("charts")}
-          style={{
-            border: 0,
-            padding: 0,
-            background: "transparent",
-            textAlign: "inherit",
-            ...{
-              flex: 1,
-              textAlign: "center",
-              padding: "0.9rem",
-              borderRadius: "8px",
-              fontWeight: "700",
-              fontSize: "16px",
-              cursor: "pointer",
-              backgroundColor: historyView === "charts" ? "#333" : "#fff",
-              color: historyView === "charts" ? "#fff" : "#333",
-              border: `2px solid ${historyView === "charts" ? "#333" : "#e0e0e0"}`,
-            },
-          }}
-          type="button"
-        >
-          📊 Charts
-        </button>
-      </div>
-
-      <div id="history-filters" style={styles.card}>
+      <div id="history-filters" style={{ marginBottom: "1.25rem" }}>
+        {/* One compact row: List / Charts on the left, the filters chip on
+            the right. The chip says what's shown; tapping it opens the
+            filter options underneath. */}
         <div
-          style={{ ...styles.cardTitle, cursor: "pointer" }}
-          onClick={() => setFiltersOpen((open) => !open)}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: "0.5rem",
+          }}
         >
-          <span>🔍 Filters</span>
-          <span style={{ fontSize: "14px", color: "#666" }}>
-            {filtersOpen ? "▲" : "▼"}
-          </span>
-        </div>
-        {!filtersOpen && (
-          // Folded by default: one line says what's being shown.
           <div
-            onClick={() => setFiltersOpen(true)}
             style={{
-              fontSize: "16px",
-              color: "#333",
-              cursor: "pointer",
-              marginBottom: historyView === "list" ? "1rem" : 0,
+              display: "flex",
+              flex: "none",
+              padding: "3px",
+              gap: "2px",
+              borderRadius: "8px",
+              backgroundColor: "#fff",
+              border: "1px solid #e0e0e0",
             }}
           >
-            {filterSummary}
+            {switchButton("list", "📃 List")}
+            {switchButton("charts", "📊 Charts")}
+          </div>
+          <button
+            type="button"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.35rem",
+              minWidth: 0,
+              padding: "0.45rem 0.75rem",
+              borderRadius: "999px",
+              border: `1px solid ${filtersOpen ? "#333" : "#d0d0d0"}`,
+              backgroundColor: "#fff",
+              color: "#333",
+              fontSize: "14px",
+              fontWeight: "600",
+              cursor: "pointer",
+            }}
+          >
+            <span>🔍</span>
+            <span
+              style={{
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {filterSummary}
+            </span>
+            <span
+              aria-hidden="true"
+              style={{ fontSize: "11px", color: "#666" }}
+            >
+              {filtersOpen ? "▴" : "▾"}
+            </span>
+          </button>
+        </div>
+        {filtersOpen && (
+          <div
+            style={{ ...styles.card, marginTop: "0.75rem", marginBottom: 0 }}
+          >
+            {historyView === "list" && (
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Type</label>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: "0.6rem",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  {[
+                    {
+                      type: "symptoms",
+                      icon: "🤒",
+                      label: "Symptom",
+                    },
+                    {
+                      type: "food",
+                      icon: "🍎",
+                      label: "Food",
+                    },
+                    {
+                      type: "supplements",
+                      icon: "💊",
+                      label: "Pills",
+                    },
+                    {
+                      type: "gym",
+                      icon: "🤸",
+                      label: "Activity",
+                    },
+                    {
+                      type: "medical",
+                      icon: "⛑️",
+                      label: "Visits",
+                    },
+                    {
+                      type: "journal",
+                      icon: "📔",
+                      label: "Journal",
+                    },
+                    !appSettings.hideWeightCard && {
+                      type: "weight",
+                      icon: "⚖️",
+                      label: "Weight",
+                    },
+                    !appSettings.hideVitalsCard && {
+                      type: "vitals",
+                      icon: "🩺",
+                      label: "BP",
+                    },
+                    !appSettings.hideSleepCard && {
+                      type: "sleep",
+                      icon: "😴",
+                      label: "Sleep",
+                    },
+                    !appSettings.hideFastingCard && {
+                      type: "fasting",
+                      icon: "⏳",
+                      label: "Fasting",
+                    },
+                  ]
+                    .filter(Boolean)
+                    .map((opt) => {
+                      const selected = historyTypeFilters.includes(opt.type);
+                      return (
+                        <button
+                          key={opt.type}
+                          onClick={() => {
+                            setHistoryTypeFilters((prev) =>
+                              selected
+                                ? prev.filter((t) => t !== opt.type)
+                                : [...prev, opt.type],
+                            );
+                          }}
+                          style={{
+                            border: 0,
+                            padding: 0,
+                            background: "transparent",
+                            textAlign: "inherit",
+                            ...{
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              gap: "0.3rem",
+                              padding: "0.75rem 0.4rem",
+                              border: selected
+                                ? "2px solid #333"
+                                : "2px solid #e0e0e0",
+                              backgroundColor: selected ? "#333" : "#fff",
+                              borderRadius: "8px",
+                              cursor: "pointer",
+                              minWidth: "68px",
+                              flex: "1 1 68px",
+                            },
+                          }}
+                          type="button"
+                        >
+                          <div
+                            style={{
+                              fontSize: "22px",
+                            }}
+                          >
+                            {opt.icon}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: "11px",
+                              fontWeight: "600",
+                              color: selected ? "#fff" : "#333",
+                            }}
+                          >
+                            {opt.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
+            <div style={styles.twoColumnForm}>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>From</label>
+                <input
+                  type="date"
+                  value={historyDateFrom}
+                  onChange={(e) => setHistoryDateFrom(e.target.value)}
+                  style={{
+                    ...styles.input,
+                    fontSize: "15px",
+                    padding: "0.75rem 0.5rem",
+                  }}
+                />
+              </div>
+              <div style={styles.formGroup}>
+                <label style={styles.label}>To</label>
+                <input
+                  type="date"
+                  value={historyDateTo}
+                  onChange={(e) => setHistoryDateTo(e.target.value)}
+                  style={{
+                    ...styles.input,
+                    fontSize: "15px",
+                    padding: "0.75rem 0.5rem",
+                  }}
+                />
+              </div>
+            </div>
           </div>
         )}
         {historyView === "list" && (
           // Search stays out of the fold: it's how entries get found.
-          <div style={styles.formGroup}>
+          <div style={{ marginTop: "0.75rem" }}>
             <label style={styles.label} htmlFor="history-search">
               Search
             </label>
@@ -190,187 +354,26 @@ export default function History({ model }) {
             />
           </div>
         )}
-        {filtersOpen && historyView === "list" && (
-          <div style={styles.formGroup}>
-            <label style={styles.label}>Type</label>
-            <div
-              style={{
-                display: "flex",
-                gap: "0.6rem",
-                flexWrap: "wrap",
-              }}
-            >
-              {[
-                {
-                  type: "symptoms",
-                  icon: "🤒",
-                  label: "Symptom",
-                },
-                {
-                  type: "food",
-                  icon: "🍎",
-                  label: "Food",
-                },
-                {
-                  type: "supplements",
-                  icon: "💊",
-                  label: "Pills",
-                },
-                {
-                  type: "gym",
-                  icon: "🤸",
-                  label: "Activity",
-                },
-                {
-                  type: "medical",
-                  icon: "⛑️",
-                  label: "Visits",
-                },
-                {
-                  type: "journal",
-                  icon: "📔",
-                  label: "Journal",
-                },
-                !appSettings.hideWeightCard && {
-                  type: "weight",
-                  icon: "⚖️",
-                  label: "Weight",
-                },
-                !appSettings.hideVitalsCard && {
-                  type: "vitals",
-                  icon: "🩺",
-                  label: "BP",
-                },
-                !appSettings.hideSleepCard && {
-                  type: "sleep",
-                  icon: "😴",
-                  label: "Sleep",
-                },
-                !appSettings.hideFastingCard && {
-                  type: "fasting",
-                  icon: "⏳",
-                  label: "Fasting",
-                },
-              ]
-                .filter(Boolean)
-                .map((opt) => {
-                  const selected = historyTypeFilters.includes(opt.type);
-                  return (
-                    <button
-                      key={opt.type}
-                      onClick={() => {
-                        setHistoryTypeFilters((prev) =>
-                          selected
-                            ? prev.filter((t) => t !== opt.type)
-                            : [...prev, opt.type],
-                        );
-                      }}
-                      style={{
-                        border: 0,
-                        padding: 0,
-                        background: "transparent",
-                        textAlign: "inherit",
-                        ...{
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: "0.3rem",
-                          padding: "0.75rem 0.4rem",
-                          border: selected
-                            ? "2px solid #333"
-                            : "2px solid #e0e0e0",
-                          backgroundColor: selected ? "#333" : "#fff",
-                          borderRadius: "8px",
-                          cursor: "pointer",
-                          minWidth: "68px",
-                          flex: "1 1 68px",
-                        },
-                      }}
-                      type="button"
-                    >
-                      <div
-                        style={{
-                          fontSize: "22px",
-                        }}
-                      >
-                        {opt.icon}
-                      </div>
-                      <div
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: "600",
-                          color: selected ? "#fff" : "#333",
-                        }}
-                      >
-                        {opt.label}
-                      </div>
-                    </button>
-                  );
-                })}
-            </div>
+        {!isDefaultFilters && (
+          <div
+            onClick={() => {
+              setSearch("");
+              setHistoryTypeFilters([]);
+              setHistoryDateFrom(sevenDaysAgo);
+              setHistoryDateTo(today);
+            }}
+            style={{
+              marginTop: "0.6rem",
+              textAlign: "center",
+              color: "#666",
+              fontWeight: "600",
+              fontSize: "14px",
+              cursor: "pointer",
+            }}
+          >
+            Reset filters
           </div>
         )}
-        {filtersOpen && (
-          <div style={styles.twoColumnForm}>
-            <div style={styles.formGroup}>
-              <label style={styles.label}>From</label>
-              <input
-                type="date"
-                value={historyDateFrom}
-                onChange={(e) => setHistoryDateFrom(e.target.value)}
-                style={{
-                  ...styles.input,
-                  fontSize: "15px",
-                  padding: "0.75rem 0.5rem",
-                }}
-              />
-            </div>
-            <div style={styles.formGroup}>
-              <label style={styles.label}>To</label>
-              <input
-                type="date"
-                value={historyDateTo}
-                onChange={(e) => setHistoryDateTo(e.target.value)}
-                style={{
-                  ...styles.input,
-                  fontSize: "15px",
-                  padding: "0.75rem 0.5rem",
-                }}
-              />
-            </div>
-          </div>
-        )}
-        {(() => {
-          const today = localDate(Date.now(), appSettings.timezone);
-          const sevenDaysAgoDate = new Date();
-          sevenDaysAgoDate.setDate(sevenDaysAgoDate.getDate() - 7);
-          const sevenDaysAgo = formatDateLocal(sevenDaysAgoDate);
-          const isDefault =
-            historyTypeFilters.length === 0 &&
-            !search &&
-            historyDateFrom === sevenDaysAgo &&
-            historyDateTo === today;
-          if (isDefault) return null;
-          return (
-            <div
-              onClick={() => {
-                setSearch("");
-                setHistoryTypeFilters([]);
-                setHistoryDateFrom(sevenDaysAgo);
-                setHistoryDateTo(today);
-              }}
-              style={{
-                textAlign: "center",
-                color: "#666",
-                fontWeight: "600",
-                fontSize: "14px",
-                cursor: "pointer",
-              }}
-            >
-              Reset filters
-            </div>
-          );
-        })()}
       </div>
 
       {historyView === "list" &&

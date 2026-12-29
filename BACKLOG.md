@@ -679,3 +679,9 @@ see the ongoing conversation for what's actively being worked on.
 84. **Dad's Add Entry above Upcoming.** On Dad's shared Timeline the Add
     Entry card (with "From a screenshot") now comes before Upcoming and his
     logged entries, since adding is what's done most there.
+
+85. **Compact Stats header.** The "📊 Stats and History" title is gone; a
+    small 📃 List / 📊 Charts switch and a filters chip ("🔍 Dec 22 – 29
+    ▾") share one row. Tapping the chip opens Type (on the List), From and
+    To underneath; Search stays visible on the List, and Reset filters
+    shows whenever the filters aren't the default.

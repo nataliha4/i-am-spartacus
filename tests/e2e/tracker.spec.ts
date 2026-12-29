@@ -940,7 +940,7 @@ for (const target of [
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
-    await page.getByText("🔍 Filters", { exact: true }).click();
+    await page.getByRole("button", { name: /^🔍/ }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toHaveCount(0);
@@ -991,7 +991,7 @@ for (const target of [
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
-    await page.getByText("🔍 Filters", { exact: true }).click();
+    await page.getByRole("button", { name: /^🔍/ }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toHaveCount(0);
@@ -1009,7 +1009,7 @@ for (const target of [
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
     await page.getByRole("button", { name: /List/ }).click();
-    await page.getByText("🔍 Filters", { exact: true }).click();
+    await page.getByRole("button", { name: /^🔍/ }).click();
     await expect(
       page.getByRole("button", { name: target.historyFilterName }),
     ).toBeVisible();
@@ -2652,43 +2652,52 @@ test("a planned item moves to tomorrow: today's row says where it went, and tomo
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("Stats Filters start folded with a summary; Search stays visible on the List", async ({
+test("Stats header is one row: List/Charts switch and a filters chip that opens the options; Search stays visible on the List", async ({
   page,
 }) => {
   await login(page, await createAccount());
   await page
     .getByRole("button", { name: "Stats and History", exact: true })
     .click();
+  await expect(page.getByText("📊 Stats and History")).toHaveCount(0);
   const filters = page.locator("#history-filters");
+  const chip = filters.getByRole("button", { name: /^🔍/ });
   const from = filters.locator('input[type="date"]').first();
   const short = (date: Date) =>
     date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   const today = new Date();
   const weekAgo = new Date(today.getTime() - 7 * 86_400_000);
+  const range =
+    weekAgo.getMonth() === today.getMonth()
+      ? `${short(weekAgo)} – ${today.getDate()}`
+      : `${short(weekAgo)} – ${short(today)}`;
   await expect(from).toHaveCount(0);
-  await expect(
-    filters.getByText(`${short(weekAgo)} – ${short(today)}`, { exact: true }),
-  ).toBeVisible();
+  await expect(chip).toContainText(range);
 
-  // Opening it shows From / To; the title folds it again.
-  await filters.getByText("🔍 Filters", { exact: true }).click();
+  // The switch and the chip share one row.
+  const switchBox = await page
+    .getByRole("button", { name: /Charts/ })
+    .boundingBox();
+  const chipBox = await chip.boundingBox();
+  expect(Math.abs((switchBox?.y ?? 0) - (chipBox?.y ?? 100))).toBeLessThan(20);
+
+  // Tapping the chip shows From / To; tapping it again folds them.
+  await chip.click();
   await expect(from).toBeVisible();
-  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await chip.click();
   await expect(from).toHaveCount(0);
 
-  // On the List, Search is there while folded; picked types show in the summary.
+  // On the List, Search is there while folded; picked types show on the chip.
   await page.getByRole("button", { name: /List/ }).click();
   await expect(page.getByLabel("Search")).toBeVisible();
   await expect(filters.getByRole("button", { name: /Food/ })).toHaveCount(0);
-  await filters.getByText("🔍 Filters", { exact: true }).click();
+  await chip.click();
   await filters.getByRole("button", { name: /Food/ }).click();
-  await filters.getByText("🔍 Filters", { exact: true }).click();
-  await expect(
-    filters.getByText(`${short(weekAgo)} – ${short(today)} · Food`, {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await chip.click();
+  await expect(chip).toContainText(`${range} · Food`);
   await expect(page.getByLabel("Search")).toBeVisible();
+  await filters.getByText("Reset filters", { exact: true }).click();
+  await expect(chip).not.toContainText("Food");
 });
 
 test("Add entry opens inside the Day Timeline, and closes after saving with a confirmation", async ({
