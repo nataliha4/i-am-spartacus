@@ -11,7 +11,7 @@ import {
   PillPhotosButton,
   PillPhotosEditor,
   usePillPhotoCounts,
-} from "./PillPhotos";
+} from "./KeptPhotos";
 import { usePhotoImport } from "./AddPhotoToMeal";
 
 /**

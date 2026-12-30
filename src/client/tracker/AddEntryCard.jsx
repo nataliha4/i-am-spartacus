@@ -4,6 +4,7 @@ import { SymptomPicker, relationChip } from "./TypicalSymptoms";
 import { RELATIONS, contextLines, linksFor } from "./symptomContext";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import { keepCopies, keepPhotos } from "./EntryPhotos";
+import { PendingPhotos, keepVisitPhotos } from "./KeptPhotos";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
 
 /** A text box that starts one line tall and grows with what's typed. */
@@ -75,6 +76,7 @@ export default function AddEntryCard({ model, onClose }) {
   const photoImport = usePhotoImport();
   // Photos read into the Food form, kept with the meal once it's logged.
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [visitFiles, setVisitFiles] = useState([]);
   // The Food form: after a photo, its result shows as one box until ✏️ Edit
   // opens the fields; Details stay folded until asked for or filled in.
   const [foodEditing, setFoodEditing] = useState(false);
@@ -102,6 +104,7 @@ export default function AddEntryCard({ model, onClose }) {
   useEffect(() => {
     setUntilError("");
     setPendingPhotos([]);
+    setVisitFiles([]);
   }, [addEntryType]);
   // An optional "until" must be after the start time; returns whether ok.
   const untilOk = (time, until) => {
@@ -918,6 +921,10 @@ export default function AddEntryCard({ model, onClose }) {
                   style={styles.textarea}
                 />
               </div>
+              <div style={styles.formGroup}>
+                <div style={styles.label}>📷 Photos (optional)</div>
+                <PendingPhotos files={visitFiles} setFiles={setVisitFiles} />
+              </div>
               <div
                 style={{
                   display: "flex",
@@ -928,15 +935,23 @@ export default function AddEntryCard({ model, onClose }) {
                 <button
                   onClick={async () => {
                     if (formData.medicalEvent) {
-                      if (
-                        !(await addEntry("medical", {
-                          event: formData.medicalEvent,
-                          notes: formData.medicalNotes,
-                          time: formData.medicalTime || getCurrentTimeHHMM(),
-                        }))
-                      )
-                        return false;
-                      saved("medical");
+                      const files = visitFiles;
+                      const id = await addEntry("medical", {
+                        event: formData.medicalEvent,
+                        notes: formData.medicalNotes,
+                        time: formData.medicalTime || getCurrentTimeHHMM(),
+                      });
+                      if (!id) return false;
+                      // The visit is saved either way; photos that can't be
+                      // kept are only mentioned.
+                      let extra = "";
+                      try {
+                        await keepVisitPhotos(id, files);
+                      } catch {
+                        extra = ". The photos couldn't be kept.";
+                      }
+                      setVisitFiles([]);
+                      saved("medical", extra);
                     }
                   }}
                   style={styles.button}

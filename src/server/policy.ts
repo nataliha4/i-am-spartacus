@@ -41,11 +41,12 @@ export async function policyPage(path: string) {
           your own meal is kept with the food entry it became part of, so you
           can look at it again, until you remove it or delete that entry or your
           account; exports don't include these photos. Photos you add to a
-          recurring pill (its bottle or label) are kept the same way, until you
-          remove them or delete that pill or your account; they are only stored,
-          never read or sent anywhere. Screenshots read for a Timeline shared
-          with you are not stored; only the entries you review and add are
-          saved.
+          logged ⛑️ Visit (papers from the visit) are kept the same way, at
+          higher detail so print stays readable. Photos you add to a recurring
+          pill (its bottle or label) are kept the same way, until you remove
+          them or delete that pill or your account; they are only stored, never
+          read or sent anywhere. Screenshots read for a Timeline shared with you
+          are not stored; only the entries you review and add are saved.
         </p>
         <h2>Access and retention</h2>
         <p>

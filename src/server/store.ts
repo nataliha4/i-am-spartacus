@@ -372,9 +372,10 @@ export async function savePhotos(
     if (receipt) return { saved: 0 };
     const found = await sql<{ id: string }[]>`
       SELECT id FROM tracking_entries
-      WHERE user_id=${userId} AND id IN ${sql(body.entryIds)} AND category='food'`;
+      WHERE user_id=${userId} AND id IN ${sql(body.entryIds)}
+        AND category IN ('food','medical')`;
     if (found.length !== new Set(body.entryIds).size)
-      throw new AppError(404, "NOT_FOUND", "That meal no longer exists.");
+      throw new AppError(404, "NOT_FOUND", "That entry no longer exists.");
     const counts = await sql<{ entry_id: string; count: number }[]>`
       SELECT entry_id, count(*)::int AS count FROM tracking_entry_photos
       WHERE user_id=${userId} AND entry_id IN ${sql(body.entryIds)}
@@ -385,7 +386,7 @@ export async function savePhotos(
       throw new AppError(
         422,
         "TOO_MANY_PHOTOS",
-        `A meal can keep up to ${limits.perEntry} photos.`,
+        `An entry can keep up to ${limits.perEntry} photos.`,
       );
     const [{ total }] = await sql<{ total: number }[]>`
       SELECT count(*)::int AS total FROM tracking_entry_photos WHERE user_id=${userId}`;
@@ -506,6 +507,19 @@ export async function deleteSchedulePhoto(
   id: string,
 ): Promise<void> {
   await database.client`DELETE FROM tracking_schedule_photos WHERE user_id=${userId} AND id=${id}`;
+}
+/** How many photos each of this account's visit entries keeps. */
+export async function countVisitPhotos(
+  database: Database,
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await database.client<{ entry_id: string; count: number }[]>`
+    SELECT p.entry_id, count(*)::int AS count
+    FROM tracking_entry_photos p
+    JOIN tracking_entries e ON e.user_id=p.user_id AND e.id=p.entry_id
+    WHERE p.user_id=${userId} AND e.category='medical'
+    GROUP BY p.entry_id`;
+  return Object.fromEntries(rows.map((row) => [row.entry_id, row.count]));
 }
 /** Removes one kept photo; removing one that's already gone is fine. */
 export async function deletePhoto(

@@ -1,16 +1,30 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { MAX_PHOTO_TEXT } from "../../shared/limits";
 import { shrinkImage } from "./screenshotReview";
 
-/** Smaller copies of picked photos, for keeping with a food entry. */
-export async function keepCopies(files) {
+// Papers (an after-visit summary) keep enough detail to read small print,
+// stepping down only as far as the server's size limit needs.
+const DOCUMENT_SIZES = [
+  { maxSide: 2200, quality: 0.8 },
+  { maxSide: 1800, quality: 0.75 },
+  { maxSide: 1400, quality: 0.7 },
+  { maxSide: 1000, quality: 0.7 },
+];
+
+/**
+ * Smaller copies of picked photos, for keeping with an entry: meal-sized,
+ * or with `{ document: true }` sharp enough to read a printed page.
+ */
+export async function keepCopies(files, { document = false } = {}) {
+  const sizes = document ? DOCUMENT_SIZES : [{ maxSide: 1000, quality: 0.75 }];
   return Promise.all(
     files.slice(0, 5).map(async (file) => {
-      const { image, mediaType } = await shrinkImage(file, {
-        maxSide: 1000,
-        quality: 0.75,
-      });
-      return { image, mediaType };
+      for (const size of sizes) {
+        const { image, mediaType } = await shrinkImage(file, size);
+        if (image.length <= MAX_PHOTO_TEXT || size === sizes.at(-1))
+          return { image, mediaType };
+      }
     }),
   );
 }

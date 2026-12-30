@@ -52,6 +52,7 @@ import {
   savePhotos,
   listPhotos,
   deletePhoto,
+  countVisitPhotos,
   saveSchedulePhotos,
   listSchedulePhotos,
   countSchedulePhotos,
@@ -448,7 +449,7 @@ export function createApp(
       release();
     }
   });
-  // Photos kept with one's own food entries, to look at again later.
+  // Photos kept with one's own food and visit entries, to look at again.
   const photoSchema = z
     .object({
       image: z
@@ -481,6 +482,9 @@ export function createApp(
       }),
     );
   });
+  app.get("/api/v1/visit-photo-counts", async (c) =>
+    c.json({ counts: await countVisitPhotos(database, c.get("userId")) }),
+  );
   app.get("/api/v1/photos", async (c) => {
     const entryId = z.uuid().parse(c.req.query("entryId"));
     return c.json({

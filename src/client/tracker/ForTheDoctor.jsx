@@ -1,7 +1,7 @@
 import { latestWeighIn } from "../../shared/selectors";
 import { formatWeight } from "../../shared/units";
 import { formatHeight } from "./Height";
-import { PillPhotosButton, usePillPhotoCounts } from "./PillPhotos";
+import { PillPhotosButton, usePillPhotoCounts } from "./KeptPhotos";
 
 const PURPLE = "#6b46c1";
 
@@ -62,7 +62,7 @@ export default function ForTheDoctor({ model, today }) {
   const pills = Object.values(recurringSupps || {})
     .slice()
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-  const muted = { color: "#888", fontWeight: 400 };
+  const muted = { color: "#888", fontWeight: 400, whiteSpace: "normal" };
   return (
     <div
       data-testid="for-the-doctor"

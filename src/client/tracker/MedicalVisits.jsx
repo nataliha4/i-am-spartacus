@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { localDate } from "../../shared/model";
 import ForTheDoctor from "./ForTheDoctor";
+import PastVisits from "./PastVisits";
+import { PendingPhotos, keepVisitPhotos } from "./KeptPhotos";
 import {
   dateChip,
   daysUntil,
@@ -191,6 +193,8 @@ export default function MedicalVisits({ model }) {
   const [howItWent, setHowItWent] = useState("");
   const [notice, setNotice] = useState(null);
   const [doctorOpen, setDoctorOpen] = useState(false);
+  // Photos picked for the open visit, kept with its entry once it's Done.
+  const [visitFiles, setVisitFiles] = useState([]);
   const cardRef = useRef(null);
 
   // Opened from Home's Upcoming card: show that visit, in view.
@@ -198,6 +202,7 @@ export default function MedicalVisits({ model }) {
     if (!openVisitId) return;
     setOpenId(openVisitId);
     setHowItWent("");
+    setVisitFiles([]);
     setOpenVisitId(null);
     requestAnimationFrame(() =>
       cardRef.current?.scrollIntoView({ block: "start" }),
@@ -335,10 +340,22 @@ export default function MedicalVisits({ model }) {
       };
     });
     if (!saved) return;
+    // The visit is logged either way; photos that can't be kept are only
+    // mentioned, and can be added from the Visit on the Timeline.
+    let photoText = "";
+    if (visitFiles.length)
+      try {
+        await keepVisitPhotos(entryId, visitFiles);
+        photoText = ` 📷 ${visitFiles.length === 1 ? "Photo" : "Photos"} kept with it.`;
+      } catch {
+        photoText =
+          " The photos couldn't be kept; add them from the Visit on your Timeline.";
+      }
+    setVisitFiles([]);
     setOpenId(null);
     setHowItWent("");
     setNotice({
-      text: `✓ ${visit.name} logged on your Timeline.${
+      text: `✓ ${visit.name} logged on your Timeline.${photoText}${
         next
           ? ` 🔁 Next one added to To schedule: ${nextWindowText(next)}.`
           : ""
@@ -464,6 +481,11 @@ export default function MedicalVisits({ model }) {
                 placeholder="e.g., PT twice a week, recheck in 6 weeks"
                 style={{ ...fieldStyle, minHeight: "60px" }}
               />
+              <div style={labelStyle}>📷 Photos (optional)</div>
+              <PendingPhotos files={visitFiles} setFiles={setVisitFiles} />
+              <div style={hintStyle}>
+                e.g., the after-visit summary or a referral
+              </div>
             </>
           )}
           <div
@@ -502,7 +524,7 @@ export default function MedicalVisits({ model }) {
           {days <= 0 && (
             <div style={hintStyle}>
               Done logs a ⛑️ Visit on {days === 0 ? "today's" : "that day's"}{" "}
-              Timeline.
+              Timeline{visitFiles.length ? ", with its photos" : ""}.
             </div>
           )}
         </div>
@@ -515,6 +537,7 @@ export default function MedicalVisits({ model }) {
           setNotice(null);
           setForm(null);
           setHowItWent("");
+          setVisitFiles([]);
           setOpenId(visit.id);
         }}
         style={{
@@ -874,6 +897,7 @@ export default function MedicalVisits({ model }) {
           + Add visit
         </button>
       )}
+      <PastVisits entries={model.entries} formatTime12h={formatTime12h} />
     </div>
   );
 }

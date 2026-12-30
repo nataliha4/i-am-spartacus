@@ -84,6 +84,11 @@ const headache = entry("symptoms", {
   level: 2,
   time: "09:00",
 });
+const kneeVisit = entry("medical", {
+  event: "Knee appointment",
+  time: "10:30",
+  notes: "PT 2-3 times a week",
+});
 const photosOf = async (cookie: string, entryId: string) =>
   (
     (await (await request(`/photos?entryId=${entryId}`, cookie)).json()) as {
@@ -96,7 +101,7 @@ beforeAll(async () => {
   ownerCookie = await account();
   strangerCookie = await account();
   const res = await request("/commit", ownerCookie, {
-    operations: [breakfast, lunch, headache].map((row) => ({
+    operations: [breakfast, lunch, headache, kneeVisit].map((row) => ({
       action: "put",
       row,
     })),
@@ -110,6 +115,25 @@ afterAll(async () => {
 });
 
 describe("photos kept with food entries", () => {
+  test("a visit keeps its papers too, counted per visit", async () => {
+    const res = await request("/photos", ownerCookie, {
+      entryIds: [kneeVisit.id],
+      images: [photoB],
+    });
+    expect(res.status).toBe(200);
+    expect(
+      (await photosOf(ownerCookie, kneeVisit.id)).map((p) => p.image),
+    ).toEqual([photoB.image]);
+    const counts = async (cookie: string) =>
+      (
+        (await (await request("/visit-photo-counts", cookie)).json()) as {
+          counts: Record<string, number>;
+        }
+      ).counts;
+    // Meals' photos aren't counted here, and others see no counts.
+    expect(await counts(ownerCookie)).toEqual({ [kneeVisit.id]: 1 });
+    expect(await counts(strangerCookie)).toEqual({});
+  });
   test("photos read together go with every meal they became, once", async () => {
     const key = crypto.randomUUID();
     const body = {
@@ -144,7 +168,7 @@ describe("photos kept with food entries", () => {
     const [kept] = await photosOf(ownerCookie, breakfast.id);
     await request("/photos/delete", strangerCookie, { id: kept!.id });
     expect(await photosOf(ownerCookie, breakfast.id)).toHaveLength(2);
-    // Not a meal: refused.
+    // Not a meal or a visit: refused.
     expect(
       (
         await request("/photos", ownerCookie, {

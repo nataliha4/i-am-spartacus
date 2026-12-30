@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { MAX_PHOTOS_PER_PILL } from "../../shared/limits";
+import { MAX_PHOTOS_PER_ENTRY, MAX_PHOTOS_PER_PILL } from "../../shared/limits";
 import { keepCopies } from "./EntryPhotos";
 import { PictureInput, sourceButton } from "./ScreenshotImport";
+import { shrinkImage } from "./screenshotReview";
 
 const src = (photo) => `data:${photo.mediaType};base64,${photo.image}`;
 
@@ -18,11 +19,51 @@ export function usePillPhotoCounts() {
   return [counts, refresh];
 }
 
-function usePillPhotos(scheduleId) {
+/** Where a set of kept photos lives: a recurring pill's. */
+export const pillSource = (scheduleId) => ({
+  list: `/pill-photos?scheduleId=${encodeURIComponent(scheduleId)}`,
+  add: (images) =>
+    api("/pill-photos", { scheduleId, images }, crypto.randomUUID()),
+  remove: "/pill-photos/delete",
+  max: MAX_PHOTOS_PER_PILL,
+  document: false,
+  what: "pill",
+  hint: "📷 Photos (e.g., the bottle and its label)",
+});
+
+/**
+ * A ⛑️ Visit entry's: papers from the visit, kept sharp enough to read, one
+ * per request so each stays well inside the upload limit.
+ */
+export const visitSource = (entryId) => ({
+  list: `/photos?entryId=${encodeURIComponent(entryId)}`,
+  add: async (images) => {
+    for (const image of images)
+      await api(
+        "/photos",
+        { entryIds: [entryId], images: [image] },
+        crypto.randomUUID(),
+      );
+  },
+  remove: "/photos/delete",
+  max: MAX_PHOTOS_PER_ENTRY,
+  document: true,
+  what: "visit",
+  hint: "📷 Photos (e.g., the after-visit summary)",
+});
+
+/** Keeps photos picked before a visit entry existed, once it does. */
+export async function keepVisitPhotos(entryId, files) {
+  if (files.length === 0) return;
+  await visitSource(entryId).add(await keepCopies(files, { document: true }));
+}
+
+function usePhotos(source) {
   const [photos, setPhotos] = useState(null);
+  const path = source.list;
   const load = useCallback(() => {
     let cancelled = false;
-    api(`/pill-photos?scheduleId=${encodeURIComponent(scheduleId)}`)
+    api(path)
       .then(({ photos: found }) => {
         if (!cancelled) setPhotos(found);
       })
@@ -32,12 +73,12 @@ function usePillPhotos(scheduleId) {
     return () => {
       cancelled = true;
     };
-  }, [scheduleId]);
+  }, [path]);
   useEffect(load, [load]);
   return [photos, setPhotos, load];
 }
 
-/** A pill's photos full screen, one at a time, to hand the phone over. */
+/** Photos full screen, one at a time, to hand the phone over. */
 function PhotoViewer({ name, photos, start = 0, onClose }) {
   const [index, setIndex] = useState(start);
   const photo = photos[Math.min(index, photos.length - 1)];
@@ -156,26 +197,26 @@ const thumb = {
 };
 
 /**
- * The Photos row in a recurring pill's edit form: its photos (tap for full
- * screen, ✕ to remove) and Camera / Gallery to add more, saved right away.
+ * A Photos row (a pill's edit form, an opened ⛑️ Visit): its photos (tap for
+ * full screen, ✕ to remove) and Camera / Gallery to add more, saved at once.
  */
-export function PillPhotosEditor({ scheduleId, name, onChange }) {
-  const [photos, setPhotos, reload] = usePillPhotos(scheduleId);
+export function PhotosEditor({ source, name, onChange }) {
+  const [photos, setPhotos, reload] = usePhotos(source);
+  const { max, what } = source;
   const [viewing, setViewing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const room = MAX_PHOTOS_PER_PILL - (photos?.length ?? 0);
+  const room = max - (photos?.length ?? 0);
   const add = async (files) => {
     if (files.length === 0) return;
     setError("");
     if (files.length > room) {
-      setError(`A pill can keep up to ${MAX_PHOTOS_PER_PILL} photos.`);
+      setError(`A ${what} can keep up to ${max} photos.`);
       return;
     }
     setBusy(true);
     try {
-      const images = await keepCopies(files);
-      await api("/pill-photos", { scheduleId, images }, crypto.randomUUID());
+      await source.add(await keepCopies(files, { document: source.document }));
       reload();
       onChange?.();
     } catch (caught) {
@@ -189,10 +230,10 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
     }
   };
   const remove = async (photo) => {
-    if (!window.confirm("Remove this photo from the pill?")) return;
+    if (!window.confirm(`Remove this photo from the ${what}?`)) return;
     setError("");
     try {
-      await api("/pill-photos/delete", { id: photo.id }, crypto.randomUUID());
+      await api(source.remove, { id: photo.id }, crypto.randomUUID());
       setPhotos((current) => current.filter((p) => p.id !== photo.id));
       onChange?.();
     } catch {
@@ -212,9 +253,9 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
     opacity: busy ? 0.6 : 1,
   };
   return (
-    <div data-testid="pill-photos" style={{ margin: "0.25rem 0 0.75rem" }}>
+    <div data-testid={`${what}-photos`} style={{ margin: "0.25rem 0 0.75rem" }}>
       <div style={{ fontSize: "13px", color: "#666", marginBottom: "0.4rem" }}>
-        📷 Photos (e.g., the bottle and its label)
+        {source.hint}
       </div>
       <div
         style={{
@@ -229,7 +270,7 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
             <button
               type="button"
               onClick={() => setViewing(index)}
-              aria-label={`Open pill photo ${index + 1}`}
+              aria-label={`Open ${what} photo ${index + 1}`}
               style={thumb}
             >
               <img
@@ -241,7 +282,7 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
             <button
               type="button"
               onClick={() => void remove(photo)}
-              aria-label={`Remove pill photo ${index + 1}`}
+              aria-label={`Remove ${what} photo ${index + 1}`}
               style={{
                 position: "absolute",
                 top: -8,
@@ -267,7 +308,7 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
             <label style={addTile}>
               <PictureInput
                 camera
-                label="Take a photo of the pill"
+                label={`Take a photo of the ${what}`}
                 onFiles={(files) => void add(files)}
               />
               <span style={{ fontSize: "20px" }}>📸</span>
@@ -275,7 +316,7 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
             </label>
             <label style={addTile}>
               <PictureInput
-                label="Add a photo of the pill"
+                label={`Add a photo of the ${what}`}
                 onFiles={(files) => void add(files)}
               />
               <span style={{ fontSize: "20px" }}>🖼️</span>
@@ -309,8 +350,12 @@ export function PillPhotosEditor({ scheduleId, name, onChange }) {
   );
 }
 
-/** A 📷 that opens a pill's photos full screen. */
-export function PillPhotosButton({ scheduleId, name }) {
+export const PillPhotosEditor = ({ scheduleId, ...rest }) => (
+  <PhotosEditor source={pillSource(scheduleId)} {...rest} />
+);
+
+/** A 📷 that opens a set of kept photos full screen. */
+export function PhotosButton({ source, name }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -334,7 +379,7 @@ export function PillPhotosButton({ scheduleId, name }) {
       </button>
       {open && (
         <LoadedViewer
-          scheduleId={scheduleId}
+          source={source}
           name={name}
           onClose={() => setOpen(false)}
         />
@@ -343,8 +388,12 @@ export function PillPhotosButton({ scheduleId, name }) {
   );
 }
 
-function LoadedViewer({ scheduleId, name, onClose }) {
-  const [photos] = usePillPhotos(scheduleId);
+export const PillPhotosButton = ({ scheduleId, name }) => (
+  <PhotosButton source={pillSource(scheduleId)} name={name} />
+);
+
+function LoadedViewer({ source, name, onClose }) {
+  const [photos] = usePhotos(source);
   const empty = photos?.length === 0;
   useEffect(() => {
     if (empty) onClose();
@@ -369,4 +418,113 @@ function LoadedViewer({ scheduleId, name, onClose }) {
     );
   if (empty) return null;
   return <PhotoViewer name={name} photos={photos} onClose={onClose} />;
+}
+
+/**
+ * Photos picked for a visit that isn't saved yet (marking it Done, or the
+ * Add entry form): thumbnails with ✕, and Camera / Gallery to add more.
+ */
+export function PendingPhotos({ files, setFiles, max = 5 }) {
+  // Small data: thumbnails (the page's security policy doesn't allow blob:).
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      files.map((file) =>
+        shrinkImage(file, { maxSide: 200, quality: 0.7 })
+          .then(({ image, mediaType }) => `data:${mediaType};base64,${image}`)
+          .catch(() => ""),
+      ),
+    ).then((made) => {
+      if (!cancelled) setUrls(made);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [files]);
+  const room = max - files.length;
+  const add = (picked) => setFiles([...files, ...picked].slice(0, max));
+  const addTile = {
+    ...sourceButton,
+    flex: "0 0 auto",
+    flexDirection: "column",
+    gap: "0.1rem",
+    width: 64,
+    height: 64,
+    padding: 0,
+    borderStyle: "dashed",
+    fontSize: "11px",
+  };
+  return (
+    <div data-testid="pending-visit-photos">
+      <div
+        style={{
+          display: "flex",
+          gap: "0.6rem",
+          flexWrap: "wrap",
+          alignItems: "center",
+        }}
+      >
+        {files.map((file, index) => (
+          <div
+            key={`${index}-${file.name}-${file.size}`}
+            style={{ position: "relative" }}
+          >
+            <img
+              src={urls[index] || undefined}
+              alt={`Visit photo ${index + 1} to keep`}
+              style={{
+                width: 64,
+                height: 64,
+                objectFit: "cover",
+                borderRadius: 8,
+                border: "1px solid #ddd",
+                display: "block",
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => setFiles(files.filter((_, i) => i !== index))}
+              aria-label={`Don't keep photo ${index + 1}`}
+              style={{
+                position: "absolute",
+                top: -8,
+                right: -8,
+                width: 22,
+                height: 22,
+                borderRadius: "50%",
+                border: "2px solid #fff",
+                background: "#333",
+                color: "#fff",
+                fontSize: "12px",
+                lineHeight: 1,
+                padding: 0,
+                cursor: "pointer",
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+        {room > 0 && (
+          <>
+            <label style={addTile}>
+              <PictureInput
+                camera
+                label="Take a photo for the visit"
+                onFiles={add}
+              />
+              <span style={{ fontSize: "18px" }}>📸</span>
+              Camera
+            </label>
+            <label style={addTile}>
+              <PictureInput label="Add a photo for the visit" onFiles={add} />
+              <span style={{ fontSize: "18px" }}>🖼️</span>
+              Gallery
+            </label>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

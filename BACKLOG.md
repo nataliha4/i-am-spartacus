@@ -745,3 +745,15 @@ see the ongoing conversation for what's actively being worked on.
     Visits card has a "🩺 For the doctor" link, and a booked visit opened
     on its day shows the same box: height, the latest weigh-in and when,
     and the recurring pills, each with its 📷. Dad's account is unchanged.
+
+93. **Photos with medical visits, and Past visits.** A booked visit opened
+    on (or after) its day has 📷 Photos (optional) under "How did it go?";
+    they're kept with the ⛑️ Visit entry that ✓ Done logs. Add entry ›
+    Visit has the same picker, and an opened Visit entry has the photos
+    editor (add, remove, full screen). Visit photos reuse the entry photo
+    table (food and medical entries) and are kept sharper than meal photos
+    (up to 2200 px, stepping down to fit the size limit), one per upload.
+    The Medical Visits card ends with a folded "🗂️ Past visits (N)":
+    every logged visit, newest first, with its date, time, notes and a 📷
+    that opens its photos. Pill photos and visit photos share one
+    component (KeptPhotos). Dad's account is unchanged.

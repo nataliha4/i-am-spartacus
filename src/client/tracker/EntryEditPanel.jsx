@@ -3,6 +3,7 @@ import { ApiError } from "../api";
 import { formatWeight } from "../../shared/units";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import EntryPhotos, { keepCopies, keepPhotos } from "./EntryPhotos";
+import { PhotosEditor, visitSource } from "./KeptPhotos";
 export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const {
     styles,
@@ -651,6 +652,12 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
+          {item.entry?.id && (
+            <PhotosEditor
+              source={visitSource(item.entry.id)}
+              name={editData.event || "Visit"}
+            />
+          )}
         </>
       )}
       {item.category === "timezone" && (

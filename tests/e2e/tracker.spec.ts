@@ -3595,3 +3595,101 @@ test("height, pill photos and the For the doctor box", async ({ page }) => {
   await expect(box).toContainText("Height168 cm");
   await expect(box).toContainText("💊 Osteo Bi-Flex Ease");
 });
+
+test("a visit keeps its papers: when it's done, on its entry, and in Past visits", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const pixel = (name: string) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  });
+
+  // A booked visit, marked Done with a photo of the paper from it.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const visits = page.locator("#medical-visits-card");
+  await visits.getByRole("button", { name: "+ Add visit" }).click();
+  await visits.getByLabel("What").fill("Knee appointment");
+  await visits.getByLabel("Date").fill(today);
+  await visits.getByRole("button", { name: "Add visit", exact: true }).click();
+  await visits.getByRole("button", { name: /Knee appointment/ }).click();
+  await visits.getByLabel("How did it go? (optional)").fill("PT referral");
+  await visits
+    .getByLabel("Add a photo for the visit")
+    .setInputFiles([pixel("referral.png"), pixel("page2.png")]);
+  await expect(visits.getByAltText("Visit photo 2 to keep")).toBeVisible();
+  // The thumbnail really shows (not blocked by the page's image policy).
+  await expect
+    .poll(() =>
+      visits
+        .getByAltText("Visit photo 1 to keep")
+        .evaluate((img: HTMLImageElement) => img.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await visits.getByRole("button", { name: "Don't keep photo 2" }).click();
+  await expect(visits.getByAltText("Visit photo 2 to keep")).toHaveCount(0);
+  await expect(visits).toContainText("Timeline, with its photos.");
+  await visits.getByRole("button", { name: "✓ Done" }).click();
+  await expect(visits).toContainText("📷 Photo kept with it.");
+
+  // Past visits lists it, and its 📷 opens the paper.
+  await visits.getByRole("button", { name: "🗂️ Past visits (1) ▼" }).click();
+  const past = visits.getByTestId("past-visit");
+  await expect(past).toContainText("Knee appointment");
+  await expect(past).toContainText("PT referral");
+  await past
+    .getByRole("button", { name: "Show photos of Knee appointment" })
+    .click();
+  const viewer = page.getByRole("dialog", {
+    name: "Photos of Knee appointment",
+  });
+  await expect(viewer.getByRole("img")).toBeVisible();
+  await viewer.getByRole("button", { name: "✕ Close" }).click();
+
+  // Later, on the Visit entry: add another page.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
+  await editEntry(timeline, "Knee appointment", { exact: true });
+  const kept = timeline.getByTestId("visit-photos");
+  await expect(
+    kept.getByRole("button", { name: "Open visit photo 1" }),
+  ).toBeVisible();
+  await kept
+    .getByLabel("Add a photo of the visit")
+    .setInputFiles(pixel("page2.png"));
+  await expect(
+    kept.getByRole("button", { name: "Open visit photo 2" }),
+  ).toBeVisible();
+  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  // A visit logged from Add entry keeps its photo too.
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Visits/ }).click();
+  await page
+    .getByPlaceholder("e.g., Doctor visit, blood test, vaccination")
+    .fill("Blood test");
+  await page
+    .getByLabel("Add a photo for the visit")
+    .setInputFiles(pixel("results.png"));
+  await page.getByRole("button", { name: "Log Visit", exact: true }).click();
+  await expect(timeline.getByText("✓ Visit logged")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await visits.getByRole("button", { name: "🗂️ Past visits (2) ▼" }).click();
+  await expect(
+    visits.getByRole("button", { name: "Show photos of Blood test" }),
+  ).toBeVisible();
+});
