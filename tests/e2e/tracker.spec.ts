@@ -2960,12 +2960,14 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
     "Related to: 🤸 Activity, 📔 Journal · Change",
   );
   const form = page.locator("#add-entry-card");
-  await expect(form.getByTestId("symptom-auto-lines")).toContainText(
-    "📎 Adds 2 lines to the notes (🤸 📔) · Show ▼",
-  );
+  // The automatic lines stay out of sight until Notes opens, then show under it.
+  await expect(form.getByTestId("symptom-auto-lines")).toHaveCount(0);
   await expect(form).not.toContainText("ago (Planet fitness)");
   await page.getByRole("button", { name: "Change", exact: true }).click();
-  await page.getByRole("button", { name: "Show ▼" }).click();
+  await page.getByRole("button", { name: "+ Add notes" }).click();
+  await expect(form.getByTestId("symptom-auto-lines")).toContainText(
+    "Also added to the notes.",
+  );
   const related = page.getByTestId("symptom-related");
   await expect(
     related.getByRole("button", { name: "🤸 Activity" }),

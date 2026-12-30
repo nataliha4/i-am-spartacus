@@ -83,17 +83,15 @@ export default function AddEntryCard({ model, onClose }) {
   // opens the fields; Details stay folded until asked for or filled in.
   const [foodEditing, setFoodEditing] = useState(false);
   const [foodDetailsOpen, setFoodDetailsOpen] = useState(false);
-  // The Symptom form keeps Related to, Notes and its automatic lines folded
-  // until asked for.
+  // The Symptom form keeps Related to and Notes folded until asked for; the
+  // automatic lines show under Notes once it's open.
   const [relatedOpen, setRelatedOpen] = useState(false);
   const [symptomNotesOpen, setSymptomNotesOpen] = useState(false);
-  const [symptomLinesOpen, setSymptomLinesOpen] = useState(false);
   useEffect(() => {
     setFoodEditing(false);
     setFoodDetailsOpen(false);
     setRelatedOpen(false);
     setSymptomNotesOpen(false);
-    setSymptomLinesOpen(false);
   }, [addEntryType]);
   const foldLink = {
     border: 0,
@@ -373,7 +371,8 @@ export default function AddEntryCard({ model, onClose }) {
                 style={{
                   display: "flex",
                   alignItems: "center",
-                  gap: "0.75rem",
+                  flexWrap: "wrap",
+                  gap: "0.5rem",
                   marginBottom: "1rem",
                 }}
               >
@@ -395,13 +394,26 @@ export default function AddEntryCard({ model, onClose }) {
                   }
                   style={{
                     ...styles.input,
-                    width: "auto",
+                    width: "7.5rem",
                     flex: "0 0 auto",
                     padding: "0.3rem 0.5rem",
                     fontSize: "15px",
                     minHeight: 0,
                   }}
                 />
+                {!symptomNotesOpen && !formData.symptomNotes && (
+                  <button
+                    type="button"
+                    onClick={() => setSymptomNotesOpen(true)}
+                    style={{
+                      ...foldLink,
+                      marginLeft: "auto",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    + Add notes
+                  </button>
+                )}
               </div>
               {formData.symptom &&
                 (relatedOpen ? (
@@ -475,7 +487,7 @@ export default function AddEntryCard({ model, onClose }) {
                     )}
                   </div>
                 ))}
-              {symptomNotesOpen || formData.symptomNotes ? (
+              {(symptomNotesOpen || formData.symptomNotes) && (
                 <div style={{ marginBottom: "1rem" }}>
                   <label style={styles.label} htmlFor="add-symptomNotes">
                     Notes
@@ -492,69 +504,32 @@ export default function AddEntryCard({ model, onClose }) {
                     }
                     style={styles.textarea}
                   />
-                </div>
-              ) : (
-                <div style={{ marginBottom: "0.75rem" }}>
-                  <button
-                    type="button"
-                    onClick={() => setSymptomNotesOpen(true)}
-                    style={foldLink}
-                  >
-                    + Add notes
-                  </button>
+                  {(() => {
+                    // The automatic lines join these notes when it's logged.
+                    const autoLines = symptomLines();
+                    return (
+                      autoLines.length > 0 && (
+                        <div
+                          data-testid="symptom-auto-lines"
+                          style={styles.entryMeta}
+                        >
+                          {autoLines.map((line, i) => (
+                            <div key={i}>
+                              <NoteLine line={line} />
+                            </div>
+                          ))}
+                          Also added to the notes.
+                        </div>
+                      )
+                    );
+                  })()}
                 </div>
               )}
-              {(() => {
-                const autoLines = symptomLines();
-                if (autoLines.length === 0) return null;
-                return (
-                  <div
-                    data-testid="symptom-auto-lines"
-                    style={{ ...styles.entryMeta, marginBottom: "0.75rem" }}
-                  >
-                    {symptomLinesOpen ? (
-                      <>
-                        {autoLines.map((line, i) => (
-                          <div key={i}>
-                            <NoteLine line={line} />
-                          </div>
-                        ))}
-                        This will be added to your notes.{" "}
-                        <button
-                          type="button"
-                          aria-expanded="true"
-                          onClick={() => setSymptomLinesOpen(false)}
-                          style={{ ...foldLink, fontSize: "13px" }}
-                        >
-                          Hide ▲
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        📎 Adds {autoLines.length}{" "}
-                        {autoLines.length === 1 ? "line" : "lines"} to the notes
-                        (
-                        {[
-                          ...new Set(autoLines.map((line) => [...line][0])),
-                        ].join(" ")}
-                        ) ·{" "}
-                        <button
-                          type="button"
-                          aria-expanded="false"
-                          onClick={() => setSymptomLinesOpen(true)}
-                          style={{ ...foldLink, fontSize: "13px" }}
-                        >
-                          Show ▼
-                        </button>
-                      </>
-                    )}
-                  </div>
-                );
-              })()}
               <div
                 style={{
                   display: "flex",
                   gap: "0.5rem",
+                  alignItems: "stretch",
                   flexWrap: "wrap",
                 }}
               >
@@ -577,13 +552,23 @@ export default function AddEntryCard({ model, onClose }) {
                       saved("symptoms");
                     }
                   }}
-                  style={styles.button}
+                  style={{
+                    ...styles.button,
+                    width: "auto",
+                    flex: "1 1 auto",
+                    padding: "0.9rem 0.75rem",
+                    whiteSpace: "nowrap",
+                  }}
                 >
                   Log Symptom
                 </button>
                 <button
                   onClick={() => setAddEntryType(null)}
-                  style={styles.cancelButton}
+                  style={{
+                    ...styles.cancelButton,
+                    flex: "0 0 auto",
+                    whiteSpace: "nowrap",
+                  }}
                 >
                   Cancel
                 </button>

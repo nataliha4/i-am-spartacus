@@ -785,3 +785,6 @@ see the ongoing conversation for what's actively being worked on.
     added to the notes. Dad's shared Timeline form is unchanged.
     Follow-up: Related to sits just above "+ Add notes", and the Time box
     is only as wide as the time.
+    Second follow-up: "+ Add notes" sits beside Time, Cancel beside Log
+    Symptom, and the "📎 Adds N lines" summary is gone; the automatic lines
+    show under Notes once it's opened, and are still added when logged.
