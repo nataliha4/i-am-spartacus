@@ -783,3 +783,5 @@ see the ongoing conversation for what's actively being worked on.
     beside its label; Notes open with "+ Add notes"; the automatic context
     lines fold to "📎 Adds N lines to the notes (…) · Show ▼" and are still
     added to the notes. Dad's shared Timeline form is unchanged.
+    Follow-up: Related to sits just above "+ Add notes", and the Time box
+    is only as wide as the time.

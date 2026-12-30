@@ -325,78 +325,6 @@ export default function AddEntryCard({ model, onClose }) {
                   })
                 }
               />
-              {formData.symptom &&
-                (relatedOpen ? (
-                  <div style={{ marginBottom: "1rem" }}>
-                    <label style={styles.label}>Related to</label>
-                    <div
-                      data-testid="symptom-related"
-                      style={{
-                        display: "flex",
-                        gap: "0.4rem",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {RELATIONS.map((relation) => {
-                        const on = symptomRelated.includes(relation.key);
-                        return (
-                          <button
-                            key={relation.key}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setFormData({
-                                ...formData,
-                                symptomRelated: on
-                                  ? symptomRelated.filter(
-                                      (key) => key !== relation.key,
-                                    )
-                                  : [...symptomRelated, relation.key],
-                              })
-                            }
-                            style={relationChip(on)}
-                          >
-                            {relation.icon} {relation.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    data-testid="symptom-related-summary"
-                    style={{ fontSize: "15px", margin: "0 0 1rem" }}
-                  >
-                    {symptomRelated.length > 0 ? (
-                      <>
-                        <span style={{ fontWeight: 700 }}>Related to: </span>
-                        {RELATIONS.filter((relation) =>
-                          symptomRelated.includes(relation.key),
-                        )
-                          .map(
-                            (relation) => `${relation.icon} ${relation.label}`,
-                          )
-                          .join(", ")}
-                        {" · "}
-                        <button
-                          type="button"
-                          onClick={() => setRelatedOpen(true)}
-                          style={foldLink}
-                        >
-                          Change
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setRelatedOpen(true)}
-                        style={foldLink}
-                      >
-                        + Related to
-                      </button>
-                    )}
-                  </div>
-                ))}
               <div style={{ marginBottom: "1rem" }}>
                 <div style={styles.label} id="symptom-severity-label">
                   Severity{" "}
@@ -465,9 +393,88 @@ export default function AddEntryCard({ model, onClose }) {
                       symptomTime: e.target.value,
                     })
                   }
-                  style={{ ...styles.input, flex: "1 1 auto", minWidth: 0 }}
+                  style={{
+                    ...styles.input,
+                    width: "auto",
+                    flex: "0 0 auto",
+                    padding: "0.3rem 0.5rem",
+                    fontSize: "15px",
+                    minHeight: 0,
+                  }}
                 />
               </div>
+              {formData.symptom &&
+                (relatedOpen ? (
+                  <div style={{ marginBottom: "1rem" }}>
+                    <label style={styles.label}>Related to</label>
+                    <div
+                      data-testid="symptom-related"
+                      style={{
+                        display: "flex",
+                        gap: "0.4rem",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      {RELATIONS.map((relation) => {
+                        const on = symptomRelated.includes(relation.key);
+                        return (
+                          <button
+                            key={relation.key}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() =>
+                              setFormData({
+                                ...formData,
+                                symptomRelated: on
+                                  ? symptomRelated.filter(
+                                      (key) => key !== relation.key,
+                                    )
+                                  : [...symptomRelated, relation.key],
+                              })
+                            }
+                            style={relationChip(on)}
+                          >
+                            {relation.icon} {relation.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    data-testid="symptom-related-summary"
+                    style={{ fontSize: "15px", margin: "0 0 0.75rem" }}
+                  >
+                    {symptomRelated.length > 0 ? (
+                      <>
+                        <span style={{ fontWeight: 700 }}>Related to: </span>
+                        {RELATIONS.filter((relation) =>
+                          symptomRelated.includes(relation.key),
+                        )
+                          .map(
+                            (relation) => `${relation.icon} ${relation.label}`,
+                          )
+                          .join(", ")}
+                        {" · "}
+                        <button
+                          type="button"
+                          onClick={() => setRelatedOpen(true)}
+                          style={foldLink}
+                        >
+                          Change
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setRelatedOpen(true)}
+                        style={foldLink}
+                      >
+                        + Related to
+                      </button>
+                    )}
+                  </div>
+                ))}
               {symptomNotesOpen || formData.symptomNotes ? (
                 <div style={{ marginBottom: "1rem" }}>
                   <label style={styles.label} htmlFor="add-symptomNotes">
