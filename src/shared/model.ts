@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { weightUnits } from "./units";
-import { MAX_PHOTO_NOTES } from "./limits";
+import { MAX_NEXT_STEP_TEXT, MAX_NEXT_STEPS, MAX_PHOTO_NOTES } from "./limits";
 import { Temporal } from "@js-temporal/polyfill";
 
 export const kinds = [
@@ -179,6 +179,13 @@ const entrySchemas = {
       notes: text.optional(),
       timestamp: text.optional(),
       timezone: entryTimezone,
+      // 📋 Next steps read from the visit's photos (and maybe edited).
+      nextSteps: z
+        .array(z.string().min(1).max(MAX_NEXT_STEP_TEXT))
+        .max(MAX_NEXT_STEPS)
+        .optional(),
+      // Edited by hand: a re-read adds below them instead of replacing.
+      nextStepsEdited: z.boolean().optional(),
     })
     .strict(),
   weight: z

@@ -452,6 +452,7 @@ describe("reading a screenshot for a shared Timeline", () => {
   test("the app is told whether screenshot reading is switched on", async () => {
     expect(await (await request("/features", viewerCookie)).json()).toEqual({
       screenshotImport: false,
+      visitReading: false,
     });
     expect(
       await (
@@ -463,7 +464,7 @@ describe("reading a screenshot for a shared Timeline", () => {
           readerApp,
         )
       ).json(),
-    ).toEqual({ screenshotImport: true });
+    ).toEqual({ screenshotImport: true, visitReading: false });
     const off = await request(
       `/shared/${ownerId}/screenshot`,
       viewerCookie,

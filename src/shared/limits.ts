@@ -18,3 +18,6 @@ export const MAX_PHOTO_NOTES = 1000;
 // Photos kept with a recurring pill (its bottle, its label).
 export const MAX_PHOTOS_PER_PILL = 5;
 export const MAX_PILL_PHOTOS_PER_USER = 500;
+// Next steps read from a visit's papers, kept with the ⛑️ Visit entry.
+export const MAX_NEXT_STEPS = 12;
+export const MAX_NEXT_STEP_TEXT = 300;

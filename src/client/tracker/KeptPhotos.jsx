@@ -200,9 +200,13 @@ const thumb = {
  * A Photos row (a pill's edit form, an opened ⛑️ Visit): its photos (tap for
  * full screen, ✕ to remove) and Camera / Gallery to add more, saved at once.
  */
-export function PhotosEditor({ source, name, onChange }) {
+export function PhotosEditor({ source, name, onChange, onAdded, onCount }) {
   const [photos, setPhotos, reload] = usePhotos(source);
   const { max, what } = source;
+  const count = photos?.length ?? 0;
+  useEffect(() => {
+    onCount?.(count);
+  }, [count, onCount]);
   const [viewing, setViewing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -219,6 +223,7 @@ export function PhotosEditor({ source, name, onChange }) {
       await source.add(await keepCopies(files, { document: source.document }));
       reload();
       onChange?.();
+      onAdded?.();
     } catch (caught) {
       setError(
         caught?.message && caught.status === 422

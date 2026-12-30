@@ -9,6 +9,7 @@ import {
   screenshotRequestSchema,
   type ReadScreenshot,
 } from "./screenshot";
+import { type ReadVisitPapers, visitReaderFromEnv } from "./visit-papers";
 import {
   IMPORT_BODY_BYTES,
   MAX_PHOTO_TEXT,
@@ -73,7 +74,11 @@ export function createApp(
   database: Database,
   {
     readScreenshot = screenshotReaderFromEnv(),
-  }: { readScreenshot?: ReadScreenshot } = {},
+    readVisitPapers = visitReaderFromEnv(),
+  }: {
+    readScreenshot?: ReadScreenshot;
+    readVisitPapers?: ReadVisitPapers;
+  } = {},
 ) {
   const auth = createAuth(database);
   const expectedMigrations = readMigrationFiles({
@@ -363,7 +368,10 @@ export function createApp(
     }),
   );
   app.get("/api/v1/features", (c) =>
-    c.json({ screenshotImport: Boolean(readScreenshot) }),
+    c.json({
+      screenshotImport: Boolean(readScreenshot),
+      visitReading: Boolean(readVisitPapers),
+    }),
   );
   // Reads readings out of a screenshot for an editor of someone's shared
   // Timeline. Nothing is saved: the editor reviews the readings and saves
@@ -481,6 +489,58 @@ export function createApp(
         perUser: MAX_PHOTOS_PER_USER,
       }),
     );
+  });
+  // Reads the photos kept with one of one's own ⛑️ Visit entries for the
+  // next steps they set out. Nothing is saved here: the client saves the
+  // steps with the entry through /commit.
+  app.post("/api/v1/visits/next-steps", async (c) => {
+    if (!readVisitPapers)
+      throw new AppError(
+        503,
+        "NOT_CONFIGURED",
+        "Reading visit papers isn't set up on this server.",
+      );
+    const userId = c.get("userId");
+    const { entryId } = z
+      .object({ entryId: z.uuid() })
+      .strict()
+      .parse(await c.req.json());
+    const [visit] = await database.client<{ event: string }[]>`
+      SELECT data->>'event' AS event FROM tracking_entries
+      WHERE user_id=${userId} AND id=${entryId} AND category='medical'`;
+    if (!visit)
+      throw new AppError(404, "NOT_FOUND", "That visit no longer exists.");
+    const photos = await listPhotos(database, userId, entryId);
+    if (photos.length === 0)
+      throw new AppError(
+        422,
+        "NO_PHOTOS",
+        "This visit has no photos to read yet.",
+      );
+    const retry = screenshotBudget.consume(
+      `screenshot:${userId}`,
+      30,
+      60 * 60 * 1000,
+    );
+    if (retry) {
+      c.header("Retry-After", String(retry));
+      throw new AppError(
+        429,
+        "RATE_LIMITED",
+        "That's a lot of photos for one hour. Please try again later.",
+      );
+    }
+    const release = screenshotReads.acquire(userId);
+    try {
+      return c.json({
+        steps: await readVisitPapers({
+          images: photos.map(({ image, mediaType }) => ({ image, mediaType })),
+          visit: visit.event,
+        }),
+      });
+    } finally {
+      release();
+    }
   });
   app.get("/api/v1/visit-photo-counts", async (c) =>
     c.json({ counts: await countVisitPhotos(database, c.get("userId")) }),

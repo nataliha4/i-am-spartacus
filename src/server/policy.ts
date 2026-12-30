@@ -42,11 +42,17 @@ export async function policyPage(path: string) {
           can look at it again, until you remove it or delete that entry or your
           account; exports don't include these photos. Photos you add to a
           logged ⛑️ Visit (papers from the visit) are kept the same way, at
-          higher detail so print stays readable. Photos you add to a recurring
-          pill (its bottle or label) are kept the same way, until you remove
-          them or delete that pill or your account; they are only stored, never
-          read or sent anywhere. Screenshots read for a Timeline shared with you
-          are not stored; only the entries you review and add are saved.
+          higher detail so print stays readable. Where reading photos is set up,
+          a visit's photos are also sent to Anthropic's Claude API when you add
+          them (or tap Read next steps), to list the next steps the papers set
+          out; the reader is told to leave names, dates of birth, record,
+          member, insurance and Social Security numbers out of the steps. The
+          steps are saved with the visit and included in exports. Photos you add
+          to a recurring pill (its bottle or label) are kept the same way, until
+          you remove them or delete that pill or your account; they are only
+          stored, never read or sent anywhere. Screenshots read for a Timeline
+          shared with you are not stored; only the entries you review and add
+          are saved.
         </p>
         <h2>Access and retention</h2>
         <p>

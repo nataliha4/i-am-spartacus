@@ -757,3 +757,16 @@ see the ongoing conversation for what's actively being worked on.
     every logged visit, newest first, with its date, time, notes and a 📷
     that opens its photos. Pill photos and visit photos share one
     component (KeptPhotos). Dad's account is unchanged.
+
+94. **Next steps read from visit papers.** When photos are added to a
+    ⛑️ Visit (on ✓ Done, in Add entry › Visit, or on the opened entry), the
+    server reads all of that visit's kept photos with Claude
+    (`/api/v1/visits/next-steps`, its own instructions in
+    src/server/visit-papers.ts) and returns short bullet steps, leaving
+    out personal identifiers. They're saved as `nextSteps` on the medical
+    entry (at most 12, 300 characters each) and shown as "📋 Next steps"
+    in Past visits; the opened entry edits them one per line. Steps edited
+    by hand set `nextStepsEdited`, and a re-read then adds new steps below
+    instead of replacing them. A visit with photos but no steps gets "📋
+    Read next steps" in Past visits (also a retry after a failed read).
+    Reads share the food photos' hourly budget. Dad's account is unchanged.

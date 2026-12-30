@@ -4,6 +4,13 @@ import { formatWeight } from "../../shared/units";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import EntryPhotos, { keepCopies, keepPhotos } from "./EntryPhotos";
 import { PhotosEditor, visitSource } from "./KeptPhotos";
+import {
+  ReadNextStepsButton,
+  mergeSteps,
+  readNextSteps,
+  stepsFromText,
+  useVisitReading,
+} from "./NextSteps";
 export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   const {
     styles,
@@ -23,6 +30,21 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   // Photos read with "Add from a photo", kept with the meal on Save.
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [photoError, setPhotoError] = useState("");
+  // A visit's 📋 Next steps, typed one per line; read from its photos too.
+  const visitReading = useVisitReading();
+  const [stepsText, setStepsText] = useState(() =>
+    (editData.nextSteps || []).join("\n"),
+  );
+  const [visitPhotoCount, setVisitPhotoCount] = useState(0);
+  const [stepsStatus, setStepsStatus] = useState("");
+  const readSteps = async () => {
+    const { steps } = await readNextSteps(model.setTrackerState, item.entry.id);
+    // The open form gets them too, so its Save doesn't put back the old.
+    const nextSteps = mergeSteps(editData, steps);
+    setStepsText(nextSteps.join("\n"));
+    setEditData((prev) => ({ ...prev, nextSteps }));
+    return steps;
+  };
   const labelStyle = { fontSize: "13px", color: "#666" };
   // Optional "until" for a meal or journal entry that took a while.
   const untilInput = (
@@ -656,6 +678,59 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
             <PhotosEditor
               source={visitSource(item.entry.id)}
               name={editData.event || "Visit"}
+              onCount={setVisitPhotoCount}
+              onAdded={() => {
+                if (!visitReading) return;
+                setStepsStatus("📋 Reading next steps…");
+                readSteps()
+                  .then(() => setStepsStatus(""))
+                  .catch(() =>
+                    setStepsStatus(
+                      "Couldn't read next steps. Try 📋 Read next steps.",
+                    ),
+                  );
+              }}
+            />
+          )}
+          {(stepsText || visitPhotoCount > 0) && (
+            <>
+              <label
+                htmlFor="visit-next-steps"
+                style={{ fontSize: "13px", color: "#666" }}
+              >
+                📋 Next steps (one per line)
+              </label>
+              <textarea
+                id="visit-next-steps"
+                value={stepsText}
+                onChange={(e) => {
+                  setStepsText(e.target.value);
+                  const nextSteps = stepsFromText(e.target.value);
+                  setEditData({
+                    ...editData,
+                    nextSteps: nextSteps.length ? nextSteps : undefined,
+                    nextStepsEdited: true,
+                  });
+                }}
+                placeholder="Read from the visit's photos, or type your own"
+                style={{ ...styles.editInput, minHeight: "170px" }}
+              />
+              {editData.nextSteps?.length > 0 && !editData.nextStepsEdited && (
+                <div style={{ fontSize: "12px", color: "#888" }}>
+                  Read from your photos · check them against the paper
+                </div>
+              )}
+            </>
+          )}
+          {stepsStatus && (
+            <div role="status" style={{ fontSize: "14px", color: "#3d2a70" }}>
+              {stepsStatus}
+            </div>
+          )}
+          {visitReading && visitPhotoCount > 0 && (
+            <ReadNextStepsButton
+              again={Boolean(editData.nextSteps?.length)}
+              onRead={readSteps}
             />
           )}
         </>

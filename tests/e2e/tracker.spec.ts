@@ -3693,3 +3693,127 @@ test("a visit keeps its papers: when it's done, on its entry, and in Past visits
     visits.getByRole("button", { name: "Show photos of Blood test" }),
   ).toBeVisible();
 });
+
+test("next steps are read from a visit's papers, kept when edited, and can be read on demand", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const pixel = (name: string) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  });
+
+  // Done with a photo: its next steps are read on their own.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const visits = page.locator("#medical-visits-card");
+  await visits.getByRole("button", { name: "+ Add visit" }).click();
+  await visits.getByLabel("What").fill("Knee appointment");
+  await visits.getByLabel("Date").fill(today);
+  await visits.getByRole("button", { name: "Add visit", exact: true }).click();
+  await visits.getByRole("button", { name: /Knee appointment/ }).click();
+  await visits
+    .getByLabel("Add a photo for the visit")
+    .setInputFiles(pixel("referral.png"));
+  await visits.getByRole("button", { name: "✓ Done" }).click();
+  await expect(visits.getByTestId("next-steps-status")).toContainText(
+    "📋 2 next steps added to Knee appointment",
+  );
+  await visits.getByRole("button", { name: "🗂️ Past visits (1) ▼" }).click();
+  const steps = visits.getByTestId("past-visit").getByTestId("next-steps");
+  await expect(steps).toContainText(
+    "Start physical therapy for the right knee",
+  );
+  await expect(steps).toContainText("Check with your insurance");
+
+  // Edited by hand, then another page: the new step goes below.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const timeline = page.locator("#day-timeline-card");
+  await openTimeline(page);
+  await editEntry(timeline, "Knee appointment", { exact: true });
+  const box = timeline.getByLabel("📋 Next steps (one per line)");
+  await expect(box).toHaveValue(/Start physical therapy/);
+  await box.fill("My own step\nStart physical therapy twice a week");
+  await timeline.getByRole("button", { name: "Save", exact: true }).click();
+  await openTimeline(page);
+  await editEntry(timeline, "Knee appointment", { exact: true });
+  await timeline
+    .getByTestId("visit-photos")
+    .getByLabel("Add a photo of the visit")
+    .setInputFiles(pixel("page2.png"));
+  await expect(box).toHaveValue(
+    "My own step\nStart physical therapy twice a week\nStart physical therapy for the right knee: 2–3 visits a week for 6–8 weeks\nCheck with your insurance that physical therapy is covered\nBook a follow-up visit in 8 weeks",
+  );
+  await timeline.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  // A visit that already had photos: 📋 Read next steps in Past visits.
+  const visitId = crypto.randomUUID();
+  const headers = {
+    origin: "http://localhost:4173",
+    "idempotency-key": crypto.randomUUID(),
+  };
+  expect(
+    (
+      await page.request.post("/api/v1/commit", {
+        headers,
+        data: {
+          operations: [
+            {
+              action: "put",
+              row: {
+                id: visitId,
+                kind: "entry",
+                date: "2026-11-02",
+                category: "medical",
+                revision: 0,
+                data: { event: "Dermatology", time: "09:00" },
+              },
+            },
+          ],
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await page.request.post("/api/v1/photos", {
+        headers: { ...headers, "idempotency-key": crypto.randomUUID() },
+        data: {
+          entryIds: [visitId],
+          images: [
+            {
+              image:
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+              mediaType: "image/png",
+            },
+          ],
+        },
+      })
+    ).status(),
+  ).toBe(200);
+  await page.reload();
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  await visits.getByRole("button", { name: "🗂️ Past visits (2) ▼" }).click();
+  const derm = visits
+    .getByTestId("past-visit")
+    .filter({ hasText: "Dermatology" });
+  await derm.getByRole("button", { name: "📋 Read next steps" }).click();
+  await expect(derm.getByTestId("next-steps")).toContainText(
+    "Start physical therapy for the right knee",
+  );
+  await expect(
+    derm.getByRole("button", { name: "📋 Read next steps" }),
+  ).toHaveCount(0);
+});

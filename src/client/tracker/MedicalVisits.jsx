@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { localDate } from "../../shared/model";
 import ForTheDoctor from "./ForTheDoctor";
 import PastVisits from "./PastVisits";
+import { readNextSteps, useVisitReading } from "./NextSteps";
 import { PendingPhotos, keepVisitPhotos } from "./KeptPhotos";
 import {
   dateChip,
@@ -195,6 +196,17 @@ export default function MedicalVisits({ model }) {
   const [doctorOpen, setDoctorOpen] = useState(false);
   // Photos picked for the open visit, kept with its entry once it's Done.
   const [visitFiles, setVisitFiles] = useState([]);
+  // Next steps being read from a just-finished visit's photos.
+  const visitReading = useVisitReading();
+  const [readStatus, setReadStatus] = useState(null);
+  const readStepsFor = (name, entryId) => {
+    setReadStatus({ name, state: "reading" });
+    readNextSteps(setTrackerState, entryId)
+      .then(({ kept }) =>
+        setReadStatus({ name, state: "done", count: kept.length }),
+      )
+      .catch(() => setReadStatus({ name, state: "failed" }));
+  };
   const cardRef = useRef(null);
 
   // Opened from Home's Upcoming card: show that visit, in view.
@@ -347,6 +359,7 @@ export default function MedicalVisits({ model }) {
       try {
         await keepVisitPhotos(entryId, visitFiles);
         photoText = ` 📷 ${visitFiles.length === 1 ? "Photo" : "Photos"} kept with it.`;
+        if (visitReading) readStepsFor(visit.name, entryId);
       } catch {
         photoText =
           " The photos couldn't be kept; add them from the Visit on your Timeline.";
@@ -828,6 +841,30 @@ export default function MedicalVisits({ model }) {
         </button>
       </div>
       {doctorOpen && <ForTheDoctor model={model} today={today} />}
+      {readStatus && (
+        <div
+          role="status"
+          data-testid="next-steps-status"
+          style={{
+            fontSize: "14px",
+            color: readStatus.state === "failed" ? "#c0392b" : "#3d2a70",
+            background: "#fbf9ff",
+            border: "1px solid #d9cff2",
+            borderRadius: "8px",
+            padding: "0.5rem 0.65rem",
+            marginBottom: "0.75rem",
+          }}
+        >
+          {readStatus.state === "reading" &&
+            `📋 Reading next steps from ${readStatus.name}'s photos…`}
+          {readStatus.state === "done" &&
+            (readStatus.count > 0
+              ? `📋 ${readStatus.count} next ${readStatus.count === 1 ? "step" : "steps"} added to ${readStatus.name}: see 🗂️ Past visits.`
+              : `📋 No next steps found in ${readStatus.name}'s photos.`)}
+          {readStatus.state === "failed" &&
+            `Couldn't read next steps for ${readStatus.name}. Try 📋 Read next steps in 🗂️ Past visits.`}
+        </div>
+      )}
       {notice && (
         <div
           role="status"
@@ -897,7 +934,12 @@ export default function MedicalVisits({ model }) {
           + Add visit
         </button>
       )}
-      <PastVisits entries={model.entries} formatTime12h={formatTime12h} />
+      <PastVisits
+        entries={model.entries}
+        formatTime12h={formatTime12h}
+        setTrackerState={setTrackerState}
+        visitReading={visitReading}
+      />
     </div>
   );
 }

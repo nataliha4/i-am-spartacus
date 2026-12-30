@@ -5,6 +5,7 @@ import { RELATIONS, contextLines, linksFor } from "./symptomContext";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import { keepCopies, keepPhotos } from "./EntryPhotos";
 import { PendingPhotos, keepVisitPhotos } from "./KeptPhotos";
+import { readNextSteps, useVisitReading } from "./NextSteps";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
 
 /** A text box that starts one line tall and grows with what's typed. */
@@ -77,6 +78,7 @@ export default function AddEntryCard({ model, onClose }) {
   // Photos read into the Food form, kept with the meal once it's logged.
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [visitFiles, setVisitFiles] = useState([]);
+  const visitReading = useVisitReading();
   // The Food form: after a photo, its result shows as one box until ✏️ Edit
   // opens the fields; Details stay folded until asked for or filled in.
   const [foodEditing, setFoodEditing] = useState(false);
@@ -947,6 +949,15 @@ export default function AddEntryCard({ model, onClose }) {
                       let extra = "";
                       try {
                         await keepVisitPhotos(id, files);
+                        // Next steps fill in on their own, after the form
+                        // has closed; a failed read can be retried from
+                        // the Visit or Past visits.
+                        if (files.length && visitReading) {
+                          extra = ". 📋 Reading next steps…";
+                          readNextSteps(model.setTrackerState, id).catch(
+                            () => {},
+                          );
+                        }
                       } catch {
                         extra = ". The photos couldn't be kept.";
                       }

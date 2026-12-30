@@ -9,17 +9,19 @@ import {
   shrinkImage,
 } from "./screenshotReview";
 
-/** Whether the server can read photos (cached for the page's lifetime). */
+/** What the server can read (cached for the page's lifetime). */
 let featureCheck;
+export function photoFeatures() {
+  featureCheck ??= api("/features").catch(() => ({}));
+  return featureCheck;
+}
+/** Whether the server can read photos. */
 export function usePhotoImport() {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    featureCheck ??= api("/features")
-      .then((features) => Boolean(features.screenshotImport))
-      .catch(() => false);
-    featureCheck.then((value) => {
-      if (!cancelled) setEnabled(value);
+    photoFeatures().then((features) => {
+      if (!cancelled) setEnabled(Boolean(features.screenshotImport));
     });
     return () => {
       cancelled = true;
