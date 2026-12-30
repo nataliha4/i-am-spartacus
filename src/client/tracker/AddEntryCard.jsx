@@ -5,6 +5,34 @@ import { RELATIONS, contextLines, linksFor } from "./symptomContext";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
 import { keepCopies, keepPhotos } from "./EntryPhotos";
 import { hoursMinutesToDecimal, toKg } from "../../shared/units";
+
+/** A text box that starts one line tall and grows with what's typed. */
+function GrowingText({ value, onChange, style, ...props }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + 4}px`;
+  }, [value]);
+  return (
+    <textarea
+      {...props}
+      ref={ref}
+      rows={1}
+      value={value || ""}
+      onChange={(event) => onChange(event.target.value)}
+      style={{
+        ...style,
+        minHeight: 0,
+        padding: "0.75rem 1rem",
+        fontSize: "18px",
+        resize: "none",
+        overflow: "hidden",
+      }}
+    />
+  );
+}
 export default function AddEntryCard({ model, onClose }) {
   const {
     currentDate,
@@ -47,6 +75,14 @@ export default function AddEntryCard({ model, onClose }) {
   const photoImport = usePhotoImport();
   // Photos read into the Food form, kept with the meal once it's logged.
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  // The Food form: after a photo, its result shows as one box until ✏️ Edit
+  // opens the fields; Details stay folded until asked for or filled in.
+  const [foodEditing, setFoodEditing] = useState(false);
+  const [foodDetailsOpen, setFoodDetailsOpen] = useState(false);
+  useEffect(() => {
+    setFoodEditing(false);
+    setFoodDetailsOpen(false);
+  }, [addEntryType]);
   const SAVED_LABELS = {
     symptoms: "Symptom",
     food: "Food",
@@ -409,132 +445,214 @@ export default function AddEntryCard({ model, onClose }) {
               </div>
             </>
           )}
-          {addEntryType === "food" && (
-            <>
-              {photoImport && (
-                <div style={{ marginBottom: "0.75rem" }}>
-                  {/* A photo fills in what was eaten (and notes); the meal
-                      is checked and logged as usual. */}
-                  <AddPhotoToMeal
-                    styles={styles}
-                    title="📷 Fill in from a photo"
-                    editData={{
-                      note: formData.foodNote || "",
-                      notes: formData.foodNotes || "",
-                      time: formData.foodTime || getCurrentTimeHHMM(),
-                      until: formData.foodUntil || "",
-                    }}
-                    setEditData={(meal) =>
-                      setFormData((current) => ({
-                        ...current,
-                        foodNote: meal.note || "",
-                        foodNotes: meal.notes || "",
-                      }))
-                    }
-                    timezone={appSettings.timezone}
-                    today={getTodayDateKey()}
-                    isToday={false}
-                    onPhotosRead={(files) =>
-                      setPendingPhotos((current) => [...current, ...files])
-                    }
-                    onPhotosUndone={(files) =>
-                      setPendingPhotos((current) =>
-                        current.filter((file) => !files.includes(file)),
-                      )
-                    }
-                  />
-                </div>
-              )}
-              <div style={styles.formGroup}>
-                <label style={styles.label}>What did you eat?</label>
-                <textarea
-                  placeholder="e.g., Grilled chicken, rice, and broccoli"
-                  value={formData.foodNote}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      foodNote: e.target.value,
-                    })
-                  }
-                  style={styles.textarea}
-                />
-              </div>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Time</label>
-                <input
-                  type="time"
-                  value={formData.foodTime || getCurrentTimeHHMM()}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      foodTime: e.target.value,
-                    })
-                  }
-                  style={styles.input}
-                />
-              </div>
-              {untilField("foodUntil")}
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Notes (optional)</label>
-                <textarea
-                  placeholder="e.g., Felt bloated after"
-                  value={formData.foodNotes}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      foodNotes: e.target.value,
-                    })
-                  }
-                  style={styles.textarea}
-                />
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: "0.5rem",
-                  flexWrap: "wrap",
-                }}
-              >
-                <button
-                  onClick={async () => {
-                    if (formData.foodNote) {
-                      const time = formData.foodTime || getCurrentTimeHHMM();
-                      if (!untilOk(time, formData.foodUntil)) return false;
-                      const photos = pendingPhotos;
-                      const id = await addEntry("food", {
-                        note: formData.foodNote,
-                        time,
-                        ...(formData.foodUntil
-                          ? { until: formData.foodUntil }
-                          : {}),
-                        notes: formData.foodNotes,
-                      });
-                      if (!id) return false;
-                      // The meal is saved either way; a photo that can't
-                      // be kept is only mentioned.
-                      let extra = "";
-                      if (photos.length)
-                        try {
-                          await keepPhotos([id], await keepCopies(photos));
-                        } catch {
-                          extra = ". The photo couldn't be kept.";
+          {addEntryType === "food" &&
+            (() => {
+              const fromPhoto = pendingPhotos.length > 0;
+              const showFields = !fromPhoto || foodEditing;
+              const compact = { marginBottom: "1rem" };
+              return (
+                <>
+                  {photoImport && (
+                    <div style={compact}>
+                      {/* A photo fills in what was eaten (and details); the
+                          meal is checked and logged as usual. */}
+                      <AddPhotoToMeal
+                        styles={styles}
+                        photoFirst
+                        showResult={!foodEditing}
+                        onEdit={() => setFoodEditing(true)}
+                        editData={{
+                          note: formData.foodNote || "",
+                          notes: formData.foodNotes || "",
+                          time: formData.foodTime || getCurrentTimeHHMM(),
+                          until: formData.foodUntil || "",
+                        }}
+                        setEditData={(meal) =>
+                          setFormData((current) => ({
+                            ...current,
+                            foodNote: meal.note || "",
+                            foodNotes: meal.notes || "",
+                          }))
                         }
-                      saved("food", extra);
-                    }
-                  }}
-                  style={styles.button}
-                >
-                  Log Food
-                </button>
-                <button
-                  onClick={() => setAddEntryType(null)}
-                  style={styles.cancelButton}
-                >
-                  Cancel
-                </button>
-              </div>
-            </>
-          )}
+                        timezone={appSettings.timezone}
+                        today={getTodayDateKey()}
+                        isToday={false}
+                        onPhotosRead={(files) =>
+                          setPendingPhotos((current) => [...current, ...files])
+                        }
+                        onPhotosUndone={(files) =>
+                          setPendingPhotos((current) =>
+                            current.filter((file) => !files.includes(file)),
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+                  {showFields && (
+                    <>
+                      {photoImport && !fromPhoto && (
+                        <div
+                          style={{
+                            textAlign: "center",
+                            color: "#888",
+                            fontSize: "14px",
+                            margin: "0 0 0.6rem",
+                          }}
+                        >
+                          — or type it —
+                        </div>
+                      )}
+                      <div style={compact}>
+                        {(!photoImport || fromPhoto) && (
+                          <label style={styles.label} htmlFor="add-foodNote">
+                            What did you eat?
+                          </label>
+                        )}
+                        <GrowingText
+                          id="add-foodNote"
+                          aria-label="What did you eat?"
+                          placeholder="What did you eat?"
+                          value={formData.foodNote}
+                          onChange={(value) =>
+                            setFormData({ ...formData, foodNote: value })
+                          }
+                          style={styles.textarea}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <div style={{ display: "flex", gap: "0.75rem" }}>
+                    <div style={{ ...compact, flex: "1 1 0", minWidth: 0 }}>
+                      <label style={styles.label} htmlFor="add-foodTime">
+                        Time
+                      </label>
+                      <input
+                        id="add-foodTime"
+                        type="time"
+                        value={formData.foodTime || getCurrentTimeHHMM()}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            foodTime: e.target.value,
+                          })
+                        }
+                        style={{ ...styles.input, width: "100%" }}
+                      />
+                    </div>
+                    <div style={{ ...compact, flex: "1 1 0", minWidth: 0 }}>
+                      <label style={styles.label} htmlFor="add-foodUntil">
+                        Until
+                      </label>
+                      <input
+                        id="add-foodUntil"
+                        aria-label="Until (optional)"
+                        type="time"
+                        value={formData.foodUntil || ""}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            foodUntil: e.target.value,
+                          })
+                        }
+                        style={{ ...styles.input, width: "100%" }}
+                      />
+                    </div>
+                  </div>
+                  {untilError && (
+                    <div
+                      role="alert"
+                      style={{
+                        color: "#c0392b",
+                        fontSize: "14px",
+                        margin: "-0.5rem 0 1rem",
+                      }}
+                    >
+                      {untilError}
+                    </div>
+                  )}
+                  {showFields &&
+                    (foodDetailsOpen || formData.foodNotes ? (
+                      <div style={compact}>
+                        <label style={styles.label} htmlFor="add-foodNotes">
+                          Details
+                        </label>
+                        <GrowingText
+                          id="add-foodNotes"
+                          placeholder="e.g., Felt bloated after"
+                          value={formData.foodNotes}
+                          onChange={(value) =>
+                            setFormData({ ...formData, foodNotes: value })
+                          }
+                          style={styles.textarea}
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setFoodDetailsOpen(true)}
+                        style={{
+                          border: 0,
+                          background: "none",
+                          padding: "0 0 1rem",
+                          fontFamily: "inherit",
+                          fontSize: "15px",
+                          fontWeight: 700,
+                          color: "#6c47c0",
+                          cursor: "pointer",
+                        }}
+                      >
+                        + Add details
+                      </button>
+                    ))}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "0.5rem",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <button
+                      onClick={async () => {
+                        if (formData.foodNote) {
+                          const time =
+                            formData.foodTime || getCurrentTimeHHMM();
+                          if (!untilOk(time, formData.foodUntil)) return false;
+                          const photos = pendingPhotos;
+                          const id = await addEntry("food", {
+                            note: formData.foodNote,
+                            time,
+                            ...(formData.foodUntil
+                              ? { until: formData.foodUntil }
+                              : {}),
+                            notes: formData.foodNotes,
+                          });
+                          if (!id) return false;
+                          // The meal is saved either way; a photo that can't
+                          // be kept is only mentioned.
+                          let extra = "";
+                          if (photos.length)
+                            try {
+                              await keepPhotos([id], await keepCopies(photos));
+                            } catch {
+                              extra = ". The photo couldn't be kept.";
+                            }
+                          saved("food", extra);
+                        }
+                      }}
+                      style={styles.button}
+                    >
+                      Log Food
+                    </button>
+                    <button
+                      onClick={() => setAddEntryType(null)}
+                      style={styles.cancelButton}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           {addEntryType === "supplements" && (
             <>
               <div style={styles.formGroup}>

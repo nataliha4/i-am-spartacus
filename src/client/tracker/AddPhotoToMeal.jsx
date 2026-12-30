@@ -87,6 +87,12 @@ export default function AddPhotoToMeal({
   isToday,
   today,
   title = "📷 Add from a photo",
+  // A new meal's form starts with big Camera/Gallery buttons and no title.
+  photoFirst = false,
+  // Once a photo is read, show what it filled in as one box (✏️ Edit calls
+  // onEdit) instead of a status line next to the meal's own fields.
+  showResult = false,
+  onEdit = () => {},
   // The photos read, to keep with the meal when it's saved (Undo takes
   // them back).
   onPhotosRead = () => {},
@@ -183,22 +189,174 @@ export default function AddPhotoToMeal({
     border: "2px solid #6c47c0",
     background: "#f3effb",
   };
+  const bigSource = {
+    ...sourceButton,
+    padding: "0.9rem 0.5rem",
+    fontSize: "16px",
+  };
+  // A hint for the reader about the next photo ("almond milk, not oat milk
+  // this time"): not saved with the meal.
+  const hint = (
+    <>
+      <button
+        type="button"
+        aria-expanded={noteOpen}
+        onClick={() => setNoteOpen((open) => !open)}
+        style={{ ...linkStyle, fontSize: "13px" }}
+      >
+        {noteOpen
+          ? "💬 Hint for the photo ▲"
+          : `💬 ${note.trim() ? "Hint for the photo" : "Add a hint for the photo"} ▼`}
+      </button>
+      {noteOpen && (
+        <input
+          type="text"
+          aria-label="Hint for the photo"
+          value={note}
+          maxLength={MAX_READER_NOTE}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="e.g., almond milk, not oat milk this time"
+          style={{
+            ...styles.editInput,
+            width: "100%",
+            boxSizing: "border-box",
+          }}
+        />
+      )}
+    </>
+  );
   return (
     <div>
-      {phase === "idle" && (
-        <div style={{ marginTop: "0.5rem" }}>
+      {phase === "idle" && showResult && added && (
+        <div style={{ marginTop: "0.25rem" }}>
           <div
+            id="photo-result"
+            role="status"
             style={{
-              fontSize: "14px",
-              fontWeight: 700,
-              color: "#3d2a70",
-              marginBottom: "0.4rem",
+              padding: "0.75rem 0.9rem",
+              borderRadius: "12px",
+              border: "2px solid #6c47c0",
+              background: "#fff",
             }}
           >
-            {title}
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "flex-start",
+                gap: "0.5rem",
+              }}
+            >
+              <span style={{ fontSize: "17px", fontWeight: 700 }}>
+                {editData.note}
+              </span>
+              <button
+                type="button"
+                onClick={onEdit}
+                style={{ ...linkStyle, padding: 0, flexShrink: 0 }}
+              >
+                ✏️ Edit
+              </button>
+            </div>
+            {editData.notes && (
+              <div
+                style={{
+                  color: "#666",
+                  fontSize: "14px",
+                  marginTop: "0.25rem",
+                  lineHeight: 1.35,
+                }}
+              >
+                {editData.notes}
+              </div>
+            )}
+            {added.usedPhotoNotes && (
+              <div
+                style={{
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "#4b2fb0",
+                  marginTop: "0.35rem",
+                }}
+              >
+                Read with your photo notes
+              </div>
+            )}
           </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              marginTop: "0.5rem",
+            }}
+          >
+            <span style={{ color: "#888", fontSize: "14px", fontWeight: 600 }}>
+              Add more:
+            </span>
+            <label
+              style={{
+                ...sourceButton,
+                flex: "0 0 auto",
+                padding: "0.35rem 0.7rem",
+              }}
+            >
+              <PictureInput
+                camera
+                label="Take another photo"
+                onFiles={(files) => void read(files)}
+              />
+              📸
+            </label>
+            <label
+              style={{
+                ...sourceButton,
+                flex: "0 0 auto",
+                padding: "0.35rem 0.7rem",
+              }}
+            >
+              <PictureInput
+                label="Add another photo"
+                onFiles={(files) => void read(files)}
+              />
+              🖼️
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setEditData({ ...editData, ...added.before });
+                onPhotosUndone(added.files);
+                setAdded(null);
+              }}
+              style={{
+                ...linkStyle,
+                padding: 0,
+                marginLeft: "auto",
+                textDecoration: "underline",
+              }}
+            >
+              Undo
+            </button>
+          </div>
+          {hint}
+        </div>
+      )}
+      {phase === "idle" && !(showResult && added) && (
+        <div style={{ marginTop: photoFirst ? 0 : "0.5rem" }}>
+          {!photoFirst && (
+            <div
+              style={{
+                fontSize: "14px",
+                fontWeight: 700,
+                color: "#3d2a70",
+                marginBottom: "0.4rem",
+              }}
+            >
+              {title}
+            </div>
+          )}
           <div style={{ display: "flex", gap: "0.5rem" }}>
-            <label style={sourceButton}>
+            <label style={photoFirst ? bigSource : sourceButton}>
               <PictureInput
                 camera
                 label="Take a photo to add"
@@ -206,7 +364,7 @@ export default function AddPhotoToMeal({
               />
               📸 Camera
             </label>
-            <label style={sourceButton}>
+            <label style={photoFirst ? bigSource : sourceButton}>
               <PictureInput
                 label="Add from a photo"
                 onFiles={(files) => void read(files)}
@@ -214,34 +372,10 @@ export default function AddPhotoToMeal({
               🖼️ Gallery
             </label>
           </div>
-          <button
-            type="button"
-            aria-expanded={noteOpen}
-            onClick={() => setNoteOpen((open) => !open)}
-            style={{ ...linkStyle, fontSize: "13px" }}
-          >
-            {noteOpen
-              ? "✏️ Note for this photo ▲"
-              : `✏️ ${note.trim() ? "Note for this photo" : "Add a note for this photo"} ▼`}
-          </button>
-          {noteOpen && (
-            <input
-              type="text"
-              aria-label="Note for this photo"
-              value={note}
-              maxLength={MAX_READER_NOTE}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder="e.g., almond milk, not oat milk this time"
-              style={{
-                ...styles.editInput,
-                width: "100%",
-                boxSizing: "border-box",
-              }}
-            />
-          )}
+          {hint}
         </div>
       )}
-      {added && (
+      {added && !showResult && (
         <div
           id="add-photo-to-meal"
           role="status"

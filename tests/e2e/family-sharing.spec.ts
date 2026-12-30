@@ -121,9 +121,7 @@ test("family read-only sharing: add, view, and revoke", async ({
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page
-    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-    .fill("Oatmeal with berries");
+  await page.getByPlaceholder("What did you eat?").fill("Oatmeal with berries");
   await page.getByRole("button", { name: "Log Food" }).click();
   await openTimeline(page);
   await expect(
@@ -866,9 +864,7 @@ test("an editor can search the owner's History list and edit an entry in place",
   for (const note of ["Buttered toast", "Tomato soup"]) {
     await openAddEntry(page);
     await page.getByRole("button", { name: /Food/ }).click();
-    await page
-      .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-      .fill(note);
+    await page.getByPlaceholder("What did you eat?").fill(note);
     await page.getByRole("button", { name: "Log Food" }).click();
     await openTimeline(page);
     await expect(

@@ -724,3 +724,14 @@ see the ongoing conversation for what's actively being worked on.
     ("Smoothie pouch", "Greens") and puts what the label says (brand,
     product, flavors) in Notes. Plates of food are still listed dish by
     dish. Dad's screenshot reading is unchanged.
+
+91. **Photo-first Food form.** Adding Food on one's own account starts with
+    big 📸 Camera / 🖼️ Gallery buttons and a folded "💬 Add a hint for the
+    photo" (the reader note, renamed so it isn't confused with the entry's
+    notes), then "— or type it —" with a one-line, growing "What did you
+    eat?". After a photo, its result shows as one box (name, details, "Read
+    with your photo notes") with ✏️ Edit, "Add more: 📸 🖼️" and Undo,
+    instead of the typing fields. Time and Until sit side by side, and the
+    notes field is now "Details", folded behind "+ Add details" unless it
+    has something. Adding a photo to a logged meal keeps its fields, with
+    the hint renamed there too.

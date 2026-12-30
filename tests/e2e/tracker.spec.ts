@@ -190,9 +190,7 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page
-    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-    .fill("Browser test lunch");
+  await page.getByPlaceholder("What did you eat?").fill("Browser test lunch");
   await page.getByRole("button", { name: "Log Food" }).click();
   await openTimeline(page);
   await expect(
@@ -342,7 +340,7 @@ for (const entry of [
   {
     category: "food",
     button: "Food",
-    placeholder: "e.g., Grilled chicken, rice, and broccoli",
+    placeholder: "What did you eat?",
     submit: "Log Food",
     field: "note",
   },
@@ -1197,9 +1195,7 @@ test("History list: search by name, and edit an older entry in place without lea
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await openAddEntry(page);
     await page.getByRole("button", { name: /Food/ }).click();
-    await page
-      .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-      .fill(note);
+    await page.getByPlaceholder("What did you eat?").fill(note);
     await page.getByRole("button", { name: "Log Food" }).click();
     await openTimeline(page);
     await expect(
@@ -1257,9 +1253,7 @@ test("History list shows entries compact or in full, and one entry can be opened
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page
-    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-    .fill(long);
+  await page.getByPlaceholder("What did you eat?").fill(long);
   await page.getByRole("button", { name: "Log Food" }).click();
   await page
     .getByRole("button", { name: "Stats and History", exact: true })
@@ -1458,7 +1452,9 @@ test("Timeline entries are folded to name and time, and open on tap for reading"
   await page.getByRole("button", { name: /Food/ }).click();
   const meal =
     "Coffee with half and half, baby red and green leaf lettuce, blue cheese, roasted almonds";
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill(meal);
+  await page.getByPlaceholder("What did you eat?").fill(meal);
+  // Details start folded.
+  await page.getByRole("button", { name: "+ Add details" }).click();
   await page
     .getByPlaceholder("e.g., Felt bloated after")
     .fill("blue cheese, possibly gorgonzola");
@@ -1499,9 +1495,7 @@ test("on a phone, an entry's Date and Time fields stay inside the edit form", as
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page
-    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-    .fill("Toast");
+  await page.getByPlaceholder("What did you eat?").fill("Toast");
   await page.getByRole("button", { name: "Log Food" }).click();
   const timeline = page.locator("#day-timeline-card");
   await openTimeline(page);
@@ -1544,9 +1538,7 @@ test("Today's Plan Completion sits at the top of the Plan screen, not on the Das
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page
-    .getByPlaceholder("e.g., Grilled chicken, rice, and broccoli")
-    .fill("Toast");
+  await page.getByPlaceholder("What did you eat?").fill("Toast");
   await page.getByRole("button", { name: "Log Food" }).click();
 
   // Not on the Dashboard any more.
@@ -1584,7 +1576,7 @@ test("while eating, each meal shows as an apple on the eating bar", async ({
   await expect(page.getByTestId("meal-marks")).toHaveCount(0);
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Matcha latte");
+  await page.getByPlaceholder("What did you eat?").fill("Matcha latte");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
   const marks = page.getByTestId("meal-marks");
   const apple = marks.getByRole("button", { name: /^Meal: Matcha latte · / });
@@ -1639,7 +1631,7 @@ test("while fasting, the details show the last eating window with its meals", as
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Matcha latte");
+  await page.getByPlaceholder("What did you eat?").fill("Matcha latte");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
   await expect(page.getByTestId("meal-marks")).toBeVisible();
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
@@ -2192,9 +2184,7 @@ test("an uncertain save retains the form and retries once, then a stale editor c
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  const note = page.getByPlaceholder(
-    "e.g., Grilled chicken, rice, and broccoli",
-  );
+  const note = page.getByPlaceholder("What did you eat?");
   await note.fill("Retry-safe lunch");
   await page.route(
     "**/api/v1/commit",
@@ -2725,7 +2715,7 @@ test("Add entry opens inside the Day Timeline, and closes after saving with a co
   // After logging an entry, the tiles close with "✓ Food logged".
   await add.click();
   await food.click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
+  await page.getByPlaceholder("What did you eat?").fill("Toast");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
   await expect(timeline.getByText("✓ Food logged")).toBeVisible();
   await expect(food).toHaveCount(0);
@@ -2745,7 +2735,7 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
 
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Toast");
+  await page.getByPlaceholder("What did you eat?").fill("Toast");
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
@@ -2769,7 +2759,7 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
   await page.getByRole("button", { name: "Previous day" }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Porridge");
+  await page.getByPlaceholder("What did you eat?").fill("Porridge");
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
@@ -2858,7 +2848,7 @@ test("a journal entry and a meal can span a time range, and until must be after 
   // A meal that took a while.
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page.getByPlaceholder("What did you eat?").fill("Oatmeal");
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
@@ -2929,7 +2919,7 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page.getByPlaceholder("What did you eat?").fill("Oatmeal");
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
@@ -3063,7 +3053,9 @@ test("a photo fills in the Food form, and is kept with the meal", async ({
   };
   // Camera opens the camera (one shot); Gallery picks one or more.
   const form = page.locator("#add-entry-card");
-  await expect(form).toContainText("📷 Fill in from a photo");
+  // Photo first: Camera and Gallery on top, then "or type it".
+  await expect(form).toContainText("— or type it —");
+  await expect(form.getByText("+ Add details")).toBeVisible();
   const camera = form.getByLabel("Take a photo to add");
   await expect(camera).toHaveAttribute("capture", "environment");
   await expect(camera).not.toHaveAttribute("multiple");
@@ -3074,11 +3066,17 @@ test("a photo fills in the Food form, and is kept with the meal", async ({
   );
   await gallery.setInputFiles([lunch, { ...lunch, name: "lunch2.png" }]);
   expect((await sent).postDataJSON().images).toHaveLength(2);
-  // The photo fills in what was eaten; the meal is logged as usual.
-  await expect(
-    page.getByPlaceholder("e.g., Grilled chicken, rice, and broccoli"),
-  ).toHaveValue("Grilled salmon, rice, broccoli");
-  await expect(form).toContainText("Added: Grilled salmon, rice, broccoli");
+  // The photo's result replaces the typing fields; the meal is logged as
+  // usual. ✏️ Edit opens the fields with what was filled in.
+  const result = form.locator("#photo-result");
+  await expect(result).toContainText("Grilled salmon, rice, broccoli");
+  await expect(page.getByPlaceholder("What did you eat?")).toHaveCount(0);
+  await expect(form.getByText("+ Add details")).toHaveCount(0);
+  await result.getByRole("button", { name: "✏️ Edit" }).click();
+  await expect(page.getByPlaceholder("What did you eat?")).toHaveValue(
+    "Grilled salmon, rice, broccoli",
+  );
+  await expect(form.locator("#photo-result")).toHaveCount(0);
   const kept = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/v1/photos") && response.status() === 200,
@@ -3127,7 +3125,7 @@ test("food from a photo can be added to a meal already logged", async ({
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
-  await page.getByPlaceholder(/e\.g\., Grilled/).fill("Oatmeal");
+  await page.getByPlaceholder("What did you eat?").fill("Oatmeal");
   await page
     .locator('#add-entry-card input[type="time"]')
     .first()
@@ -3436,12 +3434,12 @@ test("photo reading notes in Settings go with every food photo, and a folded not
   await page.getByRole("button", { name: /Food/ }).click();
   const form = page.locator("#add-entry-card");
   // The one-off note starts folded.
-  await expect(form.getByLabel("Note for this photo")).toHaveCount(0);
+  await expect(form.getByLabel("Hint for the photo")).toHaveCount(0);
   await form
-    .getByRole("button", { name: "✏️ Add a note for this photo ▼" })
+    .getByRole("button", { name: "💬 Add a hint for the photo ▼" })
     .click();
   await form
-    .getByLabel("Note for this photo")
+    .getByLabel("Hint for the photo")
     .fill("almond milk, not oat milk this time");
   const sent = page.waitForRequest((request) =>
     request.url().endsWith("/api/v1/screenshot"),
@@ -3457,6 +3455,11 @@ test("photo reading notes in Settings go with every food photo, and a folded not
   expect((await sent).postDataJSON().note).toBe(
     "almond milk, not oat milk this time",
   );
-  await expect(form).toContainText("Added: Grilled salmon, rice, broccoli");
-  await expect(form).toContainText("Read with your photo notes");
+  const result = form.locator("#photo-result");
+  await expect(result).toContainText("Grilled salmon, rice, broccoli");
+  await expect(result).toContainText("Read with your photo notes");
+  // Undo takes the photo back, and the typing fields return.
+  await form.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(form.locator("#photo-result")).toHaveCount(0);
+  await expect(page.getByPlaceholder("What did you eat?")).toHaveValue("");
 });
