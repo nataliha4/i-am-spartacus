@@ -2955,6 +2955,17 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
     .getByRole("group", { name: "Typical symptoms" })
     .getByRole("button", { name: "Knee pain", exact: true })
     .click();
+  // Folded: the preset relations show on one line until Change.
+  await expect(page.getByTestId("symptom-related-summary")).toHaveText(
+    "Related to: 🤸 Activity, 📔 Journal · Change",
+  );
+  const form = page.locator("#add-entry-card");
+  await expect(form.getByTestId("symptom-auto-lines")).toContainText(
+    "📎 Adds 2 lines to the notes (🤸 📔) · Show ▼",
+  );
+  await expect(form).not.toContainText("ago (Planet fitness)");
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByRole("button", { name: "Show ▼" }).click();
   const related = page.getByTestId("symptom-related");
   await expect(
     related.getByRole("button", { name: "🤸 Activity" }),
@@ -2965,7 +2976,6 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
   await expect(
     related.getByRole("button", { name: "📔 Journal" }),
   ).toHaveAttribute("aria-pressed", "true");
-  const form = page.locator("#add-entry-card");
   await expect(form).toContainText("ago (Planet fitness)");
   await expect(form).toContainText("ago (Walked lots of stairs)");
   await expect(form).not.toContainText("Oatmeal");
@@ -3005,10 +3015,28 @@ test("typical symptoms are one-tap choices when logging a symptom", async ({
   await page.getByRole("button", { name: /Symptom/ }).click();
   const picker = page.getByRole("group", { name: "Typical symptoms" });
   await picker.getByRole("button", { name: "Bloating", exact: true }).click();
+  // Compact: severity is five taps, and Notes stay folded until asked for.
+  const severity = page.getByRole("group", { name: /Severity/ });
+  await severity.getByRole("button", { name: "Severity 4" }).click();
+  await expect(
+    severity.getByRole("button", { name: "Severity 4" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Notes", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "+ Add notes" }).click();
+  await page.getByLabel("Notes", { exact: true }).fill("After coffee");
   await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
+  await expect
+    .poll(async () => {
+      const snapshot = await (await page.request.get("/api/v1/state")).json();
+      const row = snapshot.rows.find(
+        (item: { category: string }) => item.category === "symptoms",
+      );
+      return row && { level: row.data.level, notes: row.data.notes };
+    })
+    .toEqual({ level: 4, notes: "After coffee" });
   await openTimeline(page);
   await expect(
-    page.locator("#day-timeline-card").getByText(/^Bloating — Level 3\/5/),
+    page.locator("#day-timeline-card").getByText(/^Bloating — Level 4\/5/),
   ).toBeVisible();
 
   // Something else: free-form, and it can join the list.

@@ -776,3 +776,10 @@ see the ongoing conversation for what's actively being worked on.
     line) in place with Save / Cancel. Changed steps are marked as edited
     by hand, so a later read adds below them. Name, date and time are
     still edited on the Timeline.
+
+96. **Compact Symptom form.** Related to shows its picks on one line
+    ("Related to: 🍎 Food · Change") until Change opens the chips; Severity
+    is five buttons (1 mild – 5 severe) instead of a slider; Time sits
+    beside its label; Notes open with "+ Add notes"; the automatic context
+    lines fold to "📎 Adds N lines to the notes (…) · Show ▼" and are still
+    added to the notes. Dad's shared Timeline form is unchanged.
