@@ -718,3 +718,9 @@ see the ongoing conversation for what's actively being worked on.
     note for this photo" for a one-off note ("almond milk, not oat milk
     this time"), which wins where the two disagree. Results read with the
     notes say so. Dad's screenshot reading is unchanged.
+
+90. **Short names for packaged food read from photos.** The food photo
+    reader names a packaged product in two or three everyday words
+    ("Smoothie pouch", "Greens") and puts what the label says (brand,
+    product, flavors) in Notes. Plates of food are still listed dish by
+    dish. Dad's screenshot reading is unchanged.

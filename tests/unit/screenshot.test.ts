@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { validateRow } from "../../src/shared/model";
 import {
   fakeScreenshotReader,
+  foodInstructions,
   noteText,
   photoNotesText,
   screenshotReaderFromEnv,
@@ -456,4 +457,15 @@ test("anything that isn't a reading becomes a journal entry, with its until", ()
     ["food", { time: "12:00", note: "Lunch", until: "12:40" }],
     ["food", { time: "15:00", note: "Snack" }],
   ]);
+});
+
+test("food photos get a short everyday name, with label details in the notes", () => {
+  const text = foodInstructions("2026-12-30", "2026-12-30");
+  expect(text).toContain('"Smoothie pouch", "Greens"');
+  expect(text).toContain("no brand, product line, flavors or ingredient list");
+  expect(text).toContain(
+    "for a packaged product, what its label says about it",
+  );
+  // Plates of food are still listed dish by dish.
+  expect(text).toContain('"Grilled salmon, rice, broccoli, lemon"');
 });
