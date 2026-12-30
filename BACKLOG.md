@@ -735,3 +735,13 @@ see the ongoing conversation for what's actively being worked on.
     notes field is now "Details", folded behind "+ Add details" unless it
     has something. Adding a photo to a logged meal keeps its fields, with
     the hint renamed there too.
+
+92. **For the doctor: height, pill photos and a summary box.** Settings has
+    a 📏 Height card (feet and inches with lbs, cm with kg), kept as
+    `heightCm` in the settings. A recurring pill's edit form in Settings
+    has 📷 Photos (Camera / Gallery, up to 5, tap for full screen, ✕ to
+    remove), stored like meal photos in their own table and deleted with
+    the pill; pills with photos show a 📷 that opens them. The ⛑️ Medical
+    Visits card has a "🩺 For the doctor" link, and a booked visit opened
+    on its day shows the same box: height, the latest weigh-in and when,
+    and the recurring pills, each with its 📷. Dad's account is unchanged.

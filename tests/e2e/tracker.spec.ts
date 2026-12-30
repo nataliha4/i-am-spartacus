@@ -3468,3 +3468,130 @@ test("photo reading notes in Settings go with every food photo, and a folded not
   await expect(form.locator("#photo-result")).toHaveCount(0);
   await expect(page.getByPlaceholder("What did you eat?")).toHaveValue("");
 });
+
+test("height, pill photos and the For the doctor box", async ({ page }) => {
+  await login(page, await createAccount());
+  const pixel = (name: string) => ({
+    name,
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  const seeded = await page.request.post("/api/v1/commit", {
+    headers: {
+      origin: "http://localhost:4173",
+      "idempotency-key": crypto.randomUUID(),
+    },
+    data: {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "schedule",
+            date: null,
+            category: "supplements",
+            revision: 0,
+            data: {
+              name: "Osteo Bi-Flex Ease",
+              time: "09:00",
+              frequency: "daily",
+            },
+          },
+        },
+        {
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "entry",
+            date: "2025-06-15",
+            category: "weight",
+            revision: 0,
+            data: { weight: 64.5, time: "07:30" },
+          },
+        },
+      ],
+    },
+  });
+  expect(seeded.status()).toBe(200);
+  await page.reload();
+
+  // Height, once, in Settings (cm, as the weight unit is kg).
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const heightCard = page.locator("#height-card");
+  await expect(heightCard).toContainText("Not set");
+  await heightCard.getByText("📏 Height").click();
+  await heightCard.getByLabel("Height in cm").fill("168");
+  await heightCard.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(heightCard).toContainText("✓ Saved");
+  await expect
+    .poll(async () => {
+      const snapshot = await (await page.request.get("/api/v1/state")).json();
+      return snapshot.rows.find(
+        (row: { kind: string }) => row.kind === "settings",
+      )?.data.heightCm;
+    })
+    .toBe(168);
+
+  // Photos of a recurring pill: add two, remove one, open the other.
+  await openSettingsCards(page);
+  const pills = page.locator("#recurring-pills-card");
+  await pills.getByText("Osteo Bi-Flex Ease", { exact: true }).click();
+  const photos = pills.getByTestId("pill-photos");
+  await photos
+    .getByLabel("Add a photo of the pill")
+    .setInputFiles([pixel("bottle.png"), pixel("label.png")]);
+  await expect(
+    photos.getByRole("button", { name: "Open pill photo 2" }),
+  ).toBeVisible();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await photos.getByRole("button", { name: "Remove pill photo 2" }).click();
+  await expect(
+    photos.getByRole("button", { name: "Open pill photo 2" }),
+  ).toHaveCount(0);
+  await photos.getByRole("button", { name: "Open pill photo 1" }).click();
+  const viewer = page.getByRole("dialog", {
+    name: "Photos of Osteo Bi-Flex Ease",
+  });
+  await expect(viewer.getByRole("img")).toBeVisible();
+  await viewer.getByRole("button", { name: "✕ Close" }).click();
+  await expect(viewer).toHaveCount(0);
+  await pills.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(
+    pills.getByRole("button", { name: "Show photos of Osteo Bi-Flex Ease" }),
+  ).toBeVisible();
+
+  // For the doctor, from the Medical Visits card on Plan.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const visits = page.locator("#medical-visits-card");
+  await visits.getByRole("button", { name: "🩺 For the doctor ▼" }).click();
+  const box = visits.getByTestId("for-the-doctor");
+  await expect(box).toContainText("Height168 cm");
+  await expect(box).toContainText("Weight · Jun 15, 202564.5 kg");
+  await expect(box).toContainText("💊 Osteo Bi-Flex Ease");
+  await box
+    .getByRole("button", { name: "Show photos of Osteo Bi-Flex Ease" })
+    .click();
+  await expect(viewer.getByRole("img")).toBeVisible();
+  await viewer.getByRole("button", { name: "✕ Close" }).click();
+  await visits.getByRole("button", { name: "🩺 For the doctor ▲" }).click();
+  await expect(box).toHaveCount(0);
+
+  // A visit opened on its day shows the same box.
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  });
+  await visits.getByRole("button", { name: "+ Add visit" }).click();
+  await visits.getByLabel("What").fill("Knee appointment");
+  await visits.getByLabel("Date").fill(today);
+  await visits.getByRole("button", { name: "Add visit", exact: true }).click();
+  await visits.getByRole("button", { name: /Knee appointment/ }).click();
+  await expect(box).toContainText("Height168 cm");
+  await expect(box).toContainText("💊 Osteo Bi-Flex Ease");
+});

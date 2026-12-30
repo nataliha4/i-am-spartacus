@@ -50,6 +50,13 @@
       "when": 1798346334738,
       "tag": "0006_volatile_doctor_octopus",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798655050433,
+      "tag": "0007_dusty_maestro",
+      "breakpoints": true
     }
   ]
 }

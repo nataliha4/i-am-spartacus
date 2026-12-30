@@ -14,6 +14,8 @@ import {
   MAX_PHOTO_TEXT,
   MAX_PHOTOS_PER_ENTRY,
   MAX_PHOTOS_PER_USER,
+  MAX_PHOTOS_PER_PILL,
+  MAX_PILL_PHOTOS_PER_USER,
   REQUEST_BODY_BYTES,
   isImportPath,
 } from "../shared/limits";
@@ -50,6 +52,10 @@ import {
   savePhotos,
   listPhotos,
   deletePhoto,
+  saveSchedulePhotos,
+  listSchedulePhotos,
+  countSchedulePhotos,
+  deleteSchedulePhoto,
   writeOnce,
 } from "./store";
 
@@ -305,7 +311,8 @@ export function createApp(
       SELECT id,hash FROM app_schema_migrations
       UNION ALL SELECT 0,'' FROM auth_user, tracking_entries, tracking_schedules,
         tracking_checklists, tracking_settings, tracking_fasts, tracking_shares,
-        tracking_entry_photos, request_buckets WHERE false
+        tracking_entry_photos, tracking_schedule_photos, request_buckets
+        WHERE false
       ORDER BY id`;
     return expectedMigrations.some(
       (migration, id) =>
@@ -486,6 +493,51 @@ export function createApp(
       .strict()
       .parse(await c.req.json());
     await deletePhoto(database, c.get("userId"), id);
+    return c.json({ deleted: true });
+  });
+  // Photos of one's own recurring pills, to show a doctor.
+  app.post("/api/v1/pill-photos", async (c) => {
+    const body = z
+      .object({
+        scheduleId: z.uuid(),
+        images: z.array(photoSchema).min(1).max(MAX_PHOTOS_PER_PILL),
+      })
+      .strict()
+      .refine(
+        ({ images }) =>
+          images.reduce((total, { image }) => total + image.length, 0) <=
+          3_500_000,
+        "The photos are too large together",
+      )
+      .parse(await c.req.json());
+    const key = z.uuid().parse(c.req.header("idempotency-key"));
+    return c.json(
+      await saveSchedulePhotos(database, c.get("userId"), key, body, {
+        perSchedule: MAX_PHOTOS_PER_PILL,
+        perUser: MAX_PILL_PHOTOS_PER_USER,
+      }),
+    );
+  });
+  app.get("/api/v1/pill-photos", async (c) => {
+    const scheduleId = c.req.query("scheduleId");
+    if (scheduleId === undefined)
+      return c.json({
+        counts: await countSchedulePhotos(database, c.get("userId")),
+      });
+    return c.json({
+      photos: await listSchedulePhotos(
+        database,
+        c.get("userId"),
+        z.uuid().parse(scheduleId),
+      ),
+    });
+  });
+  app.post("/api/v1/pill-photos/delete", async (c) => {
+    const { id } = z
+      .object({ id: z.uuid() })
+      .strict()
+      .parse(await c.req.json());
+    await deleteSchedulePhoto(database, c.get("userId"), id);
     return c.json({ deleted: true });
   });
   // An editor can keep the owner's list of typical symptoms up to date: only

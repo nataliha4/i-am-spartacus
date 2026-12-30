@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { localDate } from "../../shared/model";
+import ForTheDoctor from "./ForTheDoctor";
 import {
   dateChip,
   daysUntil,
@@ -189,6 +190,7 @@ export default function MedicalVisits({ model }) {
   const [openId, setOpenId] = useState(null);
   const [howItWent, setHowItWent] = useState("");
   const [notice, setNotice] = useState(null);
+  const [doctorOpen, setDoctorOpen] = useState(false);
   const cardRef = useRef(null);
 
   // Opened from Home's Upcoming card: show that visit, in view.
@@ -447,6 +449,9 @@ export default function MedicalVisits({ model }) {
               {meta}
             </div>
           </div>
+          {days === 0 && !doctorOpen && (
+            <ForTheDoctor model={model} today={today} />
+          )}
           {days <= 0 && (
             <>
               <label style={labelStyle} htmlFor="visit-how-it-went">
@@ -779,7 +784,27 @@ export default function MedicalVisits({ model }) {
   const empty = scheduled.length === 0 && toSchedule.length === 0;
   return (
     <div id="medical-visits-card" ref={cardRef} style={styles.card}>
-      <div style={styles.cardTitle}>⛑️ Medical Visits</div>
+      <div
+        style={{
+          ...styles.cardTitle,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+        }}
+      >
+        <span style={{ whiteSpace: "nowrap" }}>⛑️ Medical Visits</span>
+        <button
+          type="button"
+          aria-expanded={doctorOpen}
+          onClick={() => setDoctorOpen((open) => !open)}
+          style={{ ...linkStyle, fontSize: "14px", whiteSpace: "nowrap" }}
+        >
+          🩺 For the doctor {doctorOpen ? "▲" : "▼"}
+        </button>
+      </div>
+      {doctorOpen && <ForTheDoctor model={model} today={today} />}
       {notice && (
         <div
           role="status"

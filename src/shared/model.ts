@@ -77,6 +77,8 @@ export const settingsSchema = z
       )
       .refine((links) => Object.keys(links).length <= 20, "Too many symptoms")
       .optional(),
+    // One's height in cm, kept once for the doctor's questions.
+    heightCm: z.number().min(50).max(250).optional(),
     // Standing notes for reading one's own food photos ("a milky coffee with
     // latte art is my oat milk cappuccino"), sent with every photo read.
     photoNotes: z.string().max(MAX_PHOTO_NOTES).optional(),

@@ -6,6 +6,12 @@ import {
 } from "./TypicalSymptoms";
 import { toKg, weightInputValue, formatWeight } from "../../shared/units";
 import { PhotoNotesEditor, photoNotesSummary } from "./PhotoNotes";
+import { HeightEditor, formatHeight } from "./Height";
+import {
+  PillPhotosButton,
+  PillPhotosEditor,
+  usePillPhotoCounts,
+} from "./PillPhotos";
 import { usePhotoImport } from "./AddPhotoToMeal";
 
 /**
@@ -157,6 +163,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   };
   // Photo reading notes only matter where the server can read photos.
   const photoImport = usePhotoImport();
+  const [pillPhotoCounts, refreshPillPhotoCounts] = usePillPhotoCounts();
   return (
     <div style={styles.content}>
       <div id="target-weight-card" style={styles.card}>
@@ -293,6 +300,23 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           </>
         )}
       </div>
+
+      <FoldCard
+        id="height-card"
+        styles={styles}
+        title="📏 Height"
+        summary={
+          formatHeight(savedSettings.heightCm, savedSettings.weightUnit) ||
+          "Not set"
+        }
+      >
+        <HeightEditor
+          heightCm={savedSettings.heightCm}
+          weightUnit={savedSettings.weightUnit || "kg"}
+          styles={styles}
+          onSave={(heightCm) => persistSettings({ ...savedSettings, heightCm })}
+        />
+      </FoldCard>
 
       <div id="fasting-goal-card" style={styles.card}>
         <div
@@ -662,6 +686,11 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                         }
                         style={styles.editInput}
                       />
+                      <PillPhotosEditor
+                        scheduleId={supp.id}
+                        name={supp.name}
+                        onChange={refreshPillPhotoCounts}
+                      />
                       <div
                         style={{
                           display: "flex",
@@ -721,6 +750,14 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                       }}
                     >
                       {supp.name}
+                      {pillPhotoCounts[supp.id] > 0 && (
+                        <span style={{ marginLeft: "0.5rem" }}>
+                          <PillPhotosButton
+                            scheduleId={supp.id}
+                            name={supp.name}
+                          />
+                        </span>
+                      )}
                     </div>
                     <div
                       style={{

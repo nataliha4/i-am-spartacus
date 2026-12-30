@@ -208,3 +208,22 @@ export function symptomFoodContext(
       ];
     });
 }
+/**
+ * The most recent weigh-in on or before `today` (latest day, then latest
+ * time), for telling a doctor one's current weight.
+ */
+export function latestWeighIn(
+  entries: LegacyState["entries"],
+  today: string,
+): { date: string; kg: number } | undefined {
+  const dates = Object.keys(entries)
+    .filter((date) => date <= today && (entries[date]?.weight ?? []).length)
+    .sort();
+  for (const date of dates.reverse()) {
+    const readings = (entries[date]?.weight ?? []) as LegacyEntry[];
+    const latest = latestByTime(readings) ?? readings[readings.length - 1];
+    const kg = Number(latest?.weight);
+    if (Number.isFinite(kg) && kg > 0) return { date, kg };
+  }
+  return undefined;
+}

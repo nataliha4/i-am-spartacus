@@ -422,6 +422,91 @@ export async function listPhotos(
     image: Buffer.from(row.data).toString("base64"),
   }));
 }
+/** Keeps photos with one of this account's recurring pills. */
+export async function saveSchedulePhotos(
+  database: Database,
+  userId: string,
+  key: string,
+  body: { scheduleId: string; images: PhotoUpload[] },
+  limits: { perSchedule: number; perUser: number },
+): Promise<{ saved: number }> {
+  return database.client.begin(async (sql) => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId},0))`;
+    const hash = fingerprint({ route: "pill-photos", ...body });
+    const [receipt] =
+      await sql`SELECT hash FROM mutation_receipts WHERE user_id=${userId} AND key=${key}`;
+    if (receipt && receipt.hash !== hash)
+      throw new AppError(
+        409,
+        "IDEMPOTENCY_CONFLICT",
+        "This request key was already used for a different operation",
+      );
+    if (receipt) return { saved: 0 };
+    const [found] = await sql<{ id: string }[]>`
+      SELECT id FROM tracking_schedules
+      WHERE user_id=${userId} AND id=${body.scheduleId} AND category='supplements'`;
+    if (!found)
+      throw new AppError(404, "NOT_FOUND", "That pill no longer exists.");
+    const [{ count }] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM tracking_schedule_photos
+      WHERE user_id=${userId} AND schedule_id=${body.scheduleId}`;
+    if (count + body.images.length > limits.perSchedule)
+      throw new AppError(
+        422,
+        "TOO_MANY_PHOTOS",
+        `A pill can keep up to ${limits.perSchedule} photos.`,
+      );
+    const [{ total }] = await sql<{ total: number }[]>`
+      SELECT count(*)::int AS total FROM tracking_schedule_photos WHERE user_id=${userId}`;
+    if (total + body.images.length > limits.perUser)
+      throw new AppError(
+        422,
+        "TOO_MANY_PHOTOS",
+        "This account has reached its limit of pill photos.",
+      );
+    for (const { image, mediaType } of body.images)
+      await sql`INSERT INTO tracking_schedule_photos (id, user_id, schedule_id, media_type, data, created_at)
+        VALUES (${crypto.randomUUID()}, ${userId}, ${body.scheduleId}, ${mediaType}, ${Buffer.from(image, "base64")}, clock_timestamp())`;
+    await sql`INSERT INTO mutation_receipts (user_id,key,hash) VALUES (${userId},${key},${hash})`;
+    return { saved: body.images.length };
+  }) as Promise<{ saved: number }>;
+}
+/** The photos kept with one of this account's pills, oldest first. */
+export async function listSchedulePhotos(
+  database: Database,
+  userId: string,
+  scheduleId: string,
+): Promise<{ id: string; mediaType: string; image: string }[]> {
+  const rows = await database.client<
+    { id: string; media_type: string; data: Buffer }[]
+  >`SELECT id, media_type, data FROM tracking_schedule_photos
+    WHERE user_id=${userId} AND schedule_id=${scheduleId}
+    ORDER BY created_at, id`;
+  return rows.map((row) => ({
+    id: row.id,
+    mediaType: row.media_type,
+    image: Buffer.from(row.data).toString("base64"),
+  }));
+}
+/** How many photos each of this account's pills has (only those with any). */
+export async function countSchedulePhotos(
+  database: Database,
+  userId: string,
+): Promise<Record<string, number>> {
+  const rows = await database.client<
+    { schedule_id: string; count: number }[]
+  >`SELECT schedule_id, count(*)::int AS count FROM tracking_schedule_photos
+    WHERE user_id=${userId} GROUP BY schedule_id`;
+  return Object.fromEntries(rows.map((row) => [row.schedule_id, row.count]));
+}
+/** Removes one pill photo; removing one that's already gone is fine. */
+export async function deleteSchedulePhoto(
+  database: Database,
+  userId: string,
+  id: string,
+): Promise<void> {
+  await database.client`DELETE FROM tracking_schedule_photos WHERE user_id=${userId} AND id=${id}`;
+}
 /** Removes one kept photo; removing one that's already gone is fine. */
 export async function deletePhoto(
   database: Database,

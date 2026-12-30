@@ -214,6 +214,36 @@ export const entryPhotos = pgTable(
     ),
   ],
 );
+// A shrunk photo of a recurring pill (the bottle, its label), to show a
+// doctor. Deleting the pill (or the account) deletes its photos.
+export const schedulePhotos = pgTable(
+  "tracking_schedule_photos",
+  {
+    id: uuid().notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    scheduleId: uuid("schedule_id").notNull(),
+    mediaType: text("media_type").notNull(),
+    data: bytea().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.id] }),
+    index("schedule_photos_schedule_idx").on(t.userId, t.scheduleId),
+    foreignKey({
+      name: "schedule_photos_schedule_fk",
+      columns: [t.userId, t.scheduleId],
+      foreignColumns: [schedules.userId, schedules.id],
+    }).onDelete("cascade"),
+    check(
+      "schedule_photos_media_type_valid",
+      sql`${t.mediaType} IN ('image/jpeg','image/png','image/webp')`,
+    ),
+  ],
+);
 export const receipts = pgTable(
   "mutation_receipts",
   {

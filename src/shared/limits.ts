@@ -15,3 +15,6 @@ export const MAX_PHOTOS_PER_USER = 3000;
 
 /** Standing notes for the photo reader, kept in Settings. */
 export const MAX_PHOTO_NOTES = 1000;
+// Photos kept with a recurring pill (its bottle, its label).
+export const MAX_PHOTOS_PER_PILL = 5;
+export const MAX_PILL_PHOTOS_PER_USER = 500;
