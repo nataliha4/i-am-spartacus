@@ -770,3 +770,9 @@ see the ongoing conversation for what's actively being worked on.
     instead of replacing them. A visit with photos but no steps gets "📋
     Read next steps" in Past visits (also a retry after a failed read).
     Reads share the food photos' hourly budget. Dad's account is unchanged.
+
+95. **Edit Notes and Next steps in Past visits.** Each visit in 🗂️ Past
+    visits has "✏️ Edit", opening its Notes and 📋 Next steps (one per
+    line) in place with Save / Cancel. Changed steps are marked as edited
+    by hand, so a later read adds below them. Name, date and time are
+    still edited on the Timeline.

@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { PhotosButton, visitSource } from "./KeptPhotos";
-import { NextStepsList, ReadNextStepsButton, readNextSteps } from "./NextSteps";
+import {
+  NextStepsList,
+  ReadNextStepsButton,
+  readNextSteps,
+  stepsFromText,
+} from "./NextSteps";
 
 const PURPLE = "#6b46c1";
 const FIRST = 10;
@@ -42,7 +47,47 @@ export default function PastVisits({
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [counts, setCounts] = useState({});
+  // ✏️ Edit: a visit's Notes and 📋 Next steps, changed in place.
+  const [editing, setEditing] = useState(null);
+  const [saveError, setSaveError] = useState("");
   const visits = pastVisits(entries);
+  const startEdit = (entry) => {
+    setSaveError("");
+    setEditing({
+      id: entry.id,
+      notes: entry.notes || "",
+      stepsText: (entry.nextSteps || []).join("\n"),
+      originalSteps: (entry.nextSteps || []).join("\n"),
+    });
+  };
+  const saveEdit = async () => {
+    const draft = editing;
+    const steps = stepsFromText(draft.stepsText);
+    const stepsChanged = steps.join("\n") !== draft.originalSteps;
+    const saved = await setTrackerState((prev) => {
+      for (const [date, day] of Object.entries(prev.entries)) {
+        const list = Array.isArray(day?.medical) ? day.medical : [];
+        const index = list.findIndex((item) => item.id === draft.id);
+        if (index < 0) continue;
+        const entry = { ...list[index] };
+        const notes = draft.notes.trim();
+        if (notes) entry.notes = notes;
+        else delete entry.notes;
+        if (stepsChanged) {
+          if (steps.length) entry.nextSteps = steps;
+          else delete entry.nextSteps;
+          // Edited by hand: a later read adds below instead of replacing.
+          entry.nextStepsEdited = true;
+        }
+        const medical = [...list];
+        medical[index] = entry;
+        return { entries: { ...prev.entries, [date]: { ...day, medical } } };
+      }
+      return {};
+    });
+    if (saved) setEditing(null);
+    else setSaveError("Couldn't save. Check your connection and try again.");
+  };
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -57,6 +102,16 @@ export default function PastVisits({
   }, [open, visits.length]);
   if (visits.length === 0) return null;
   const shown = showAll ? visits : visits.slice(0, FIRST);
+  const field = {
+    width: "100%",
+    boxSizing: "border-box",
+    border: "2px solid #ccc",
+    borderRadius: "8px",
+    padding: "0.5rem 0.65rem",
+    fontSize: "15px",
+    fontFamily: "inherit",
+    lineHeight: 1.4,
+  };
   const link = {
     border: 0,
     padding: 0,
@@ -125,15 +180,127 @@ export default function PastVisits({
                       .join(" · ")}
                   </div>
                 </div>
-                {counts[entry.id] > 0 && (
-                  <PhotosButton
-                    source={visitSource(entry.id)}
-                    name={entry.event}
-                  />
-                )}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "0.6rem",
+                    flexShrink: 0,
+                  }}
+                >
+                  {editing?.id !== entry.id && (
+                    <button
+                      type="button"
+                      aria-label={`Edit ${entry.event}`}
+                      onClick={() => startEdit(entry)}
+                      style={{ ...link, fontSize: "14px" }}
+                    >
+                      ✏️ Edit
+                    </button>
+                  )}
+                  {counts[entry.id] > 0 && (
+                    <PhotosButton
+                      source={visitSource(entry.id)}
+                      name={entry.event}
+                    />
+                  )}
+                </div>
               </div>
-              <NextStepsList steps={entry.nextSteps} compact />
-              {visitReading &&
+              {editing?.id === entry.id ? (
+                <div data-testid="past-visit-edit">
+                  <label
+                    htmlFor="past-visit-notes"
+                    style={{
+                      display: "block",
+                      fontSize: "13px",
+                      color: "#666",
+                      margin: "0.6rem 0 0.25rem",
+                    }}
+                  >
+                    Notes
+                  </label>
+                  <textarea
+                    id="past-visit-notes"
+                    value={editing.notes}
+                    onChange={(e) =>
+                      setEditing({ ...editing, notes: e.target.value })
+                    }
+                    style={{ ...field, minHeight: "60px" }}
+                  />
+                  <label
+                    htmlFor="past-visit-steps"
+                    style={{
+                      display: "block",
+                      fontSize: "13px",
+                      color: "#666",
+                      margin: "0.6rem 0 0.25rem",
+                    }}
+                  >
+                    📋 Next steps (one per line)
+                  </label>
+                  <textarea
+                    id="past-visit-steps"
+                    value={editing.stepsText}
+                    onChange={(e) =>
+                      setEditing({ ...editing, stepsText: e.target.value })
+                    }
+                    placeholder="e.g., Book a follow-up in 6 weeks"
+                    style={{ ...field, minHeight: "170px" }}
+                  />
+                  {saveError && (
+                    <div
+                      role="alert"
+                      style={{ color: "#c0392b", fontSize: "14px" }}
+                    >
+                      {saveError}
+                    </div>
+                  )}
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "0.5rem",
+                      marginTop: "0.6rem",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void saveEdit()}
+                      style={{
+                        border: 0,
+                        borderRadius: "8px",
+                        background: "#27ae60",
+                        color: "#fff",
+                        fontWeight: 700,
+                        fontSize: "15px",
+                        padding: "0.5rem 1.1rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(null)}
+                      style={{
+                        border: "2px solid #ccc",
+                        borderRadius: "8px",
+                        background: "#eee",
+                        color: "#555",
+                        fontWeight: 700,
+                        fontSize: "15px",
+                        padding: "0.45rem 1rem",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <NextStepsList steps={entry.nextSteps} compact />
+              )}
+              {editing?.id !== entry.id &&
+                visitReading &&
                 counts[entry.id] > 0 &&
                 !entry.nextSteps?.length && (
                   <ReadNextStepsButton

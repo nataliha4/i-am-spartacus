@@ -3816,4 +3816,29 @@ test("next steps are read from a visit's papers, kept when edited, and can be re
   await expect(
     derm.getByRole("button", { name: "📋 Read next steps" }),
   ).toHaveCount(0);
+
+  // ✏️ Edit in Past visits: the visit's Notes and Next steps, in place.
+  await derm.getByRole("button", { name: "Edit Dermatology" }).click();
+  await derm.getByLabel("Notes").fill("Mole check, all fine");
+  await derm
+    .getByLabel("📋 Next steps (one per line)")
+    .fill("Recheck in a year\n\n- Use sunscreen daily");
+  await derm.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(derm.getByTestId("past-visit-edit")).toHaveCount(0);
+  await expect(derm).toContainText("Mole check, all fine");
+  await expect(derm.getByTestId("next-steps")).toContainText(
+    "Recheck in a year",
+  );
+  await expect(derm.getByTestId("next-steps").locator("li")).toHaveCount(2);
+  await expect
+    .poll(async () => {
+      const snapshot = await (await page.request.get("/api/v1/state")).json();
+      return snapshot.rows.find((row: { id: string }) => row.id === visitId)
+        ?.data;
+    })
+    .toMatchObject({
+      notes: "Mole check, all fine",
+      nextSteps: ["Recheck in a year", "Use sunscreen daily"],
+      nextStepsEdited: true,
+    });
 });
