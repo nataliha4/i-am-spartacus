@@ -812,6 +812,12 @@ function SharedTimeline({
   const [adding, setAdding] = useState(null); // category string | null
   const [editingId, setEditingId] = useState(null);
   const [revealedId, setRevealedId] = useState(null);
+  // An entry opened on one day closes when the day changes, so it can't
+  // linger off screen and keep the Add Entry card hidden.
+  useEffect(() => {
+    setEditingId(null);
+    setRevealedId(null);
+  }, [date]);
   // Reading entries from a screenshot is offered only when the server has it.
   const [screenshotImport, setScreenshotImport] = useState(false);
   const [importing, setImporting] = useState(false);

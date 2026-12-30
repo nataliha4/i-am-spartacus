@@ -1681,3 +1681,62 @@ test("an editor keeps the owner's typical symptoms and picks one when logging", 
   ).toEqual(["Fatigue"]);
   await editorContext.close();
 });
+
+test("an editor's Add Entry card comes back after opening an entry and changing the day", async ({
+  page,
+  context,
+}) => {
+  const ownerEmail = await createAccount();
+  const editorEmail = await createAccount();
+
+  await login(page, ownerEmail);
+  await page
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await page.getByText("+ Add someone to share with").click();
+  await page.getByLabel("Add by email").fill(editorEmail);
+  await page.getByLabel("Also let them add entries to your Timeline").check();
+  await page.getByRole("button", { name: "Share with this person" }).click();
+  await expect(
+    page.getByText("Can add entries", { exact: true }),
+  ).toBeVisible();
+
+  const editorContext = await context.browser()!.newContext({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.18.${createHash("sha256").update("day-switch").digest()[0]}.${createHash("sha256").update("day-switch").digest()[1]}`,
+    },
+  });
+  const editorPage = await editorContext.newPage();
+  await login(editorPage, editorEmail);
+  await editorPage
+    .getByRole("button", { name: "Family Sharing", exact: true })
+    .click();
+  await editorPage.getByText(ownerEmail, { exact: true }).click();
+
+  await openAddEntry(editorPage);
+  await editorPage.getByRole("button", { name: "💊 Pills" }).click();
+  await editorPage.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
+  await editorPage.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editorPage.getByText("Magnesium")).toBeVisible();
+
+  const addCard = editorPage.locator("#shared-add-entry-card");
+  await expect(addCard).toBeVisible();
+  // Opening the entry hides Add Entry while it's being edited...
+  await editorPage.getByText("Magnesium").click();
+  await expect(addCard).toHaveCount(0);
+  // ...and moving to another day closes it, so Add Entry is back.
+  const viewedDate = editorPage.getByLabel("Viewed date");
+  const today = await viewedDate.inputValue();
+  const yesterday = new Date(`${today}T12:00:00`);
+  yesterday.setDate(yesterday.getDate() - 1);
+  await viewedDate.fill(yesterday.toLocaleDateString("en-CA"));
+  await expect(addCard).toBeVisible();
+  await viewedDate.fill(today);
+  await expect(addCard).toBeVisible();
+  await expect(editorPage.getByText("Magnesium")).toBeVisible();
+  await expect(
+    editorPage.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+
+  await editorContext.close();
+});
