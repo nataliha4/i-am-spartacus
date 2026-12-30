@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { weightUnits } from "./units";
+import { MAX_PHOTO_NOTES } from "./limits";
 import { Temporal } from "@js-temporal/polyfill";
 
 export const kinds = [
@@ -76,6 +77,9 @@ export const settingsSchema = z
       )
       .refine((links) => Object.keys(links).length <= 20, "Too many symptoms")
       .optional(),
+    // Standing notes for reading one's own food photos ("a milky coffee with
+    // latte art is my oat milk cappuccino"), sent with every photo read.
+    photoNotes: z.string().max(MAX_PHOTO_NOTES).optional(),
     // Piped so the length check short-circuits: chaining .refine() after
     // .max() still runs the refinement, and resolving a multi-megabyte zone
     // name costs hundreds of milliseconds of blocking CPU. Longest real IANA

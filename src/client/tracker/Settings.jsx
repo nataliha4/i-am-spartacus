@@ -5,6 +5,8 @@ import {
   typicalSymptomsSummary,
 } from "./TypicalSymptoms";
 import { toKg, weightInputValue, formatWeight } from "../../shared/units";
+import { PhotoNotesEditor, photoNotesSummary } from "./PhotoNotes";
+import { usePhotoImport } from "./AddPhotoToMeal";
 
 /**
  * A Settings card folded to its title and a one-line summary; tapping it
@@ -153,6 +155,8 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     setSettingsSavedFlash(null);
     return true;
   };
+  // Photo reading notes only matter where the server can read photos.
+  const photoImport = usePhotoImport();
   return (
     <div style={styles.content}>
       <div id="target-weight-card" style={styles.card}>
@@ -499,6 +503,25 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           }
         />
       </FoldCard>
+      {photoImport && (
+        <FoldCard
+          id="photo-notes-card"
+          styles={styles}
+          title="📷 Photo reading notes"
+          summary={photoNotesSummary(savedSettings.photoNotes)}
+        >
+          <PhotoNotesEditor
+            notes={savedSettings.photoNotes || ""}
+            styles={styles}
+            onSave={(photoNotes) =>
+              persistSettings({
+                ...savedSettings,
+                photoNotes: photoNotes || undefined,
+              })
+            }
+          />
+        </FoldCard>
+      )}
 
       <FoldCard
         id="recurring-pills-card"

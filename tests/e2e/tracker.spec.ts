@@ -3408,3 +3408,55 @@ test("Medical Visits: booked and to-schedule visits on Plan, Home shows the next
     card.getByRole("button", { name: /Knee appointment/ }),
   ).toHaveCount(0);
 });
+
+test("photo reading notes in Settings go with every food photo, and a folded note goes with one", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const card = page.locator("#photo-notes-card");
+  await expect(card).toContainText("None yet");
+  await card.getByText("📷 Photo reading notes").click();
+  await card
+    .getByLabel("Photo reading notes")
+    .fill("A milky coffee with latte art is my oat milk cappuccino.");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("Saved");
+  await expect
+    .poll(async () => {
+      const snapshot = await (await page.request.get("/api/v1/state")).json();
+      return snapshot.rows.find(
+        (row: { kind: string }) => row.kind === "settings",
+      )?.data.photoNotes;
+    })
+    .toBe("A milky coffee with latte art is my oat milk cappuccino.");
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  await page.getByRole("button", { name: /Food/ }).click();
+  const form = page.locator("#add-entry-card");
+  // The one-off note starts folded.
+  await expect(form.getByLabel("Note for this photo")).toHaveCount(0);
+  await form
+    .getByRole("button", { name: "✏️ Add a note for this photo ▼" })
+    .click();
+  await form
+    .getByLabel("Note for this photo")
+    .fill("almond milk, not oat milk this time");
+  const sent = page.waitForRequest((request) =>
+    request.url().endsWith("/api/v1/screenshot"),
+  );
+  await form.getByLabel("Add from a photo").setInputFiles({
+    name: "coffee.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  expect((await sent).postDataJSON().note).toBe(
+    "almond milk, not oat milk this time",
+  );
+  await expect(form).toContainText("Added: Grilled salmon, rice, broccoli");
+  await expect(form).toContainText("Read with your photo notes");
+});

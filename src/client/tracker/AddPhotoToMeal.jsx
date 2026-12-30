@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PictureInput, sourceButton } from "./ScreenshotImport";
 import { api, ApiError } from "../api";
 import { localTime } from "../../shared/model";
+import { MAX_READER_NOTE } from "../../shared/limits";
 import {
   MAX_IMAGE_TEXT,
   MAX_SCREENSHOTS,
@@ -95,6 +96,10 @@ export default function AddPhotoToMeal({
   // The last photo's food: its names, and the meal fields before and after.
   const [added, setAdded] = useState(null);
   const [error, setError] = useState("");
+  // A one-off note for the next photo ("almond milk, not oat milk this
+  // time"), folded away until asked for.
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [note, setNote] = useState("");
   // The meal as it is now, so typing while a photo is read isn't lost.
   const latest = useRef(editData);
   latest.current = editData;
@@ -129,12 +134,13 @@ export default function AddPhotoToMeal({
             shrinkImage(file, { maxSide: 1200, quality: 0.7 }),
           ),
         );
-      const { readings } = await api(
+      const { readings, usedPhotoNotes } = await api(
         "/screenshot",
         {
           images: shots.map(({ image, mediaType }) => ({ image, mediaType })),
           today,
           viewedDate: today,
+          ...(note.trim() ? { note: note.trim() } : {}),
         },
         crypto.randomUUID(),
       );
@@ -153,6 +159,7 @@ export default function AddPhotoToMeal({
       setEditData(merged);
       setAdded({
         names: found.map((food) => food.note).join(", "),
+        usedPhotoNotes: Boolean(usedPhotoNotes),
         before: pick(meal),
         after: pick(merged),
         files,
@@ -207,6 +214,31 @@ export default function AddPhotoToMeal({
               🖼️ Gallery
             </label>
           </div>
+          <button
+            type="button"
+            aria-expanded={noteOpen}
+            onClick={() => setNoteOpen((open) => !open)}
+            style={{ ...linkStyle, fontSize: "13px" }}
+          >
+            {noteOpen
+              ? "✏️ Note for this photo ▲"
+              : `✏️ ${note.trim() ? "Note for this photo" : "Add a note for this photo"} ▼`}
+          </button>
+          {noteOpen && (
+            <input
+              type="text"
+              aria-label="Note for this photo"
+              value={note}
+              maxLength={MAX_READER_NOTE}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="e.g., almond milk, not oat milk this time"
+              style={{
+                ...styles.editInput,
+                width: "100%",
+                boxSizing: "border-box",
+              }}
+            />
+          )}
         </div>
       )}
       {added && (
@@ -226,7 +258,22 @@ export default function AddPhotoToMeal({
             gap: "0.5rem",
           }}
         >
-          <span>📷 Added: {added.names}</span>
+          <span>
+            📷 Added: {added.names}
+            {added.usedPhotoNotes && (
+              <span
+                style={{
+                  display: "block",
+                  fontSize: "12px",
+                  fontWeight: 600,
+                  color: "#4b2fb0",
+                  marginTop: "0.15rem",
+                }}
+              >
+                Read with your photo notes
+              </span>
+            )}
+          </span>
           {same(editData, added.after) && (
             <button
               type="button"

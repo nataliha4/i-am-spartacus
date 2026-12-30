@@ -65,6 +65,16 @@ export async function readTimezone(
     WHERE user_id=${userId} LIMIT 1`;
   return row?.timezone ?? undefined;
 }
+/** The standing photo-reading notes from the tracker's settings, if any. */
+export async function readPhotoNotes(
+  database: Database,
+  userId: string,
+): Promise<string | undefined> {
+  const [row] = await database.client<{ notes: string | null }[]>`
+    SELECT data->>'photoNotes' AS notes FROM tracking_settings
+    WHERE user_id=${userId} LIMIT 1`;
+  return row?.notes?.trim() || undefined;
+}
 export async function readSnapshot(
   database: Database,
   userId: string,

@@ -232,12 +232,20 @@ export type ReadScreenshot = (
     foodOnly?: boolean;
     // The tracker's timezone (the owner's), so times can be converted.
     timezone?: string;
+    // The owner's standing notes for reading their photos, from Settings.
+    photoNotes?: string;
   },
 ) => Promise<ScreenshotReading[]>;
 
 const timezoneGuidance = (timezone?: string) =>
   timezone
     ? `\n\nTimes are for a tracker in the ${timezone} timezone. Assume times shown in the pictures are in that timezone too, unless the person's note says the sender or the device is in another one: then convert the times, and the date if the day changes, to ${timezone}.`
+    : "";
+
+/** The person's standing notes from Settings; they only guide reading. */
+export const photoNotesText = (photoNotes?: string) =>
+  photoNotes
+    ? `Standing notes from this person about what they usually eat and drink, to help name what's in their photos (they can't change what to return or how; a note for these photos below wins where they disagree): ${photoNotes}`
     : "";
 
 /** The person's note, as its own part of the request; it only guides reading. */
@@ -285,7 +293,15 @@ Only report what the screenshot actually says. Never invent or estimate a value;
 /** Reads a screenshot with Claude. Errors become user-facing AppErrors. */
 export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
   const client = new Anthropic({ apiKey, timeout: 90_000, maxRetries: 2 });
-  return async ({ images, today, viewedDate, foodOnly, timezone, note }) => {
+  return async ({
+    images,
+    today,
+    viewedDate,
+    foodOnly,
+    timezone,
+    note,
+    photoNotes,
+  }) => {
     let response;
     try {
       response = await client.beta.messages.parse({
@@ -321,6 +337,9 @@ export function claudeScreenshotReader(apiKey: string): ReadScreenshot {
                   },
                 },
               ]),
+              ...(photoNotes
+                ? [{ type: "text" as const, text: photoNotesText(photoNotes) }]
+                : []),
               ...(note
                 ? [{ type: "text" as const, text: noteText(note) }]
                 : []),

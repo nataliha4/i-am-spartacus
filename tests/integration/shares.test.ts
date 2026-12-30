@@ -574,6 +574,56 @@ describe("reading a screenshot for a shared Timeline", () => {
       { note: undefined, timezone: ownerTimezone as string, foodOnly: true },
     ]);
   });
+  test("one's own photo reads get the standing photo notes from Settings, a shared read doesn't", async () => {
+    const seen: (string | undefined)[] = [];
+    const { app: recordingApp } = createApp(database, {
+      readScreenshot: async ({ photoNotes }) => {
+        seen.push(photoNotes);
+        return [];
+      },
+    });
+    // Set straight in the database: /state reads are budgeted per minute.
+    const saveNotes = async (photoNotes?: string) => {
+      await (photoNotes
+        ? database.client`
+            UPDATE tracking_settings
+            SET data = data || jsonb_build_object('photoNotes', ${photoNotes}::text)
+            WHERE user_id=${ownerId}`
+        : database.client`
+            UPDATE tracking_settings SET data = data - 'photoNotes'
+            WHERE user_id=${ownerId}`);
+    };
+    const own = () =>
+      request(
+        "/screenshot",
+        ownerCookie,
+        screenshot,
+        crypto.randomUUID(),
+        recordingApp,
+      );
+    const before = await own();
+    expect(await before.json()).toEqual({
+      readings: [],
+      usedPhotoNotes: false,
+    });
+    await saveNotes("Latte art means my oat milk cappuccino.");
+    const after = await own();
+    expect(await after.json()).toEqual({ readings: [], usedPhotoNotes: true });
+    const shared = await request(
+      `/shared/${ownerId}/screenshot`,
+      viewerCookie,
+      screenshot,
+      crypto.randomUUID(),
+      recordingApp,
+    );
+    expect(shared.status).toBe(200);
+    expect(seen).toEqual([
+      undefined,
+      "Latte art means my oat milk cappuccino.",
+      undefined,
+    ]);
+    await saveNotes();
+  });
   test("a malformed request is rejected before anything is read", async () => {
     expect(
       (await read(viewerCookie, { ...screenshot, mediaType: "image/tiff" }))

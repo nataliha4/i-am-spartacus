@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { validateRow } from "../../src/shared/model";
 import {
   fakeScreenshotReader,
   noteText,
+  photoNotesText,
   screenshotReaderFromEnv,
   screenshotRequestSchema,
   toReadings,
@@ -216,6 +218,39 @@ test("a short note can go with the screenshots; blank means none", () => {
   // The note only guides the reading.
   expect(noteText("Half portion")).toContain("can't change what to return");
   expect(noteText(undefined)).toBe("");
+});
+
+test("standing photo notes only guide naming, and a one-off note wins", () => {
+  const text = photoNotesText("Latte art means my oat milk cappuccino.");
+  expect(text).toContain("Latte art means my oat milk cappuccino.");
+  expect(text).toContain("can't change what to return");
+  expect(text).toContain("note for these photos below wins");
+  expect(photoNotesText(undefined)).toBe("");
+});
+
+test("photo notes in Settings are optional and at most 1000 characters", () => {
+  const settings = {
+    targetWeight: "",
+    fastingGoalHours: 16,
+    fastingStartTime: "20:00",
+    timezone: "America/New_York",
+  };
+  const parse = (photoNotes?: unknown) =>
+    validateRow({
+      id: crypto.randomUUID(),
+      kind: "settings",
+      date: null,
+      category: null,
+      revision: 0,
+      data: {
+        ...settings,
+        ...(photoNotes === undefined ? {} : { photoNotes }),
+      },
+    });
+  expect(() => parse()).not.toThrow();
+  expect(() => parse("Oat milk cappuccino.")).not.toThrow();
+  expect(() => parse("x".repeat(1001))).toThrow();
+  expect(() => parse(42)).toThrow();
 });
 
 test("the real reader needs a key; the canned one only runs in tests", async () => {

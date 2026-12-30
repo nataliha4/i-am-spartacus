@@ -46,6 +46,7 @@ import {
   readSnapshot,
   removeShare,
   readTimezone,
+  readPhotoNotes,
   savePhotos,
   listPhotos,
   deletePhoto,
@@ -387,12 +388,15 @@ export function createApp(
     }
     const release = screenshotReads.acquire(userId);
     try {
+      const photoNotes = await readPhotoNotes(database, userId);
       return c.json({
         readings: await readScreenshot({
           ...request,
           foodOnly: true,
           timezone: await readTimezone(database, userId),
+          photoNotes,
         }),
+        usedPhotoNotes: Boolean(photoNotes),
       });
     } finally {
       release();

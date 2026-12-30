@@ -35,9 +35,11 @@ export async function policyPage(path: string) {
           a screenshot" on a Timeline shared with you, the picture you choose is
           sent to Anthropic's Claude API to read the food or readings in it,
           together with any note you add for the reader and that Timeline's
-          timezone. The note is not stored. A smaller copy of a photo of your
-          own meal is kept with the food entry it became part of, so you can
-          look at it again, until you remove it or delete that entry or your
+          timezone. The note is not stored. For your own photos, the Photo
+          reading notes you keep in Settings are sent too; they are stored with
+          your settings and included in exports. A smaller copy of a photo of
+          your own meal is kept with the food entry it became part of, so you
+          can look at it again, until you remove it or delete that entry or your
           account; exports don't include these photos. Screenshots read for a
           Timeline shared with you are not stored; only the entries you review
           and add are saved.

@@ -708,3 +708,13 @@ see the ongoing conversation for what's actively being worked on.
     on "To schedule" for the same months once it's done. Saved as schedule
     rows with the "medical" category (no database change). Dad's account
     doesn't have it yet.
+
+89. **Photo reading notes.** Settings has a 📷 Photo reading notes card
+    (up to 1000 characters) with standing guidance for reading one's own
+    food photos, such as "A milky coffee with latte art is almost always my
+    oat milk cappuccino". The server reads them from the settings and sends
+    them with every own-account photo; they only guide naming. The photo
+    box in the Food form, and in an opened meal, has a folded "✏️ Add a
+    note for this photo" for a one-off note ("almond milk, not oat milk
+    this time"), which wins where the two disagree. Results read with the
+    notes say so. Dad's screenshot reading is unchanged.

@@ -12,3 +12,6 @@ export const MAX_READER_NOTE = 200;
 export const MAX_PHOTO_TEXT = 700_000;
 export const MAX_PHOTOS_PER_ENTRY = 10;
 export const MAX_PHOTOS_PER_USER = 3000;
+
+/** Standing notes for the photo reader, kept in Settings. */
+export const MAX_PHOTO_NOTES = 1000;
