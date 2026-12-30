@@ -2841,9 +2841,14 @@ test("a journal entry and a meal can span a time range, and until must be after 
     page.getByText("The until time has to be after the start time."),
   ).toBeVisible();
   await page.getByLabel("Until (optional)").fill("17:00");
+  await expect(page.getByLabel("Until (optional)")).toHaveValue("17:00");
   await page
     .getByRole("button", { name: "Log Journal Entry", exact: true })
     .click();
+  // Saved before moving on, so a refused save fails here, not later.
+  await expect(
+    page.locator("#day-timeline-card").getByText("✓ Journal entry logged"),
+  ).toBeVisible();
 
   // A meal that took a while.
   await openAddEntry(page);
