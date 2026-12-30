@@ -247,6 +247,40 @@ export const scheduleSchema = z
     (v) => v.frequency !== "weekly" || v.dayOfWeek !== undefined,
     "Weekly schedules require a weekday",
   );
+/** A month, "2027-01", for when a visit is due but not booked yet. */
+export const monthSchema = z
+  .string()
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Month must look like 2027-01");
+/**
+ * A planned medical visit: booked (a date, maybe a time) or still to be
+ * scheduled (due between two months). Kept as a schedule row with the
+ * "medical" category; "yearly" brings it back a year after it's done.
+ */
+export const visitSchema = z
+  .object({
+    name: text.min(1).max(200),
+    date: dateSchema.optional(),
+    time: timeSchema.optional(),
+    dueFrom: monthSchema.optional(),
+    dueTo: monthSchema.optional(),
+    yearly: z.boolean().optional(),
+    notes: text.max(2000).optional(),
+  })
+  .strict()
+  .refine(
+    (v) => v.date !== undefined || v.dueFrom !== undefined,
+    "A visit needs a date or the month it's due",
+  )
+  .refine(
+    (v) => v.time === undefined || v.date !== undefined,
+    "A visit's time needs a date",
+  )
+  .refine(
+    (v) =>
+      v.dueTo === undefined ||
+      (v.dueFrom !== undefined && v.dueTo >= v.dueFrom),
+    "The due window must end after it starts",
+  );
 export const fastSchema = z
   .object({
     startTimestampMs: z.number().int().nonnegative(),
@@ -323,9 +357,12 @@ export function validateRow(input: Row): Row {
       break;
     }
     case "schedule":
-      z.enum(["supplements", "gym", "food"]).parse(row.category);
+      z.enum(["supplements", "gym", "food", "medical"]).parse(row.category);
       z.null().parse(row.date);
-      data = scheduleSchema.parse(row.data);
+      data =
+        row.category === "medical"
+          ? visitSchema.parse(row.data)
+          : scheduleSchema.parse(row.data);
       break;
     case "checklist":
       dateSchema.parse(row.date);

@@ -3,6 +3,7 @@ import { localDate, scheduledOn } from "../../shared/model";
 import { actualCompletionTime, planForDay } from "../../shared/checklist";
 import MoveTime, { movedNote } from "./MoveTime";
 import PlanCompletion from "./PlanCompletion";
+import MedicalVisits from "./MedicalVisits";
 export default function Plan({ model }) {
   // "Skip all remaining": asked first, then undoable.
   const [confirmSkipAll, setConfirmSkipAll] = useState(false);
@@ -133,6 +134,7 @@ export default function Plan({ model }) {
   return (
     <div style={styles.content}>
       <PlanCompletion model={model} />
+      <MedicalVisits model={model} />
       {(() => {
         const planItems = planForDay(
           { entries, recurringSupps, recurringGym, recurringMeals },

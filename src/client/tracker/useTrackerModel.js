@@ -42,6 +42,7 @@ export default () => {
       recurringSupps,
       recurringGym,
       recurringMeals = {},
+      medicalVisits = {},
       appSettings,
       activeFast,
     },
@@ -49,6 +50,8 @@ export default () => {
     setRecurringSupps,
     setRecurringGym,
     setRecurringMeals,
+    setMedicalVisits,
+    setTrackerState,
     setAppSettings,
     setActiveFast,
     startFastRemote,
@@ -58,6 +61,8 @@ export default () => {
   } = useTracker();
   const [activeFastDraft, setActiveFastDraft] = useState(null);
   const [nowTick, setNowTick] = useState(0);
+  // A medical visit tapped on Home opens on the Plan screen.
+  const [openVisitId, setOpenVisitId] = useState(null);
   const [currentDate, updateCurrentDate] = useState(() =>
     localDate(Date.now(), appSettings.timezone),
   );
@@ -1666,6 +1671,8 @@ export default () => {
     setRecurringSupps,
     setRecurringGym,
     setRecurringMeals,
+    setMedicalVisits,
+    setTrackerState,
     setAppSettings,
     setActiveFast,
     startFastRemote,
@@ -1675,6 +1682,9 @@ export default () => {
     recurringSupps,
     recurringGym,
     recurringMeals,
+    medicalVisits,
+    openVisitId,
+    setOpenVisitId,
     appSettings,
     activeFast,
     nowTick,

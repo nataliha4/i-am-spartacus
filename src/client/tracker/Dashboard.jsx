@@ -6,6 +6,8 @@ import Timeline from "./Timeline";
 import MealMarks, { LastEatingWindow } from "./MealMarks";
 import { mealMarks } from "./mealMarkPositions";
 import WeightCard, { isWeightDone } from "./WeightCard";
+import { UpcomingVisitRows } from "./MedicalVisits";
+import { upcomingVisits } from "./visitDates";
 export default function Dashboard({ model }) {
   const {
     styles,
@@ -33,6 +35,8 @@ export default function Dashboard({ model }) {
     isSuppScheduledToday,
     recurringGym,
     recurringMeals,
+    medicalVisits,
+    setOpenVisitId,
     entries,
     moveRecurring,
     isRecurringDone,
@@ -861,11 +865,41 @@ export default function Dashboard({ model }) {
           ({ item, done, failed }) =>
             !done && !failed && !item.movedAway && item.time,
         );
-        // Nothing planned at all: no card. Everything handled: one line,
-        // still with the way to the Plan screen.
-        if (dayPlan.length === 0) return null;
-        const viewingToday =
-          currentDate === localDate(Date.now(), appSettings.timezone);
+        const todayKey = localDate(Date.now(), appSettings.timezone);
+        const viewingToday = currentDate === todayKey;
+        // Booked medical visits in the next 7 days (and past ones still
+        // open) show here too; tapping one opens it on the Plan screen.
+        const soonVisits = viewingToday
+          ? upcomingVisits(medicalVisits, todayKey)
+          : [];
+        const visitRows = soonVisits.length > 0 && (
+          <UpcomingVisitRows
+            visits={soonVisits}
+            today={todayKey}
+            formatTime12h={formatTime12h}
+            onOpen={(id) => {
+              setOpenVisitId(id);
+              setActiveTab("plan");
+              window.scrollTo(0, 0);
+            }}
+          />
+        );
+        const divider = (
+          <div
+            style={{ borderTop: "1px solid #e0e0e0", margin: "0.85rem 0" }}
+          />
+        );
+        // Nothing planned at all: no card (unless a visit is coming up).
+        // Everything handled: one line, still with the way to the Plan.
+        if (dayPlan.length === 0)
+          return visitRows ? (
+            <div
+              id="upcoming-card"
+              style={{ ...styles.card, padding: "1rem 1.5rem 0.4rem" }}
+            >
+              {visitRows}
+            </div>
+          ) : null;
         const openPlan = () => {
           setActiveTab("plan");
           window.scrollTo(0, 0);
@@ -898,6 +932,12 @@ export default function Dashboard({ model }) {
                 {" · "}
               </span>
               {planLink("See plan ›")}
+              {visitRows && (
+                <>
+                  {divider}
+                  {visitRows}
+                </>
+              )}
             </div>
           );
 
@@ -918,48 +958,56 @@ export default function Dashboard({ model }) {
           return (
             <div
               id="upcoming-card"
-              role="button"
-              tabIndex={0}
-              aria-expanded={false}
-              onClick={() => setUpcomingOpen(true)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setUpcomingOpen(true);
-              }}
-              style={{
-                ...styles.card,
-                padding: "1rem 1.5rem",
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                cursor: "pointer",
-              }}
+              style={{ ...styles.card, padding: "1rem 1.5rem" }}
             >
-              <span
+              <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={false}
+                onClick={() => setUpcomingOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") setUpcomingOpen(true);
+                }}
                 style={{
-                  flex: 1,
-                  minWidth: 0,
                   display: "flex",
-                  fontSize: "15px",
-                  color: "#555",
-                  whiteSpace: "nowrap",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  cursor: "pointer",
                 }}
               >
-                <span>🔔 Next at {formatTime12h(nearestTime)} ·&nbsp;</span>
-                {/* Only the name shortens, so "+N more" always shows. */}
                 <span
                   style={{
+                    flex: 1,
                     minWidth: 0,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
+                    display: "flex",
+                    fontSize: "15px",
+                    color: "#555",
+                    whiteSpace: "nowrap",
                   }}
                 >
-                  {upcomingItems[0].item.name}
+                  <span>🔔 Next at {formatTime12h(nearestTime)} ·&nbsp;</span>
+                  {/* Only the name shortens, so "+N more" always shows. */}
+                  <span
+                    style={{
+                      minWidth: 0,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {upcomingItems[0].item.name}
+                  </span>
+                  {upcomingItems.length > 1 && (
+                    <span>&nbsp;+{upcomingItems.length - 1} more</span>
+                  )}
                 </span>
-                {upcomingItems.length > 1 && (
-                  <span>&nbsp;+{upcomingItems.length - 1} more</span>
-                )}
-              </span>
-              <span style={{ fontSize: "14px", color: "#666" }}>▼</span>
+                <span style={{ fontSize: "14px", color: "#666" }}>▼</span>
+              </div>
+              {visitRows && (
+                <>
+                  {divider}
+                  {visitRows}
+                </>
+              )}
             </div>
           );
         return (
@@ -1228,6 +1276,7 @@ export default function Dashboard({ model }) {
                 </div>
               );
             })}
+            {visitRows}
             <div style={{ marginTop: "0.75rem" }}>
               {planLink(viewingToday ? "See plan for today ›" : "See plan ›")}
             </div>

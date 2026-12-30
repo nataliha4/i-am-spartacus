@@ -36,6 +36,13 @@ type Context = {
   setRecurringMeals: (
     update: Update<LegacyState["recurringMeals"]>,
   ) => Promise<boolean>;
+  setMedicalVisits: (
+    update: Update<LegacyState["medicalVisits"]>,
+  ) => Promise<boolean>;
+  /** Changes several parts of the tracker in one save. */
+  setTrackerState: (
+    change: (previous: LegacyState) => Partial<LegacyState>,
+  ) => Promise<boolean>;
   setAppSettings: (
     update: Update<LegacyState["appSettings"]>,
   ) => Promise<boolean>;
@@ -189,32 +196,35 @@ export function TrackerProvider({
   };
   const update =
     <K extends keyof LegacyState>(key: K) =>
-    async (value: Update<LegacyState[K]>) => {
-      try {
-        const current = stateRef.current;
-        const next = {
-          ...current,
-          [key]:
-            typeof value === "function"
-              ? (value as (v: LegacyState[K]) => LegacyState[K])(
-                  structuredClone(current[key]),
-                )
-              : value,
-        };
-        const operations = diffState(current, next, rowsRef.current);
-        if (!operations.length) return true;
-        return await save("/commit", { operations });
-      } catch (error) {
-        setFailure(
-          new ApiError(
-            400,
-            "INVALID",
-            error instanceof Error ? error.message : "Invalid input",
-          ),
-        );
-        return false;
-      }
-    };
+    (value: Update<LegacyState[K]>) =>
+      commitChange((current) => ({
+        [key]:
+          typeof value === "function"
+            ? (value as (v: LegacyState[K]) => LegacyState[K])(
+                structuredClone(current[key]),
+              )
+            : value,
+      }));
+  const commitChange = async (
+    change: (previous: LegacyState) => Partial<LegacyState>,
+  ) => {
+    try {
+      const current = stateRef.current;
+      const next = { ...current, ...change(structuredClone(current)) };
+      const operations = diffState(current, next, rowsRef.current);
+      if (!operations.length) return true;
+      return await save("/commit", { operations });
+    } catch (error) {
+      setFailure(
+        new ApiError(
+          400,
+          "INVALID",
+          error instanceof Error ? error.message : "Invalid input",
+        ),
+      );
+      return false;
+    }
+  };
   const refresh = async () => {
     setFailure(null);
     return query.refetch();
@@ -292,6 +302,8 @@ export function TrackerProvider({
     setRecurringSupps: update("recurringSupps"),
     setRecurringGym: update("recurringGym"),
     setRecurringMeals: update("recurringMeals"),
+    setMedicalVisits: update("medicalVisits"),
+    setTrackerState: commitChange,
     setAppSettings: update("appSettings"),
     setActiveFast: update("activeFast"),
     save,

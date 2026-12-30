@@ -696,3 +696,15 @@ see the ongoing conversation for what's actively being worked on.
     line ("🔔 Next at 2:00 PM · Pau D'arko 7 & Ginger 7 +1 more ▼"); a
     tap opens it, ▲ folds it again. Within the hour, or overdue, it's open
     as before. Other days and Dad's Upcoming are unchanged.
+
+88. **Medical Visits.** A ⛑️ Medical Visits card on the Plan screen lists
+    booked visits (date, optional time, notes; soonest first, purple within
+    a week, amber once past and still open) and visits "To schedule" (due
+    between two months; red once the window has passed). "Set date" books
+    one. Booked visits in the next 7 days show in Home's Upcoming card;
+    tapping one opens it on Plan. On the day: ✓ Done (logs a ⛑️ Visit on
+    the Timeline with "How did it go?" notes), 📅 New date, or Cancel
+    visit, each with Undo. "🔁 Repeats yearly" puts next year's visit back
+    on "To schedule" for the same months once it's done. Saved as schedule
+    rows with the "medical" category (no database change). Dad's account
+    doesn't have it yet.

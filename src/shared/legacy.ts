@@ -20,6 +20,8 @@ export type LegacyState = {
   recurringGym: Record<string, LegacyEntry>;
   // Scheduled meals: food entries planned at a set time, like pills.
   recurringMeals: Record<string, LegacyEntry>;
+  // Planned medical visits, booked or still to be scheduled.
+  medicalVisits: Record<string, LegacyEntry>;
   appSettings: Record<string, unknown>;
   activeFast: (Record<string, unknown> & { id: string }) | null;
 };
@@ -29,6 +31,7 @@ export function project(rows: Row[], timezone = "UTC"): LegacyState {
     recurringSupps: {},
     recurringGym: {},
     recurringMeals: {},
+    medicalVisits: {},
     appSettings: { ...defaults, timezone },
     activeFast: null,
   };
@@ -36,11 +39,13 @@ export function project(rows: Row[], timezone = "UTC"): LegacyState {
     if (row.kind === "settings")
       state.appSettings = { ...row.data, _revision: row.revision };
     if (row.kind === "schedule")
-      (row.category === "gym"
-        ? state.recurringGym
-        : row.category === "food"
-          ? state.recurringMeals
-          : state.recurringSupps)[row.id] = {
+      (row.category === "medical"
+        ? state.medicalVisits
+        : row.category === "gym"
+          ? state.recurringGym
+          : row.category === "food"
+            ? state.recurringMeals
+            : state.recurringSupps)[row.id] = {
         ...row.data,
         id: row.id,
         _revision: row.revision,
@@ -191,6 +196,7 @@ export function diffState(
     ["supplements", after.recurringSupps],
     ["gym", after.recurringGym],
     ["food", after.recurringMeals ?? {}],
+    ["medical", after.medicalVisits ?? {}],
   ] as const) {
     for (const entry of Object.values(schedules)) {
       const { id, _revision, ...data } = entry;

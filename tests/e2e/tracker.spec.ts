@@ -3276,3 +3276,135 @@ test("Upcoming folds to one line while the next item is more than an hour away, 
   await expect(upcoming.getByText("See plan for today ›")).toBeVisible();
   await expect(upcoming.getByText("▲", { exact: true })).toHaveCount(0);
 });
+
+test("Medical Visits: booked and to-schedule visits on Plan, Home shows the next week, Done logs a Visit and a yearly one comes back", async ({
+  page,
+}) => {
+  const now = new Date();
+  now.setHours(8, 0, 0, 0);
+  await page.clock.setFixedTime(now);
+  const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const ym = (d: Date) => ymd(d).slice(0, 7);
+  const monthName = (d: Date) =>
+    d.toLocaleDateString("en-US", { month: "short" });
+  const today = ymd(now);
+  const tomorrow = ymd(new Date(now.getTime() + 86_400_000));
+  const from = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const to = new Date(now.getFullYear(), now.getMonth() + 2, 1);
+  const nextFrom = new Date(from.getFullYear() + 1, from.getMonth(), 1);
+  const nextTo = new Date(to.getFullYear() + 1, to.getMonth(), 1);
+  const nextWindow =
+    nextFrom.getFullYear() === nextTo.getFullYear()
+      ? `${monthName(nextFrom)} – ${monthName(nextTo)} ${nextTo.getFullYear()}`
+      : `${monthName(nextFrom)} ${nextFrom.getFullYear()} – ${monthName(nextTo)} ${nextTo.getFullYear()}`;
+
+  await login(page, await createAccount());
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const card = page.locator("#medical-visits-card");
+  await expect(card).toContainText("No visits planned yet");
+
+  // A booked visit for tomorrow.
+  await card.getByRole("button", { name: "+ Add visit" }).click();
+  await card.getByLabel("What").fill("Knee appointment");
+  await card.getByLabel("Date").fill(tomorrow);
+  await card.getByLabel("Time (optional)").fill("10:30");
+  await card.getByLabel("Notes (optional)").fill("Dr. Patel");
+  await card.getByRole("button", { name: "Add visit", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: /Knee appointment/ }),
+  ).toContainText("Tomorrow · 10:30 AM · Dr. Patel");
+
+  // A yearly one that isn't booked yet, due over the next two months.
+  await card.getByRole("button", { name: "+ Add visit" }).click();
+  await card.getByLabel("What").fill("Annual primary care");
+  await card.getByRole("button", { name: "🗓️ Not booked yet" }).click();
+  await card.getByLabel("Due from").fill(ym(from));
+  await card.getByLabel("Until (optional)").fill(ym(to));
+  await card.getByLabel("🔁 Repeats yearly").check();
+  await card.getByRole("button", { name: "Add visit", exact: true }).click();
+  const annualRow = card.getByRole("button", { name: /Annual primary care/ });
+  await expect(card.getByText("To schedule", { exact: true })).toBeVisible();
+  await expect(annualRow).toContainText("🔁 yearly");
+  await expect(annualRow).toContainText("Set date");
+
+  // Home: tomorrow's visit is in Upcoming; tapping it opens it on Plan.
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const upcoming = page.locator("#upcoming-card");
+  await expect(upcoming).toContainText("Knee appointment");
+  await expect(upcoming).toContainText("⛑️ Tomorrow · 10:30 AM");
+  await expect(upcoming).not.toContainText("Annual primary care");
+  await upcoming.getByRole("button", { name: /Knee appointment/ }).click();
+  await expect(card.getByRole("button", { name: "📅 New date" })).toBeVisible();
+  // Not yet: Done only shows on the day.
+  await expect(card.getByRole("button", { name: "✓ Done" })).toHaveCount(0);
+
+  // Booking the annual visit for today moves it to Scheduled.
+  await annualRow.click();
+  await expect(card.getByLabel("Date")).toBeVisible();
+  await card.getByLabel("Date").fill(today);
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  const booked = card.getByRole("button", { name: /Annual primary care/ });
+  await expect(booked).toContainText("Today");
+  await expect(booked).not.toContainText("Set date");
+
+  // Done: a Visit on today's Timeline, and next year's back on To schedule.
+  await booked.click();
+  await card.getByLabel("How did it go? (optional)").fill("All good");
+  await card.getByRole("button", { name: "✓ Done" }).click();
+  await expect(card.getByRole("status")).toContainText(
+    `✓ Annual primary care logged on your Timeline. 🔁 Next one added to To schedule: ${nextWindow}.`,
+  );
+  await expect(
+    card.getByRole("button", { name: /Annual primary care/ }),
+  ).toContainText("Set date");
+  let state = await (await page.request.get("/api/v1/state")).json();
+  type Row = {
+    kind: string;
+    category: string | null;
+    date: string | null;
+    data: Record<string, unknown>;
+  };
+  const visitEntry = (rows: Row[]) =>
+    rows.find(
+      (row) =>
+        row.kind === "entry" &&
+        row.category === "medical" &&
+        row.data.event === "Annual primary care",
+    );
+  expect(visitEntry(state.rows)).toMatchObject({
+    date: today,
+    data: { event: "Annual primary care", notes: "All good" },
+  });
+  expect(
+    state.rows.find(
+      (row: Row) =>
+        row.kind === "schedule" && row.data.name === "Annual primary care",
+    ).data,
+  ).toEqual({
+    name: "Annual primary care",
+    yearly: true,
+    dueFrom: ym(nextFrom),
+    dueTo: ym(nextTo),
+  });
+
+  // Undo puts it back, booked for today, and takes the Visit off.
+  await card.getByRole("button", { name: "Undo" }).click();
+  await expect(
+    card.getByRole("button", { name: /Annual primary care/ }),
+  ).toContainText("Today");
+  state = await (await page.request.get("/api/v1/state")).json();
+  expect(visitEntry(state.rows)).toBeUndefined();
+
+  // Cancelling a visit takes it off the list.
+  await card.getByRole("button", { name: /Knee appointment/ }).click();
+  await card.getByRole("button", { name: "Cancel visit" }).click();
+  await expect(card.getByRole("status")).toContainText(
+    "Knee appointment cancelled",
+  );
+  await expect(
+    card.getByRole("button", { name: /Knee appointment/ }),
+  ).toHaveCount(0);
+});

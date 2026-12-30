@@ -1,5 +1,9 @@
 [
   {
+    "id": 36,
+    "text": "⛑️ Medical Visits on the Plan screen: booked appointments and the ones still to schedule; the next 7 days show in Upcoming, and yearly visits come back on their own"
+  },
+  {
     "id": 35,
     "text": "🔔 Upcoming stays folded to one line until your next item is within the hour; tap it to see everything"
   },
