@@ -15,6 +15,8 @@ import {
 } from "./screenshotReview";
 
 const tileStyle = {
+  position: "relative",
+  overflow: "hidden",
   display: "flex",
   alignItems: "center",
   gap: "0.85rem",
@@ -33,6 +35,7 @@ const tileStyle = {
 
 const addTile = {
   position: "relative",
+  overflow: "hidden",
   width: 72,
   height: 96,
   borderRadius: 8,
@@ -48,8 +51,13 @@ const addTile = {
   cursor: "pointer",
 };
 
+// Pinned inside its button (which clips it): Safari otherwise lays a file
+// input out at full size after the label's text, where it can cover and
+// steal taps from whatever sits next to a small button.
 const hiddenInput = {
   position: "absolute",
+  top: 0,
+  left: 0,
   width: 1,
   height: 1,
   opacity: 0,
@@ -80,6 +88,7 @@ export function PictureInput({ label, camera = false, onFiles }) {
 
 export const sourceButton = {
   position: "relative",
+  overflow: "hidden",
   flex: "1 1 0",
   display: "flex",
   alignItems: "center",
