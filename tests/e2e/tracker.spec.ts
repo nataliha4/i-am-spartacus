@@ -1593,17 +1593,21 @@ test("Today's Plan Completion sits at the top of the Plan screen, not on the Das
   await expect(card).not.toContainText("Today's");
 });
 
-test("while eating, each meal shows as an apple on the eating bar", async ({
+test("while eating, each meal shows as an apple on the eating bar, with the time since the last one", async ({
   page,
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
   await stopFastNow(page);
   await expect(page.getByTestId("meal-marks")).toHaveCount(0);
+  // The middle of the times row says how long since the last meal.
+  const since = page.getByTestId("eating-since-last-meal");
+  await expect(since).toHaveText("No meal yet");
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page.getByPlaceholder("What did you eat?").fill("Matcha latte");
   await page.getByRole("button", { name: "Log Food", exact: true }).click();
+  await expect(since).toHaveText(/^(\d+h )?\d+m ago$/);
   const marks = page.getByTestId("meal-marks");
   const apple = marks.getByRole("button", { name: /^Meal: Matcha latte · / });
   await expect(apple).toBeVisible();

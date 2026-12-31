@@ -826,3 +826,11 @@ see the ongoing conversation for what's actively being worked on.
     editor may change only another person's Home cards and typical
     symptoms among their settings (enforced on the server). Next: Stats,
     Plan, their health settings, then removing the old shared view.
+
+100.  **Time since the last meal on the eating card.** While eating, the
+      middle of the Fasting card's times row (between when the fast ended
+      and when the next one is due) shows a small green chip: "2h 19m ago",
+      or "No meal yet" with nothing logged. It's the same count as the Day
+      Timeline's "since last meal": from the latest Food entry's end (its
+      until, when it has one), including last night's dinner, updated as
+      the clock ticks. Shows on the Home of someone who shares too.

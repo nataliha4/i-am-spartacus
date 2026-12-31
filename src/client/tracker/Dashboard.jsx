@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Timeline from "./Timeline";
 import MealMarks, { LastEatingWindow } from "./MealMarks";
 import { mealMarks } from "./mealMarkPositions";
+import { hoursMinutes, lastMealEnd } from "./lastMeal";
 import WeightCard, { isWeightDone } from "./WeightCard";
 import { UpcomingVisitRows } from "./MedicalVisits";
 import { upcomingVisits } from "./visitDates";
@@ -766,18 +767,44 @@ export default function Dashboard({ model }) {
                       const summary = next.isOverdue
                         ? `${next.hoursPart}h ${next.minutesPart}m overdue`
                         : `${progress.elapsedHoursPart}h ${progress.elapsedMinutesPart}m in · ${next.hoursPart}h ${next.minutesPart}m to go`;
+                      // How long since the last meal ended (the same count as
+                      // the Day Timeline's), kept fresh by the model's clock.
+                      const nowMs = Date.now();
+                      const lastMeal = lastMealEnd(entries, {
+                        timezone: appSettings.timezone,
+                        nowMs,
+                      });
                       return (
                         <div>
                           <div
                             style={{
                               display: "flex",
                               justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: "0.5rem",
                               fontSize: "11px",
                               color: "#999",
                               marginBottom: "4px",
                             }}
                           >
                             <span>{formatTime12h(progress.startTime)}</span>
+                            <span
+                              data-testid="eating-since-last-meal"
+                              title="Since your last meal"
+                              style={{
+                                background: "#e9f7ef",
+                                color: "#1e7e4f",
+                                borderRadius: "999px",
+                                padding: "2px 9px",
+                                fontSize: "12px",
+                                fontWeight: 700,
+                                whiteSpace: "nowrap",
+                              }}
+                            >
+                              {lastMeal === null
+                                ? "No meal yet"
+                                : `${hoursMinutes(nowMs - lastMeal)} ago`}
+                            </span>
                             <span>{formatTime12h(progress.endTime)} →</span>
                           </div>
                           <MealMarks
