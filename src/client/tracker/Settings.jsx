@@ -168,6 +168,19 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   const [pillPhotoCounts, refreshPillPhotoCounts] = usePillPhotoCounts();
   return (
     <div style={styles.content}>
+      <FoldCard
+        id="home-cards-card"
+        styles={styles}
+        title="🏠 Home cards"
+        summary={homeCardsSummary(savedSettings)}
+      >
+        <HomeCardsEditor
+          settings={savedSettings}
+          onSave={persistSettings}
+          color={model.accent}
+          whose="your"
+        />
+      </FoldCard>
       <div id="target-weight-card" style={styles.card}>
         <div
           style={{ ...styles.cardTitle, cursor: "pointer" }}
@@ -510,19 +523,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             Do not track Sleep
           </label>
         </div>
-      </FoldCard>
-      <FoldCard
-        id="home-cards-card"
-        styles={styles}
-        title="🏠 Home cards"
-        summary={homeCardsSummary(savedSettings)}
-      >
-        <HomeCardsEditor
-          settings={savedSettings}
-          onSave={persistSettings}
-          color={model.accent}
-          whose="your"
-        />
       </FoldCard>
       <FoldCard
         id="typical-symptoms-card"
