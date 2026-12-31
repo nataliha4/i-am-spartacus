@@ -4078,12 +4078,18 @@ test("Home cards: pick and order them, revert, and quick-add Blood Pressure and 
     await top("#vitals-home-card"),
   );
 
-  // Settings › Home cards: move Blood Pressure to the top, hide Sleep.
+  // Settings › Home cards: two lists, "Shown on Home" and "Not shown".
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const cards = page.locator("#home-cards-card");
   await expect(cards).toContainText("All cards, in the usual order");
   await cards.getByText("🏠 Home cards", { exact: true }).click();
-  const bpRow = page.getByTestId("home-card-vitals");
+  const row = (id: string) => cards.getByTestId(`home-card-${id}`);
+  const bpRow = row("vitals");
+  await expect(bpRow).toHaveAttribute("data-section", "shown");
+  await expect(
+    cards.getByText("Drag a card here to hide it from Home"),
+  ).toBeVisible();
+  // ▲ moves Blood Pressure to the top of Shown, one step at a time.
   await expect(bpRow).toHaveAttribute("data-home-card-index", "4");
   for (const index of ["3", "2", "1", "0"]) {
     await cards.getByRole("button", { name: "Move Blood Pressure up" }).click();
@@ -4092,8 +4098,23 @@ test("Home cards: pick and order them, revert, and quick-add Blood Pressure and 
   await expect(
     cards.getByRole("button", { name: "Move Blood Pressure up" }),
   ).toBeDisabled();
-  await cards.getByLabel("😴 Sleep").uncheck();
-  await expect(cards.getByLabel("😴 Sleep")).not.toBeChecked();
+  // ▼ on the last shown card crosses the divider and hides it.
+  await cards.getByRole("button", { name: "Hide Sleep from Home" }).click();
+  await expect(row("sleep")).toHaveAttribute("data-section", "hidden");
+  await expect(row("sleep").getByRole("checkbox")).toBeChecked();
+  // Dragging ⠿ onto "Not shown" hides a card too.
+  const grip = row("weight").getByText("⠿", { exact: true });
+  const target = cards.getByText("Not shown", { exact: true });
+  const from = (await grip.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 20, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(row("weight")).toHaveAttribute("data-section", "hidden");
+  // Back with ▲ on the first hidden card.
+  await cards.getByRole("button", { name: "Show Weight on Home" }).click();
+  await expect(row("weight")).toHaveAttribute("data-section", "shown");
 
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#sleep-home-card")).toHaveCount(0);
@@ -4109,29 +4130,45 @@ test("Home cards: pick and order them, revert, and quick-add Blood Pressure and 
     await top("#fasting-card"),
   );
 
-  // "Do not track" still hides a category's card, whatever is ticked.
+  // Track is the category's Do not track, turned around. Untracking takes
+  // the card off Home, and the setting shows in Tracked Categories too.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await cards.getByRole("checkbox", { name: "Track Blood Pressure" }).uncheck();
+  await expect(bpRow).toHaveAttribute("data-section", "hidden");
+  await expect(bpRow).toContainText("not tracked");
   await openSettingsCards(page);
   const hideVitals = page.getByLabel("Do not track Blood Pressure");
-  await hideVitals.click();
   await expect(hideVitals).toBeChecked();
-  await cards.getByText("🏠 Home cards", { exact: true }).click();
-  await expect(bpRow).toContainText("not tracked");
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#vitals-home-card")).toHaveCount(0);
 
-  // Revert to default brings back every card, in the usual order.
+  // Tracking it again (here, from Tracked Categories) brings it back at the
+  // bottom of Shown.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  await hideVitals.click();
-  await expect(hideVitals).not.toBeChecked();
+  await page.getByLabel("Do not track Blood Pressure").click();
+  await expect(
+    page.getByLabel("Do not track Blood Pressure"),
+  ).not.toBeChecked();
   await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(bpRow).toHaveAttribute("data-section", "shown");
+  await expect(
+    cards.getByRole("checkbox", { name: "Track Blood Pressure" }),
+  ).toBeChecked();
+  await expect(
+    cards.getByRole("list", { name: "Shown on Home" }),
+  ).toContainText(/Day Timeline.*Blood Pressure/);
+  // Upcoming and Day Timeline aren't something to track: no box.
+  await expect(row("upcoming").getByRole("checkbox")).toHaveCount(0);
+
+  // Revert to default brings back every card, in the usual order.
   await cards.getByRole("button", { name: "↺ Revert to default" }).click();
-  await expect(cards.getByLabel("😴 Sleep")).toBeChecked();
+  await expect(row("sleep")).toHaveAttribute("data-section", "shown");
+  await expect(bpRow).toHaveAttribute("data-home-card-index", "4");
   await expect(
     cards.getByRole("button", { name: "↺ Revert to default" }),
   ).toHaveCount(0);
-  await expect(bpRow).toHaveAttribute("data-home-card-index", "4");
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#sleep-home-card")).toBeVisible();
   expect(await top("#fasting-card")).toBeLessThan(

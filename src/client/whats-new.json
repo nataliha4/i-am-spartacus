@@ -1,5 +1,9 @@
 [
   {
+    "id": 51,
+    "text": "🏠 Home cards in Settings now has two lists, \"Shown on Home\" and \"Not shown\": drag cards between them (or use the purple ▲▼ at the divider). The checkbox is now Track, the same as Do not track: untrack a card and it leaves Home, track it again and it comes back"
+  },
+  {
     "id": 50,
     "text": "⏱️ While you're eating, the middle of the Fasting card's time row now shows how long it's been since your last meal, like \"2h 19m ago\""
   },

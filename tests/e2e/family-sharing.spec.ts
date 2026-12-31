@@ -380,6 +380,28 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
     editorPage.getByText("No recurring pills set up yet."),
   ).toBeVisible();
 
+  // Their Settings: an editor arranges their Home cards, but what's
+  // tracked stays theirs to change.
+  await editorPage
+    .getByRole("button", { name: "Settings", exact: true })
+    .click();
+  const theirCards = editorPage.locator("#home-cards-card");
+  await theirCards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(
+    theirCards.getByRole("checkbox", { name: "Track Sleep" }),
+  ).toBeDisabled();
+  await theirCards
+    .getByRole("button", { name: "Hide Sleep from Home" })
+    .click();
+  await expect(theirCards.getByTestId("home-card-sleep")).toHaveAttribute(
+    "data-section",
+    "hidden",
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#fasting-card")).toBeVisible();
+  await expect(page.locator("#sleep-home-card")).toHaveCount(0);
+
   // Demoting back to viewer removes the add-entry affordances.
   await openFamilySharing(page);
   await page.getByRole("button", { name: "Make view-only" }).click();

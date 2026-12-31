@@ -834,3 +834,18 @@ see the ongoing conversation for what's actively being worked on.
       Timeline's "since last meal": from the latest Food entry's end (its
       until, when it has one), including last night's dinner, updated as
       the clock ticks. Shows on the Home of someone who shares too.
+
+101.  **Home cards: "Shown on Home" and "Not shown", and a Track box.**
+      Settings › Home cards lists the cards Home shows, then the ones it
+      doesn't. Drag ⠿ within or between the lists; ▲▼ reorder, and at the
+      divider they cross it (▼ on the last shown card hides it, ▲ on the
+      first hidden one shows it, both in purple). Empty lists say "Drag a
+      card here…". The checkbox is now Track, only on Fasting, Weight, Blood
+      Pressure and Sleep: it's their Do not track setting turned around
+      (also in Fasting Goal, Target Weight and Tracked Categories, and it
+      hides their Stats charts). Untracking moves the card to the top of
+      Not shown, marked "not tracked"; tracking again (here or elsewhere)
+      brings it back at the bottom of Shown; moving an untracked card onto
+      Home tracks it. Revert to default resets the lists, not tracking. On
+      someone else's Settings the Track boxes are greyed out until editors
+      can change their tracking (step 4).

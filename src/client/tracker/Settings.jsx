@@ -1677,6 +1677,7 @@ export function SharedSettings({ model, whose }) {
             onSave={setAppSettings}
             color={model.accent}
             whose={whose}
+            canTrack={false}
           />
         ) : (
           <div style={{ fontSize: "14px", color: "#666" }}>
