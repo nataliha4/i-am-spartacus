@@ -83,15 +83,13 @@ export default function AddEntryCard({ model, onClose }) {
   // opens the fields; Details stay folded until asked for or filled in.
   const [foodEditing, setFoodEditing] = useState(false);
   const [foodDetailsOpen, setFoodDetailsOpen] = useState(false);
-  // The Symptom form keeps Related to and Notes folded until asked for; the
-  // automatic lines show under Notes once it's open.
-  const [relatedOpen, setRelatedOpen] = useState(false);
-  const [symptomNotesOpen, setSymptomNotesOpen] = useState(false);
+  // The Symptom form keeps Time, Related to and Notes folded behind one link
+  // until asked for; the automatic lines show under Notes once it's open.
+  const [symptomMoreOpen, setSymptomMoreOpen] = useState(false);
   useEffect(() => {
     setFoodEditing(false);
     setFoodDetailsOpen(false);
-    setRelatedOpen(false);
-    setSymptomNotesOpen(false);
+    setSymptomMoreOpen(false);
   }, [addEntryType]);
   const foldLink = {
     border: 0,
@@ -367,164 +365,139 @@ export default function AddEntryCard({ model, onClose }) {
                   })}
                 </div>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "0.5rem",
-                  marginBottom: "1rem",
-                }}
-              >
-                <label
-                  htmlFor="add-symptomTime"
-                  style={{ ...styles.label, margin: 0 }}
-                >
-                  Time
-                </label>
-                <input
-                  id="add-symptomTime"
-                  type="time"
-                  value={formData.symptomTime || getCurrentTimeHHMM()}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      symptomTime: e.target.value,
-                    })
-                  }
-                  style={{
-                    ...styles.input,
-                    width: "7.5rem",
-                    flex: "0 0 auto",
-                    padding: "0.3rem 0.5rem",
-                    fontSize: "15px",
-                    minHeight: 0,
-                  }}
-                />
-                {!symptomNotesOpen && !formData.symptomNotes && (
-                  <button
-                    type="button"
-                    onClick={() => setSymptomNotesOpen(true)}
-                    style={{
-                      ...foldLink,
-                      marginLeft: "auto",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    + Add notes
-                  </button>
-                )}
-              </div>
-              {formData.symptom &&
-                (relatedOpen ? (
-                  <div style={{ marginBottom: "1rem" }}>
-                    <label style={styles.label}>Related to</label>
-                    <div
-                      data-testid="symptom-related"
-                      style={{
-                        display: "flex",
-                        gap: "0.4rem",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      {RELATIONS.map((relation) => {
-                        const on = symptomRelated.includes(relation.key);
-                        return (
-                          <button
-                            key={relation.key}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() =>
-                              setFormData({
-                                ...formData,
-                                symptomRelated: on
-                                  ? symptomRelated.filter(
-                                      (key) => key !== relation.key,
-                                    )
-                                  : [...symptomRelated, relation.key],
-                              })
-                            }
-                            style={relationChip(on)}
-                          >
-                            {relation.icon} {relation.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    data-testid="symptom-related-summary"
-                    style={{ fontSize: "15px", margin: "0 0 0.75rem" }}
-                  >
-                    {symptomRelated.length > 0 ? (
-                      <>
-                        <span style={{ fontWeight: 700 }}>Related to: </span>
-                        {RELATIONS.filter((relation) =>
-                          symptomRelated.includes(relation.key),
-                        )
-                          .map(
-                            (relation) => `${relation.icon} ${relation.label}`,
-                          )
-                          .join(", ")}
-                        {" · "}
-                        <button
-                          type="button"
-                          onClick={() => setRelatedOpen(true)}
-                          style={foldLink}
-                        >
-                          Change
-                        </button>
-                      </>
-                    ) : (
+              {(() => {
+                const open = symptomMoreOpen || Boolean(formData.symptomNotes);
+                return (
+                  <>
+                    <div style={{ marginBottom: "0.75rem" }}>
                       <button
                         type="button"
-                        onClick={() => setRelatedOpen(true)}
+                        aria-expanded={open}
+                        onClick={() => setSymptomMoreOpen(!open)}
                         style={foldLink}
                       >
-                        + Related to
+                        ⚙️ Time, related to, notes {open ? "▲" : "▼"}
                       </button>
-                    )}
-                  </div>
-                ))}
-              {(symptomNotesOpen || formData.symptomNotes) && (
-                <div style={{ marginBottom: "1rem" }}>
-                  <label style={styles.label} htmlFor="add-symptomNotes">
-                    Notes
-                  </label>
-                  <textarea
-                    id="add-symptomNotes"
-                    placeholder="e.g., Started after lunch"
-                    value={formData.symptomNotes}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        symptomNotes: e.target.value,
-                      })
-                    }
-                    style={styles.textarea}
-                  />
-                  {(() => {
-                    // The automatic lines join these notes when it's logged.
-                    const autoLines = symptomLines();
-                    return (
-                      autoLines.length > 0 && (
+                    </div>
+                    {open && (
+                      <>
                         <div
-                          data-testid="symptom-auto-lines"
-                          style={styles.entryMeta}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.5rem",
+                            marginBottom: "1rem",
+                          }}
                         >
-                          {autoLines.map((line, i) => (
-                            <div key={i}>
-                              <NoteLine line={line} />
-                            </div>
-                          ))}
-                          Also added to the notes.
+                          <label
+                            htmlFor="add-symptomTime"
+                            style={{ ...styles.label, margin: 0 }}
+                          >
+                            Time
+                          </label>
+                          <input
+                            id="add-symptomTime"
+                            type="time"
+                            value={formData.symptomTime || getCurrentTimeHHMM()}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                symptomTime: e.target.value,
+                              })
+                            }
+                            style={{
+                              ...styles.input,
+                              width: "7.5rem",
+                              flex: "0 0 auto",
+                              padding: "0.3rem 0.5rem",
+                              fontSize: "15px",
+                              minHeight: 0,
+                            }}
+                          />
                         </div>
-                      )
-                    );
-                  })()}
-                </div>
-              )}
+                        {formData.symptom && (
+                          <div style={{ marginBottom: "1rem" }}>
+                            <label style={styles.label}>Related to</label>
+                            <div
+                              data-testid="symptom-related"
+                              style={{
+                                display: "flex",
+                                gap: "0.4rem",
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              {RELATIONS.map((relation) => {
+                                const on = symptomRelated.includes(
+                                  relation.key,
+                                );
+                                return (
+                                  <button
+                                    key={relation.key}
+                                    type="button"
+                                    aria-pressed={on}
+                                    onClick={() =>
+                                      setFormData({
+                                        ...formData,
+                                        symptomRelated: on
+                                          ? symptomRelated.filter(
+                                              (key) => key !== relation.key,
+                                            )
+                                          : [...symptomRelated, relation.key],
+                                      })
+                                    }
+                                    style={relationChip(on)}
+                                  >
+                                    {relation.icon} {relation.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                        <div style={{ marginBottom: "1rem" }}>
+                          <label
+                            style={styles.label}
+                            htmlFor="add-symptomNotes"
+                          >
+                            Notes
+                          </label>
+                          <textarea
+                            id="add-symptomNotes"
+                            placeholder="e.g., Started after lunch"
+                            value={formData.symptomNotes}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                symptomNotes: e.target.value,
+                              })
+                            }
+                            style={styles.textarea}
+                          />
+                          {(() => {
+                            // The automatic lines join these notes when it's logged.
+                            const autoLines = symptomLines();
+                            return (
+                              autoLines.length > 0 && (
+                                <div
+                                  data-testid="symptom-auto-lines"
+                                  style={styles.entryMeta}
+                                >
+                                  {autoLines.map((line, i) => (
+                                    <div key={i}>
+                                      <NoteLine line={line} />
+                                    </div>
+                                  ))}
+                                  Also added to the notes.
+                                </div>
+                              )
+                            );
+                          })()}
+                        </div>
+                      </>
+                    )}
+                  </>
+                );
+              })()}
               <div
                 style={{
                   display: "flex",

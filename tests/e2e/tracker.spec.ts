@@ -2955,16 +2955,17 @@ test("a symptom notes what it relates to: activity for knee pain, not meals", as
     .getByRole("group", { name: "Typical symptoms" })
     .getByRole("button", { name: "Knee pain", exact: true })
     .click();
-  // Folded: the preset relations show on one line until Change.
-  await expect(page.getByTestId("symptom-related-summary")).toHaveText(
-    "Related to: 🤸 Activity, 📔 Journal · Change",
-  );
+  // Folded: Time, Related to and Notes (with the automatic lines under it)
+  // stay behind one link until it's opened.
   const form = page.locator("#add-entry-card");
-  // The automatic lines stay out of sight until Notes opens, then show under it.
+  const more = form.getByRole("button", { name: /Time, related to, notes/ });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByTestId("symptom-related")).toHaveCount(0);
+  await expect(form.getByLabel("Time", { exact: true })).toHaveCount(0);
   await expect(form.getByTestId("symptom-auto-lines")).toHaveCount(0);
   await expect(form).not.toContainText("ago (Planet fitness)");
-  await page.getByRole("button", { name: "Change", exact: true }).click();
-  await page.getByRole("button", { name: "+ Add notes" }).click();
+  await more.click();
+  await expect(form.getByLabel("Time", { exact: true })).toBeVisible();
   await expect(form.getByTestId("symptom-auto-lines")).toContainText(
     "Also added to the notes.",
   );
@@ -3017,14 +3018,14 @@ test("typical symptoms are one-tap choices when logging a symptom", async ({
   await page.getByRole("button", { name: /Symptom/ }).click();
   const picker = page.getByRole("group", { name: "Typical symptoms" });
   await picker.getByRole("button", { name: "Bloating", exact: true }).click();
-  // Compact: severity is five taps, and Notes stay folded until asked for.
+  // Compact: severity is five taps; Notes stay folded until asked for.
   const severity = page.getByRole("group", { name: /Severity/ });
   await severity.getByRole("button", { name: "Severity 4" }).click();
   await expect(
     severity.getByRole("button", { name: "Severity 4" }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Notes", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "+ Add notes" }).click();
+  await page.getByRole("button", { name: /Time, related to, notes/ }).click();
   await page.getByLabel("Notes", { exact: true }).fill("After coffee");
   await page.getByRole("button", { name: "Log Symptom", exact: true }).click();
   await expect

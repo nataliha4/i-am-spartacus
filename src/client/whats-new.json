@@ -1,5 +1,9 @@
 [
   {
+    "id": 46,
+    "text": "🤒 The Symptom form now folds Time, Related to and Notes behind one \"⚙️ Time, related to, notes\" link, so logging is just symptom, severity, done"
+  },
+  {
     "id": 45,
     "text": "🤒 The Symptom form is shorter still: + Add notes sits beside Time, Cancel beside Log Symptom, and the automatic lines show under Notes once you open it"
   },

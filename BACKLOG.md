@@ -788,3 +788,7 @@ see the ongoing conversation for what's actively being worked on.
     Second follow-up: "+ Add notes" sits beside Time, Cancel beside Log
     Symptom, and the "📎 Adds N lines" summary is gone; the automatic lines
     show under Notes once it's opened, and are still added when logged.
+    Third follow-up: Time, Related to and Notes fold behind one "⚙️ Time,
+    related to, notes ▼" link (the one-line Related to summary is gone).
+    Unopened, the symptom is logged now with the usual relations; Notes
+    with text keep it open.
