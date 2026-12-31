@@ -125,6 +125,21 @@ async function login(page: Page, email: string) {
   expect(response.status()).toBe(200);
   await page.goto("/");
 }
+// Stop Fast ends a fast at once past its goal, but asks first before it
+// (how long a test's fast has run depends on the time of day): either way,
+// end it.
+async function stopFastNow(page: Page) {
+  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  const stopEarly = page.getByRole("button", {
+    name: "Stop the fast",
+    exact: true,
+  });
+  const ended = page.getByRole("button", { name: "Start Fast", exact: true });
+  await expect(stopEarly.or(ended)).toBeVisible();
+  if (await stopEarly.isVisible()) await stopEarly.click();
+  await expect(ended).toBeVisible();
+}
+
 test("familiar tracker: login, import, every screen, confirmed save, restart and offline", async ({
   page,
   context,
@@ -557,11 +572,7 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openTimeline(page);
   await expect(timeline.getByText(/Fast started/)).toBeVisible();
-  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
-  // Before the goal it asks first; these fasts really end.
-  await page
-    .getByRole("button", { name: "Stop the fast", exact: true })
-    .click();
+  await stopFastNow(page);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openTimeline(page);
   await editEntry(timeline, /Fast ended/);
@@ -1576,11 +1587,7 @@ test("while eating, each meal shows as an apple on the eating bar", async ({
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
-  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
-  // Before the goal it asks first; these fasts really end.
-  await page
-    .getByRole("button", { name: "Stop the fast", exact: true })
-    .click();
+  await stopFastNow(page);
   await expect(page.getByTestId("meal-marks")).toHaveCount(0);
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
@@ -1636,11 +1643,7 @@ test("while fasting, the details show the last eating window with its meals", as
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
-  await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
-  // Before the goal it asks first; these fasts really end.
-  await page
-    .getByRole("button", { name: "Stop the fast", exact: true })
-    .click();
+  await stopFastNow(page);
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page.getByPlaceholder("What did you eat?").fill("Matcha latte");
