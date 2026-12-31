@@ -3,6 +3,9 @@ import NoteLine from "./NoteLine";
 import { SymptomPicker, relationChip } from "./TypicalSymptoms";
 import { RELATIONS, contextLines, linksFor } from "./symptomContext";
 import AddPhotoToMeal, { usePhotoImport } from "./AddPhotoToMeal";
+import ScreenshotImport from "./ScreenshotImport";
+import { EntryForm } from "./Family";
+import { useTracker } from "../TrackerProvider";
 import { keepCopies, keepPhotos } from "./EntryPhotos";
 import { PendingPhotos, keepVisitPhotos } from "./KeptPhotos";
 import { readNextSteps, useVisitReading } from "./NextSteps";
@@ -74,11 +77,18 @@ export default function AddEntryCard({ model, onClose }) {
     });
   const [untilError, setUntilError] = useState("");
   // 📷 Fill in from a photo (Food): only when the server can read pictures.
-  const photoImport = usePhotoImport();
+  // Photos are kept only on one's own account, for now.
+  const ownPhotos = !model.shared;
+  // Whether the server can read pictures at all (📸 Photo or screenshot).
+  const pictureReading = usePhotoImport();
+  const photoImport = pictureReading && ownPhotos;
+  const tracker = useTracker();
+  // 📸 Photo or screenshot is picking, reading or reviewing: the tiles wait.
+  const [readingPictures, setReadingPictures] = useState(false);
   // Photos read into the Food form, kept with the meal once it's logged.
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [visitFiles, setVisitFiles] = useState([]);
-  const visitReading = useVisitReading();
+  const visitReading = useVisitReading() && ownPhotos;
   // The Food form: after a photo, its result shows as one box until ✏️ Edit
   // opens the fields; Details stay folded until asked for or filled in.
   const [foodEditing, setFoodEditing] = useState(false);
@@ -194,111 +204,162 @@ export default function AddEntryCard({ model, onClose }) {
       )}
       {!addEntryType ? (
         <>
-          <div
-            style={{
-              display: "flex",
-              gap: "0.75rem",
-              flexWrap: "wrap",
-            }}
-          >
-            {[
-              {
-                type: "symptoms",
-                icon: "🤒",
-                label: "Symptom",
-              },
-              {
-                type: "food",
-                icon: "🍎",
-                label: "Food",
-              },
-              {
-                type: "supplements",
-                icon: "💊",
-                label: "Pills",
-              },
-              {
-                type: "gym",
-                icon: "🤸",
-                label: "Activity",
-              },
-              {
-                type: "medical",
-                icon: "⛑️",
-                label: "Visits",
-              },
-              {
-                type: "weight",
-                icon: "⚖️",
-                label: "Weight",
-              },
-              {
-                type: "vitals",
-                icon: "🩺",
-                label: "Blood Pressure",
-              },
-              {
-                type: "sleep",
-                icon: "😴",
-                label: "Sleep",
-              },
-              {
-                type: "journal",
-                icon: "📔",
-                label: "Journal",
-              },
-            ].map((opt) => (
-              <button
-                key={opt.type}
-                onClick={() => setAddEntryType(opt.type)}
-                style={{
-                  border: 0,
-                  padding: 0,
-                  background: "transparent",
-                  textAlign: "inherit",
-                  ...{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: "0.4rem",
-                    padding: "1rem 0.5rem",
-                    border: "2px solid #e0e0e0",
-                    borderRadius: "8px",
-                    cursor: "pointer",
-                    minWidth: "80px",
-                    flex: "1 1 80px",
-                  },
-                }}
-                type="button"
-              >
+          {pictureReading && model.canEdit && (
+            <ScreenshotImport
+              mode="pictures"
+              owner={model.shared || undefined}
+              state={tracker.state}
+              rows={tracker.rows}
+              styles={styles}
+              viewedDate={currentDate}
+              today={getTodayDateKey()}
+              weightUnit={appSettings.weightUnit || "kg"}
+              formatTime12h={model.formatTime12h}
+              parseLocalDate={parseLocalDate}
+              onActiveChange={setReadingPictures}
+              onSaved={async (count, { photosKept } = {}) => {
+                await tracker.refresh();
+                onClose(
+                  `Added ${count} ${count === 1 ? "entry" : "entries"} from the picture${photosKept === false ? " (its photo couldn't be kept)" : ""}`,
+                );
+              }}
+              renderEditor={(item, onSubmit, onCancel) => (
+                <EntryForm
+                  styles={styles}
+                  category={item.category}
+                  initial={item.data}
+                  initialDate={item.date}
+                  busy={false}
+                  weightUnit={appSettings.weightUnit || "kg"}
+                  targetWeight={appSettings.targetWeight}
+                  typicalSymptoms={appSettings.typicalSymptoms || []}
+                  onCancel={onCancel}
+                  onSubmit={onSubmit}
+                />
+              )}
+            />
+          )}
+          {!readingPictures && (
+            <>
+              {pictureReading && model.canEdit && (
                 <div
                   style={{
-                    fontSize: "28px",
-                  }}
-                >
-                  {opt.icon}
-                </div>
-                <div
-                  style={{
+                    textAlign: "center",
                     fontSize: "13px",
-                    fontWeight: "600",
-                    color: "#333",
+                    color: "#888",
+                    margin: "0.1rem 0 0.6rem",
                   }}
                 >
-                  {opt.label}
+                  or pick one
                 </div>
-              </button>
-            ))}
-          </div>
-          <div style={{ marginTop: "0.75rem" }}>
-            <button
-              type="button"
-              onClick={() => onClose("")}
-              style={styles.cancelButton}
-            >
-              Close
-            </button>
-          </div>
+              )}
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.75rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                {[
+                  {
+                    type: "symptoms",
+                    icon: "🤒",
+                    label: "Symptom",
+                  },
+                  {
+                    type: "food",
+                    icon: "🍎",
+                    label: "Food",
+                  },
+                  {
+                    type: "supplements",
+                    icon: "💊",
+                    label: "Pills",
+                  },
+                  {
+                    type: "gym",
+                    icon: "🤸",
+                    label: "Activity",
+                  },
+                  {
+                    type: "medical",
+                    icon: "⛑️",
+                    label: "Visits",
+                  },
+                  {
+                    type: "weight",
+                    icon: "⚖️",
+                    label: "Weight",
+                  },
+                  {
+                    type: "vitals",
+                    icon: "🩺",
+                    label: "Blood Pressure",
+                  },
+                  {
+                    type: "sleep",
+                    icon: "😴",
+                    label: "Sleep",
+                  },
+                  {
+                    type: "journal",
+                    icon: "📔",
+                    label: "Journal",
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.type}
+                    onClick={() => setAddEntryType(opt.type)}
+                    style={{
+                      border: 0,
+                      padding: 0,
+                      background: "transparent",
+                      textAlign: "inherit",
+                      ...{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                        padding: "1rem 0.5rem",
+                        border: "2px solid #e0e0e0",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                        minWidth: "80px",
+                        flex: "1 1 80px",
+                      },
+                    }}
+                    type="button"
+                  >
+                    <div
+                      style={{
+                        fontSize: "28px",
+                      }}
+                    >
+                      {opt.icon}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: "13px",
+                        fontWeight: "600",
+                        color: "#333",
+                      }}
+                    >
+                      {opt.label}
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <div style={{ marginTop: "0.75rem" }}>
+                <button
+                  type="button"
+                  onClick={() => onClose("")}
+                  style={styles.cancelButton}
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          )}
         </>
       ) : (
         <div>
@@ -1021,10 +1082,12 @@ export default function AddEntryCard({ model, onClose }) {
                   style={styles.textarea}
                 />
               </div>
-              <div style={styles.formGroup}>
-                <div style={styles.label}>📷 Photos (optional)</div>
-                <PendingPhotos files={visitFiles} setFiles={setVisitFiles} />
-              </div>
+              {ownPhotos && (
+                <div style={styles.formGroup}>
+                  <div style={styles.label}>📷 Photos (optional)</div>
+                  <PendingPhotos files={visitFiles} setFiles={setVisitFiles} />
+                </div>
+              )}
               <div
                 style={{
                   display: "flex",

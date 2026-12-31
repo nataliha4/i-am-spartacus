@@ -804,3 +804,25 @@ see the ongoing conversation for what's actively being worked on.
     from now" (moves the running fast's start to now; the stretch before
     isn't kept), "Stop the fast" (ends it as before) and "Keep fasting"
     (closes the question). At or past the goal, Stop Fast ends it at once.
+
+99. **Unified UI, step 1: one Spartacus for me and the people who share
+    with me.** A name chip in the top bar ("👩 Me ▾") opens a menu of
+    everyone who shares their Spartacus with me; picking one switches the
+    whole app to theirs, in their colour (purple for me, teal for the first
+    person, then amber, pink, blue). It always opens on Me. Four tabs: Home,
+    Stats, Plan, Settings; Family sharing moved into Settings as a folded
+    "👪 Family sharing" card ("Shared with me" rows switch person too).
+    Their Home is my own Dashboard on their data, saved through the shared
+    commit route (fasting actions, photos and visit reading stay
+    owner-only; view-only sees no Add entry, Edit or confirm). Their Stats
+    and Plan are still the old shared screens for now; their Settings shows
+    only their Home cards. Settings › "🏠 Home cards" ticks and orders
+    Fasting, Weight, Upcoming, Day Timeline, Blood Pressure and Sleep (drag
+    ⠿ or ▲▼, saved at once, "↺ Revert to default"); Do not track still
+    hides a category's card. New Blood Pressure and Sleep Home cards show
+    the last reading with a + quick add. Add entry has one "📸 Photo or
+    screenshot" button (mine and theirs) that reads meals, scales, apps and
+    clinic messages into any kind of entry, reviewed before saving. An
+    editor may change only another person's Home cards and typical
+    symptoms among their settings (enforced on the server). Next: Stats,
+    Plan, their health settings, then removing the old shared view.

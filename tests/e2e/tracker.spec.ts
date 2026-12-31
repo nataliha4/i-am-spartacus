@@ -175,7 +175,6 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   for (const name of [
     "Stats and History",
     "Plan for Today",
-    "Family Sharing",
     "Settings",
     "Dashboard",
   ]) {
@@ -627,7 +626,10 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
-  await page.getByRole("button", { name: /Blood Pressure/ }).click();
+  await page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: /Blood Pressure/ })
+    .click();
   await page.getByPlaceholder("e.g., 120").fill("134");
   await page.getByPlaceholder("e.g., 80").fill("81");
   await page.getByPlaceholder("e.g., 72").fill("74");
@@ -642,7 +644,10 @@ test("blood pressure readings save with an optional pulse, chart, edit, move dat
 
   // A reading without a pulse is also valid and omits the "Pulse" suffix.
   await openAddEntry(page);
-  await page.getByRole("button", { name: /Blood Pressure/ }).click();
+  await page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: /Blood Pressure/ })
+    .click();
   await page.getByPlaceholder("e.g., 120").fill("120");
   await page.getByPlaceholder("e.g., 80").fill("80");
   await page
@@ -721,7 +726,10 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openAddEntry(page);
-  await page.getByRole("button", { name: /Sleep/ }).click();
+  await page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: /Sleep/ })
+    .click();
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("7");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("30");
   await page.getByPlaceholder("e.g., 0", { exact: true }).fill("1");
@@ -738,7 +746,10 @@ test("sleep readings save with optional deep/REM, chart, edit, move dates and de
   // A nap with no deep/REM breakdown is also valid, and multiple sleep
   // readings in one day (a nap alongside the night's sleep) both show up.
   await openAddEntry(page);
-  await page.getByRole("button", { name: /Sleep/ }).click();
+  await page
+    .locator("#add-entry-card")
+    .getByRole("button", { name: /Sleep/ })
+    .click();
   await page.getByPlaceholder("e.g., 7", { exact: true }).fill("1");
   await page.getByPlaceholder("e.g., 30", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Log Sleep", exact: true }).click();
@@ -1408,15 +1419,15 @@ test("Add Entry has a Weight tile that logs at a chosen time and opens the chart
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("on a phone, a slim top bar shows whose Timeline and the day, and the tabs sit at the bottom", async ({
+test("on a phone, a slim top bar shows whose Spartacus and the day, and the tabs sit at the bottom", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, await createAccount());
   const bar = page.getByTestId("top-bar");
   const calendar = bar.getByTestId("day-calendar");
-  // My first name in the middle, today's day on the little calendar.
-  await expect(bar).toContainText("Browser");
+  // "Me" on the name chip, today's day on the little calendar.
+  await expect(page.getByTestId("person-chip")).toHaveText("👩 Me ▾");
   const today = await page.getByLabel("Tracker date").inputValue();
   await expect(calendar).toContainText(String(Number(today.slice(8, 10))));
   await expect(bar).toHaveCSS("background-color", "rgb(107, 70, 193)");
@@ -1428,7 +1439,7 @@ test("on a phone, a slim top bar shows whose Timeline and the day, and the tabs 
 
   // The tabs stay fixed at the bottom of the screen, with short labels.
   const tabs = page.getByRole("navigation", { name: "Tabs" });
-  for (const label of ["Home", "Stats", "Plan", "Family", "Settings"])
+  for (const label of ["Home", "Stats", "Plan", "Settings"])
     await expect(tabs).toContainText(label);
   const tabsBox = await tabs.boundingBox();
   expect(Math.round(tabsBox!.y + tabsBox!.height)).toBe(844);
@@ -1441,7 +1452,7 @@ test("on a phone, a slim top bar shows whose Timeline and the day, and the tabs 
     tabs.getByRole("button", { name: "Plan for Today" }),
   ).toHaveAttribute("aria-current", "page");
 
-  // Another day: its date under my name, and a way back to today.
+  // Another day: its date beside the chip, and a way back to today.
   await page.getByRole("button", { name: "Previous day" }).click();
   await expect(bar).toContainText("Back to today");
   await expect(page.getByLabel("Tracker date")).not.toHaveValue(today);
@@ -4011,4 +4022,146 @@ test("stopping a fast before its goal asks first: start over from now, stop, or 
   await expect
     .poll(async () => (await fastRows())[0]?.data.endTimestampMs !== null)
     .toBe(true);
+});
+
+test("Home cards: pick and order them, revert, and quick-add Blood Pressure and Sleep from their own cards", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const top = async (selector: string) =>
+    (await page.locator(selector).boundingBox())!.y;
+
+  // The chip menu lists just "Me" until someone shares with me.
+  await page.getByTestId("person-chip").click();
+  const menu = page.getByRole("menu", { name: "Whose Spartacus" });
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(1);
+  await expect(menu.getByRole("menuitemradio", { name: /Me/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(menu).toContainText("When someone shares their Spartacus");
+  await menu.getByRole("menuitemradio", { name: /Me/ }).click();
+  await expect(menu).toHaveCount(0);
+
+  // Blood Pressure and Sleep have their own cards: last reading, and +.
+  const bp = page.locator("#vitals-home-card");
+  await expect(bp.getByTestId("vitals-last-reading")).toHaveText(
+    "Nothing logged yet",
+  );
+  await bp
+    .getByRole("button", { name: "Add a Blood Pressure reading" })
+    .click();
+  await bp.getByPlaceholder("e.g., 120").fill("128");
+  await bp.getByPlaceholder("e.g., 80").fill("82");
+  await bp.getByPlaceholder("e.g., 72").fill("64");
+  await bp
+    .getByRole("button", { name: "Log Blood Pressure", exact: true })
+    .click();
+  await expect(bp.getByTestId("vitals-last-reading")).toContainText(
+    "128/82, pulse 64 · today",
+  );
+  const sleep = page.locator("#sleep-home-card");
+  await sleep.getByRole("button", { name: "Add a Sleep reading" }).click();
+  await sleep.getByPlaceholder("e.g., 7", { exact: true }).fill("6");
+  await sleep.getByPlaceholder("e.g., 30", { exact: true }).fill("45");
+  await sleep.getByRole("button", { name: "Log Sleep", exact: true }).click();
+  await expect(sleep.getByTestId("sleep-last-reading")).toContainText(
+    "6h 45m · today",
+  );
+  // By default Fasting leads and Blood Pressure sits further down.
+  expect(await top("#fasting-card")).toBeLessThan(
+    await top("#vitals-home-card"),
+  );
+
+  // Settings › Home cards: move Blood Pressure to the top, hide Sleep.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const cards = page.locator("#home-cards-card");
+  await expect(cards).toContainText("All cards, in the usual order");
+  await cards.getByText("🏠 Home cards", { exact: true }).click();
+  const bpRow = page.getByTestId("home-card-vitals");
+  await expect(bpRow).toHaveAttribute("data-home-card-index", "4");
+  for (const index of ["3", "2", "1", "0"]) {
+    await cards.getByRole("button", { name: "Move Blood Pressure up" }).click();
+    await expect(bpRow).toHaveAttribute("data-home-card-index", index);
+  }
+  await expect(
+    cards.getByRole("button", { name: "Move Blood Pressure up" }),
+  ).toBeDisabled();
+  await cards.getByLabel("😴 Sleep").uncheck();
+  await expect(cards.getByLabel("😴 Sleep")).not.toBeChecked();
+
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#sleep-home-card")).toHaveCount(0);
+  expect(await top("#vitals-home-card")).toBeLessThan(
+    await top("#fasting-card"),
+  );
+  // It stays that way after a reload.
+  await page.reload();
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#vitals-home-card")).toBeVisible();
+  await expect(page.locator("#sleep-home-card")).toHaveCount(0);
+  expect(await top("#vitals-home-card")).toBeLessThan(
+    await top("#fasting-card"),
+  );
+
+  // "Do not track" still hides a category's card, whatever is ticked.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
+  const hideVitals = page.getByLabel("Do not track Blood Pressure");
+  await hideVitals.click();
+  await expect(hideVitals).toBeChecked();
+  await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(bpRow).toContainText("not tracked");
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#vitals-home-card")).toHaveCount(0);
+
+  // Revert to default brings back every card, in the usual order.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettingsCards(page);
+  await hideVitals.click();
+  await expect(hideVitals).not.toBeChecked();
+  await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await cards.getByRole("button", { name: "↺ Revert to default" }).click();
+  await expect(cards.getByLabel("😴 Sleep")).toBeChecked();
+  await expect(
+    cards.getByRole("button", { name: "↺ Revert to default" }),
+  ).toHaveCount(0);
+  await expect(bpRow).toHaveAttribute("data-home-card-index", "4");
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page.locator("#sleep-home-card")).toBeVisible();
+  expect(await top("#fasting-card")).toBeLessThan(
+    await top("#vitals-home-card"),
+  );
+});
+
+test("📸 Photo or screenshot on my own Add entry reads any kind of entry", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await openAddEntry(page);
+  const png = {
+    name: "scale.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  };
+  await page.getByLabel("Pick photos or screenshots").setInputFiles([png]);
+  const sent = page.waitForRequest((request) =>
+    request.url().endsWith("/api/v1/screenshot"),
+  );
+  await page
+    .locator("#screenshot-picked")
+    .getByRole("button", { name: "Read 1 picture", exact: true })
+    .click();
+  // Not just food: the whole reader, for one's own Spartacus.
+  expect((await sent).postDataJSON().all).toBe(true);
+  const review = page.locator("#screenshot-review");
+  await expect(review.getByText(/Found \d+ entr/)).toBeVisible();
+  await expect(
+    review.getByTestId("screenshot-reading").filter({ hasText: "134/81" }),
+  ).toHaveCount(1);
 });

@@ -35,12 +35,17 @@ export default function Timeline({ model }) {
   // ➕ Add entry opens the tiles inside this card; once added (or closed)
   // they go away, leaving "✓ Food logged" under the summary.
   // A form left open (say, while on another tab) is still there on return.
-  const [adding, setAdding] = useState(Boolean(model.addEntryType));
+  const { addEntryPlace, setAddEntryPlace } = model;
+  const adding = addEntryPlace === "today";
+  const setAdding = (open) => setAddEntryPlace(open ? "today" : null);
   const [notice, setNotice] = useState("");
-  const closeAdding = useCallback((message) => {
-    setAdding(false);
-    if (message) setNotice(message);
-  }, []);
+  const closeAdding = useCallback(
+    (message) => {
+      setAddEntryPlace(null);
+      if (message) setNotice(message);
+    },
+    [setAddEntryPlace],
+  );
   const addSection = (
     <>
       {notice && !adding && (
@@ -58,6 +63,7 @@ export default function Timeline({ model }) {
           type="button"
           onClick={() => {
             setNotice("");
+            model.setAddEntryType(null);
             setAdding(true);
           }}
           style={{
@@ -67,7 +73,7 @@ export default function Timeline({ model }) {
             border: 0,
             padding: 0,
             background: "transparent",
-            color: "#6b46c1",
+            color: model.accent || "#6b46c1",
             fontSize: "16px",
             fontWeight: 700,
             cursor: "pointer",
@@ -141,7 +147,7 @@ export default function Timeline({ model }) {
               </div>
             )
           )}
-          {addSection}
+          {model.canEdit && addSection}
           {expanded && (
             <div style={{ marginTop: "0.75rem" }}>
               {dayTimeline.map((item) => {
@@ -232,9 +238,15 @@ export default function Timeline({ model }) {
                     />
                   );
                 }
-                const editable = Boolean(
-                  item.milestone || (item.category && item.entry),
-                );
+                // On someone else's Home: only with edit access, and never
+                // a fast (only its owner starts, stops or corrects one).
+                const editable =
+                  model.canEdit &&
+                  !(
+                    model.shared &&
+                    (item.milestone || item.category === "fasting")
+                  ) &&
+                  Boolean(item.milestone || (item.category && item.entry));
                 const isOpen = openId === item.id;
                 const startEditing = () => {
                   setOpenId(null);
@@ -339,6 +351,7 @@ export default function Timeline({ model }) {
                           </div>
                         )}
                         {isOpen &&
+                          !model.shared &&
                           item.category === "food" &&
                           item.entry?.id && (
                             <EntryPhotos entryId={item.entry.id} />
@@ -405,7 +418,7 @@ export default function Timeline({ model }) {
               ? `${sinceMeal} · nothing logged yet`
               : "Nothing logged yet"}
           </div>
-          {addSection}
+          {model.canEdit && addSection}
         </div>
       )}
     </>

@@ -31,6 +31,7 @@ import {
   defaults,
   formatIssues,
   settingsSchema,
+  SHARED_EDITABLE_SETTINGS,
   shareRoles,
   typicalSymptomsSchema,
   validateRow,
@@ -408,7 +409,7 @@ export function createApp(
       return c.json({
         readings: await readScreenshot({
           ...request,
-          foodOnly: true,
+          foodOnly: !request.all,
           timezone: await readTimezone(database, userId),
           photoNotes,
         }),
@@ -659,17 +660,17 @@ export function createApp(
     const body = commitSchema.parse(await c.req.json());
     const writableSharedKinds = new Set(["entry", "schedule", "checklist"]);
     if (
-      body.operations.some(
-        (operation) =>
-          !writableSharedKinds.has(
-            operation.action === "put" ? operation.row.kind : operation.kind,
-          ),
+      body.operations.some((operation) =>
+        operation.action === "put"
+          ? !writableSharedKinds.has(operation.row.kind) &&
+            operation.row.kind !== "settings"
+          : !writableSharedKinds.has(operation.kind),
       )
     )
       throw new AppError(
         400,
         "VALIDATION",
-        "Only entries, recurring schedules, and checklist state can be added to a shared Timeline",
+        "Only entries, recurring schedules, checklist state and a few settings can be changed on a shared Timeline",
       );
     const key = z.uuid().parse(c.req.header("idempotency-key"));
     const { rows } = await writeOnce(
@@ -677,7 +678,36 @@ export function createApp(
       ownerUserId,
       key,
       { route: "shared-commit", viewerUserId, body },
-      (sql) => applyOperations(sql, ownerUserId, body.operations, viewerUserId),
+      async (sql) => {
+        // A settings change from an editor only ever changes the few fields
+        // they may edit (Home cards, typical symptoms); every other setting
+        // stays as the owner has it, whatever the request carries.
+        const operations = [];
+        for (const operation of body.operations) {
+          if (operation.action !== "put" || operation.row.kind !== "settings") {
+            operations.push(operation);
+            continue;
+          }
+          const [current] =
+            await sql`SELECT id, data FROM tracking_settings WHERE user_id=${ownerUserId}`;
+          const data: Record<string, unknown> = {
+            ...(current ? current.data : defaults),
+          };
+          const wanted = operation.row.data as Record<string, unknown>;
+          for (const field of SHARED_EDITABLE_SETTINGS)
+            if (wanted[field] === undefined) delete data[field];
+            else data[field] = wanted[field];
+          operations.push({
+            ...operation,
+            row: {
+              ...operation.row,
+              id: current ? String(current.id) : operation.row.id,
+              data: settingsSchema.parse(data),
+            },
+          } as typeof operation);
+        }
+        await applyOperations(sql, ownerUserId, operations, viewerUserId);
+      },
     );
     return c.json({
       rows: rows.filter((row) => SHARED_KINDS.includes(row.kind)),

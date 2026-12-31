@@ -35,7 +35,9 @@ const formatSleepHM = (decimalHours) => {
   const { hours, minutes } = decimalToHoursMinutes(decimalHours);
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
 };
-export default () => {
+// `shell` (optional) is the app's own tab and day, shared by every person's
+// screens, so switching between Me and someone who shares keeps one's place.
+export default (shell) => {
   const {
     state: {
       entries,
@@ -58,18 +60,23 @@ export default () => {
     stopFastRemote,
     removeEntity,
     refresh,
+    owner,
   } = useTracker();
   const [activeFastDraft, setActiveFastDraft] = useState(null);
   const [nowTick, setNowTick] = useState(0);
   // A medical visit tapped on Home opens on the Plan screen.
   const [openVisitId, setOpenVisitId] = useState(null);
-  const [currentDate, updateCurrentDate] = useState(() =>
+  const [ownDate, updateCurrentDate] = useState(() =>
     localDate(Date.now(), appSettings.timezone),
   );
+  const currentDate = shell?.currentDate ?? ownDate;
   const setCurrentDate = (date) => {
-    if (dateSchema.safeParse(date).success) updateCurrentDate(date);
+    if (dateSchema.safeParse(date).success)
+      (shell?.setCurrentDate ?? updateCurrentDate)(date);
   };
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [ownTab, setOwnTab] = useState("dashboard");
+  const activeTab = shell?.activeTab ?? ownTab;
+  const setActiveTab = shell?.setActiveTab ?? setOwnTab;
   const [weighInPick, setWeighInPick] = useState(readWeighInView);
   // Set only right after logging a weight the pick would hide; cleared on
   // leaving Stats or on any tap of the switch.
@@ -391,6 +398,9 @@ export default () => {
   const [editingId, setEditingId] = useState(null);
   const [timelineEditingKey, setTimelineEditingKey] = useState(null);
   const [addEntryType, setAddEntryType] = useState(null);
+  // Where Add entry is open on Home: "today" (the Day Timeline), "vitals"
+  // or "sleep" (their Home cards), or null. One place at a time.
+  const [addEntryPlace, setAddEntryPlace] = useState(null);
   const [editingActiveFastStart, setEditingActiveFastStart] = useState(false);
   const [showWeightEntryForm, setShowWeightEntryForm] = useState(false);
   const [showAddRecurringSupp, setShowAddRecurringSupp] = useState(false);
@@ -1715,6 +1725,10 @@ export default () => {
     setActiveTab,
     viewing,
     setViewing,
+    // Whose tracker this model shows when it's someone else's (null: one's
+    // own), and whether this person may change it.
+    shared: owner,
+    canEdit: !owner || owner.role === "editor",
     formData,
     setFormData,
     dateKey,
@@ -1747,6 +1761,8 @@ export default () => {
     setTimelineEditingKey,
     addEntryType,
     setAddEntryType,
+    addEntryPlace,
+    setAddEntryPlace,
     editingActiveFastStart,
     setEditingActiveFastStart,
     showWeightEntryForm,

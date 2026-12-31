@@ -13,12 +13,14 @@ import {
   usePillPhotoCounts,
 } from "./KeptPhotos";
 import { usePhotoImport } from "./AddPhotoToMeal";
+import { HomeCardsEditor, homeCardsSummary } from "./HomeCards";
+import { FamilySharing, familySummary } from "./Family";
 
 /**
  * A Settings card folded to its title and a one-line summary; tapping it
  * opens the card. Every card starts folded when Settings opens.
  */
-function FoldCard({ id, styles, title, summary, children }) {
+export function FoldCard({ id, styles, title, summary, children }) {
   const [open, setOpen] = useState(false);
   return (
     <div id={id} style={styles.card}>
@@ -508,6 +510,19 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             Do not track Sleep
           </label>
         </div>
+      </FoldCard>
+      <FoldCard
+        id="home-cards-card"
+        styles={styles}
+        title="🏠 Home cards"
+        summary={homeCardsSummary(savedSettings)}
+      >
+        <HomeCardsEditor
+          settings={savedSettings}
+          onSave={persistSettings}
+          color={model.accent}
+          whose="your"
+        />
       </FoldCard>
       <FoldCard
         id="typical-symptoms-card"
@@ -1628,7 +1643,47 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         </div>
       )}
 
+      <FoldCard
+        id="family-sharing-card"
+        styles={styles}
+        title="👪 Family sharing"
+        summary={familySummary(model.shares)}
+      >
+        <FamilySharing model={model} />
+      </FoldCard>
+
       <AccountTools email={email} onLogout={onLogout} onDeleted={onDeleted} />
+    </div>
+  );
+}
+
+/**
+ * Settings while on someone who shares: for now just their Home cards
+ * (their other settings stay with them).
+ */
+export function SharedSettings({ model, whose }) {
+  const { styles, appSettings, setAppSettings, canEdit } = model;
+  return (
+    <div style={styles.content}>
+      <FoldCard
+        id="home-cards-card"
+        styles={styles}
+        title="🏠 Home cards"
+        summary={homeCardsSummary(appSettings)}
+      >
+        {canEdit ? (
+          <HomeCardsEditor
+            settings={appSettings}
+            onSave={setAppSettings}
+            color={model.accent}
+            whose={whose}
+          />
+        ) : (
+          <div style={{ fontSize: "14px", color: "#666" }}>
+            Only someone with edit access can change these.
+          </div>
+        )}
+      </FoldCard>
     </div>
   );
 }

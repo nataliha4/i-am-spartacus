@@ -126,11 +126,15 @@ export default function ScreenshotImport({
   onSaved,
 }) {
   const foodOnly = mode === "food";
-  const word = foodOnly ? "photo" : "screenshot";
-  const readPath = foodOnly
-    ? "/screenshot"
-    : `/shared/${owner.userId}/screenshot`;
-  const commitPath = foodOnly ? "/commit" : `/shared/${owner.userId}/commit`;
+  // "pictures": the one 📸 Photo or screenshot button in Add entry, on one's
+  // own account (no owner) or on someone's who shares: a meal photo, an
+  // app's screen, a message… every kind of entry.
+  const pictures = mode === "pictures";
+  const own = !owner;
+  const camera = foodOnly || pictures;
+  const word = foodOnly ? "photo" : pictures ? "picture" : "screenshot";
+  const readPath = own ? "/screenshot" : `/shared/${owner.userId}/screenshot`;
+  const commitPath = own ? "/commit" : `/shared/${owner.userId}/commit`;
   // idle → picked → reading → review; an error shows on whichever step it
   // happened. Several screenshots (up to five) are read together, so parts of
   // one reading (say total, deep and REM sleep) become a single entry.
@@ -210,6 +214,7 @@ export default function ScreenshotImport({
           today,
           viewedDate,
           ...(note.trim() ? { note: note.trim() } : {}),
+          ...(own && pictures ? { all: true } : {}),
         },
         crypto.randomUUID(),
       );
@@ -217,9 +222,9 @@ export default function ScreenshotImport({
       const now = localTime(Date.now(), state.appSettings.timezone);
       setItems(
         reviewItems(
-          foodOnly
+          foodOnly || pictures
             ? readings.map((reading) =>
-                reading.data.time
+                reading.data.time || reading.category !== "food"
                   ? reading
                   : {
                       ...reading,
@@ -282,7 +287,14 @@ export default function ScreenshotImport({
       // My own meals keep a smaller copy of the photos they were read from.
       // The meals are saved either way; a failure here is only mentioned.
       let photosKept = true;
-      if (foodOnly) {
+      const meals = items.filter((item) => item.checked);
+      if (
+        foodOnly ||
+        (pictures &&
+          own &&
+          meals.length > 0 &&
+          meals.every((item) => item.category === "food"))
+      ) {
         const entryIds = operations
           .filter(
             (op) =>
@@ -319,7 +331,7 @@ export default function ScreenshotImport({
   if (phase === "idle")
     return (
       <>
-        {foodOnly ? (
+        {camera ? (
           <div style={{ ...tileStyle, display: "block", cursor: "default" }}>
             <div
               style={{
@@ -339,11 +351,12 @@ export default function ScreenshotImport({
                 style={{ display: "flex", flexDirection: "column", gap: 2 }}
               >
                 <span style={{ fontSize: "16px", fontWeight: 700 }}>
-                  From a photo
+                  {pictures ? "Photo or screenshot" : "From a photo"}
                 </span>
                 <span style={{ fontSize: "13px", color: "#5a4a86" }}>
-                  Snap or pick a photo of your meal. You check it before
-                  it&apos;s added.
+                  {pictures
+                    ? `A meal, a sleep or blood pressure app, a message… up to ${MAX_SCREENSHOTS}. You check everything before it's added.`
+                    : "Snap or pick a photo of your meal. You check it before it's added."}
                 </span>
               </span>
             </div>
@@ -351,14 +364,16 @@ export default function ScreenshotImport({
               <label style={sourceButton}>
                 <PictureInput
                   camera
-                  label="Take a food photo"
+                  label={pictures ? "Take a photo" : "Take a food photo"}
                   onFiles={(files) => void pick(files)}
                 />
                 📸 Camera
               </label>
               <label style={sourceButton}>
                 <PictureInput
-                  label="Pick food photos"
+                  label={
+                    pictures ? "Pick photos or screenshots" : "Pick food photos"
+                  }
                   onFiles={(files) => void pick(files)}
                 />
                 🖼️ Gallery
@@ -485,7 +500,7 @@ export default function ScreenshotImport({
               </button>
             </div>
           ))}
-          {picked.length < MAX_SCREENSHOTS && foodOnly && (
+          {picked.length < MAX_SCREENSHOTS && camera && (
             <label style={addTile}>
               <PictureInput
                 camera
@@ -503,7 +518,7 @@ export default function ScreenshotImport({
                 onFiles={(files) => void pick(files)}
               />
               <span style={{ fontSize: "22px" }}>＋</span>
-              {foodOnly ? "Gallery" : "Add another"}
+              {camera ? "Gallery" : "Add another"}
             </label>
           )}
         </div>
@@ -526,7 +541,7 @@ export default function ScreenshotImport({
           maxLength={MAX_READER_NOTE}
           onChange={(event) => setNote(event.target.value)}
           placeholder={
-            foodOnly
+            foodOnly || (pictures && own)
               ? "e.g., Half portion; this was yesterday's dinner"
               : "e.g., They're in Florida time right now"
           }
@@ -605,13 +620,15 @@ export default function ScreenshotImport({
                 : "No readings found"
               : foodOnly
                 ? `Found ${items.length} meal${items.length === 1 ? "" : "s"}`
-                : `Found ${items.length} reading${items.length === 1 ? "" : "s"}`}
+                : pictures
+                  ? `Found ${items.length} ${items.length === 1 ? "entry" : "entries"}`
+                  : `Found ${items.length} reading${items.length === 1 ? "" : "s"}`}
           </span>
           <span style={{ fontSize: "13px", color: "#555", lineHeight: 1.45 }}>
             {items.length === 0
               ? foodOnly
                 ? "No food showed up in this photo. You can add it by hand below."
-                : "Nothing in this screenshot looked like a reading. You can add entries by hand below."
+                : `Nothing in this ${word} looked like an entry. You can add entries by hand below.`
               : "Check them before they're added. Untick anything you don't want, or tap Edit to fix it."}
           </span>
         </div>

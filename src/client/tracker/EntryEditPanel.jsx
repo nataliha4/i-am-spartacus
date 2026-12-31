@@ -26,12 +26,14 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
   } = model;
   const weightUnit = appSettings.weightUnit || "kg";
   const [untilError, setUntilError] = useState("");
-  const photoImport = usePhotoImport();
+  // Photos are kept only on one's own account, for now.
+  const ownPhotos = !model.shared;
+  const photoImport = usePhotoImport() && ownPhotos;
   // Photos read with "Add from a photo", kept with the meal on Save.
   const [pendingPhotos, setPendingPhotos] = useState([]);
   const [photoError, setPhotoError] = useState("");
   // A visit's 📋 Next steps, typed one per line; read from its photos too.
-  const visitReading = useVisitReading();
+  const visitReading = useVisitReading() && ownPhotos;
   const [stepsText, setStepsText] = useState(() =>
     (editData.nextSteps || []).join("\n"),
   );
@@ -371,7 +373,9 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
-          {item.entry?.id && <EntryPhotos entryId={item.entry.id} removable />}
+          {ownPhotos && item.entry?.id && (
+            <EntryPhotos entryId={item.entry.id} removable />
+          )}
           {photoImport && (
             <AddPhotoToMeal
               styles={styles}
@@ -674,7 +678,7 @@ export default function EntryEditPanel({ model, item, onClose, saveOptions }) {
               minHeight: "60px",
             }}
           />
-          {item.entry?.id && (
+          {ownPhotos && item.entry?.id && (
             <PhotosEditor
               source={visitSource(item.entry.id)}
               name={editData.event || "Visit"}

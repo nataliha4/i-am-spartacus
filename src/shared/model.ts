@@ -52,6 +52,25 @@ export const typicalSymptomsSchema = z
       new Set(names.map((name) => name.toLowerCase())).size === names.length,
     "Each typical symptom can only be listed once",
   );
+// The cards a Home can show, in their usual order.
+export const HOME_CARDS = [
+  "fasting",
+  "weight",
+  "upcoming",
+  "today",
+  "vitals",
+  "sleep",
+] as const;
+export type HomeCard = (typeof HOME_CARDS)[number];
+const homeCardList = z
+  .array(z.enum(HOME_CARDS))
+  .max(HOME_CARDS.length)
+  .refine((cards) => new Set(cards).size === cards.length, "Listed twice");
+// Settings fields someone with edit access may change on a shared account.
+export const SHARED_EDITABLE_SETTINGS = [
+  "typicalSymptoms",
+  "homeCards",
+] as const;
 export const settingsSchema = z
   .object({
     targetWeight: z.union([positive, z.literal("")]),
@@ -76,6 +95,12 @@ export const settingsSchema = z
         z.array(z.enum(["food", "activity", "pills", "journal"])).max(4),
       )
       .refine((links) => Object.keys(links).length <= 20, "Too many symptoms")
+      .optional(),
+    // Which cards Home shows, and in what order. Absent means every card,
+    // in the usual order (Do not track still hides its own card).
+    homeCards: z
+      .object({ order: homeCardList, hidden: homeCardList })
+      .strict()
       .optional(),
     // One's height in cm, kept once for the doctor's questions.
     heightCm: z.number().min(50).max(250).optional(),

@@ -58,6 +58,9 @@ export const screenshotRequestSchema = z.preprocess(
         .max(MAX_READER_NOTE)
         .optional()
         .transform((note) => note || undefined),
+      // One's own account reads only food from a photo unless this asks for
+      // every kind of reading (the one 📸 Photo or screenshot button).
+      all: z.literal(true).optional(),
     })
     .strict()
     .refine(
@@ -269,7 +272,7 @@ Dates and times: today is ${today}; the person is looking at ${viewedDate}. Use 
 If there is no food or meal in the picture, return an empty list.`;
 
 const instructions = (today: string, viewedDate: string) =>
-  `You read health and daily-log readings out of a screenshot for a family health tracker. The screenshot is usually a chat message from a relative, a blood-pressure monitor's display, a sleep app or a scale.
+  `You read health and daily-log readings out of a screenshot or photo for a family health tracker. It is usually a chat message, a blood-pressure monitor's display, a sleep or health app, a scale, a message from a clinic, or a photo of a meal.
 
 List every reading the screenshot states, one per item, in these categories:
 - vitals: blood pressure (systolic/diastolic, optional pulse).
@@ -277,7 +280,7 @@ List every reading the screenshot states, one per item, in these categories:
 - weight: the number and its unit (kg or lb).
 - supplements: a pill, medicine or supplement that was taken; text = its name as written.
 - symptoms: a symptom or how the person felt; text = the symptom, level = severity 1-5 when it can be judged.
-- food: a meal or snack eaten, including a photo of a plate of food; text = the dishes and main visible ingredients, short and comma-separated; notes only for a genuinely unclear food, in one short phrase. Never estimate calories or portions, and never comment on the photo itself.
+- food: a meal or snack eaten, including a photo of a plate of food or of a packaged product; text = the dishes and main visible ingredients, short and comma-separated, or for a packaged product just what it is in two or three plain words (no brand or flavors); notes: for a packaged product what its label says (brand, product name, flavors), otherwise only for a genuinely unclear food, in one short phrase. Never estimate calories or portions, and never comment on the photo itself.
 - gym: physical activity or exercise; text = the activity.
 - medical: a doctor, clinic or therapy visit; text = the visit.
 - journal: anything else worth noting that isn't one of the above, such as a nap, a phone call or how the day went; text = a short description in the writer's words.

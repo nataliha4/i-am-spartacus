@@ -39,291 +39,288 @@ const ENTRY_CATEGORIES = [
   { category: "journal", icon: "📔", label: "Journal" },
 ];
 
-export default function Family({ model }) {
-  const {
-    styles,
-    parseLocalDate,
-    formatDateLocal,
-    viewing,
-    setViewing,
-    setActiveTab,
-    formatTime12h,
-  } = model;
-  const [shares, setShares] = useState(null);
-  const [loadError, setLoadError] = useState("");
+/** "Sam shares with you · you share with 1 person", for its folded card. */
+export function familySummary(shares) {
+  if (!shares) return "Loading…";
+  const withMe = shares.sharedWithMe.length;
+  const byMe = shares.sharedByMe.length;
+  if (!withMe && !byMe) return "Not shared with anyone yet";
+  return [
+    withMe &&
+      `${shares.sharedWithMe
+        .map((owner) => firstName(owner.name, owner.email))
+        .join(", ")} ${withMe === 1 ? "shares" : "share"} with you`,
+    byMe && `you share with ${byMe} ${byMe === 1 ? "person" : "people"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * Family sharing, inside its Settings card: the people who share with me
+ * (tap one to switch to them) and who I share my Spartacus with.
+ */
+export function FamilySharing({ model }) {
+  const { styles, shares, setShares, setViewing, setActiveTab } = model;
   const [email, setEmail] = useState("");
   const [canEdit, setCanEdit] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [addError, setAddError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const loadShares = () =>
-    api("/shares")
-      .then(setShares)
-      .catch((error) =>
-        setLoadError(
-          error instanceof ApiError ? error.message : "Unable to load",
-        ),
-      );
-  useEffect(() => {
-    loadShares();
-  }, []);
-
-  if (viewing)
-    return (
-      <SharedTimeline
-        owner={viewing}
-        styles={styles}
-        parseLocalDate={parseLocalDate}
-        formatDateLocal={formatDateLocal}
-        formatTime12h={formatTime12h}
-        // Back lands on one's own Dashboard, not the Family Sharing list.
-        onBack={() => {
-          setViewing(null);
-          setActiveTab("dashboard");
-        }}
-      />
-    );
-
+  const subTitle = {
+    fontSize: "15px",
+    fontWeight: 700,
+    color: "#333",
+    margin: "0.75rem 0 0.5rem",
+  };
+  const row = {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "0.75rem 1rem",
+    backgroundColor: "#fff",
+    border: "2px solid #e0e0e0",
+    borderRadius: "8px",
+    marginBottom: "0.5rem",
+    gap: "0.5rem",
+  };
+  if (!shares) return <div style={styles.emptyState}>Loading…</div>;
   return (
-    <div style={styles.content}>
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>👀 Shared with me</div>
-        {loadError && <p role="alert">{loadError}</p>}
-        {shares && shares.sharedWithMe.length === 0 && (
-          <div style={styles.emptyState}>
-            No one has shared their Timeline with you yet.
-          </div>
-        )}
-        {shares?.sharedWithMe.map((owner) => (
-          <div
-            key={owner.userId}
-            onClick={() => setViewing(owner)}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "0.75rem 1rem",
-              backgroundColor: "#fff",
-              border: "2px solid #e0e0e0",
-              borderRadius: "8px",
-              marginBottom: "0.5rem",
-              cursor: "pointer",
-            }}
-          >
-            <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
-              <div style={{ fontWeight: "600" }}>
-                🧑 {firstName(owner.name, owner.email)}
-              </div>
-              <div style={{ fontSize: "12px", color: "#666" }}>
-                {owner.email}
-              </div>
+    <div>
+      <div style={subTitle}>👀 Shared with me</div>
+      {shares.sharedWithMe.length === 0 && (
+        <div style={{ ...styles.emptyState, padding: "0.5rem 0" }}>
+          No one has shared their Spartacus with you yet.
+        </div>
+      )}
+      {shares.sharedWithMe.map((owner) => (
+        <button
+          type="button"
+          key={owner.userId}
+          onClick={() => {
+            setViewing(owner);
+            setActiveTab("dashboard");
+          }}
+          style={{
+            ...row,
+            width: "100%",
+            textAlign: "left",
+            fontFamily: "inherit",
+            fontSize: "inherit",
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
+            <div style={{ fontWeight: "600" }}>
+              🧑 {firstName(owner.name, owner.email)}
             </div>
-            <span style={{ color: "#666", flexShrink: 0 }}>›</span>
+            <div style={{ fontSize: "12px", color: "#666" }}>{owner.email}</div>
           </div>
-        ))}
-      </div>
+          <span style={{ color: "#666", flexShrink: 0, fontSize: "13px" }}>
+            {owner.role === "editor" ? "You can edit" : "You can view"} ›
+          </span>
+        </button>
+      ))}
 
-      <div style={styles.card}>
-        <div style={styles.cardTitle}>👪 Share my Timeline</div>
-        {shares?.sharedByMe.length > 0 && (
-          <div style={{ marginBottom: "1.5rem" }}>
-            {shares.sharedByMe.map((viewer) => (
-              <div
-                key={viewer.userId}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "0.75rem 1rem",
-                  backgroundColor: "#fff",
-                  border: "2px solid #e0e0e0",
-                  borderRadius: "8px",
-                  marginBottom: "0.5rem",
-                  gap: "0.5rem",
-                  flexWrap: "wrap",
-                }}
-              >
-                <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
-                  <div style={{ fontWeight: "600" }}>
-                    🧑 {firstName(viewer.name, viewer.email)}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#666" }}>
-                    {viewer.email}
-                  </div>
-                </div>
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "0.5rem",
-                    alignItems: "center",
-                  }}
-                >
-                  <span style={{ fontSize: "13px", color: "#666" }}>
-                    {viewer.role === "editor" ? "Can add entries" : "Can view"}
-                  </span>
-                  <button
-                    style={styles.cancelButton}
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        setShares(
-                          await api("/shares", {
-                            email: viewer.email,
-                            role:
-                              viewer.role === "editor" ? "viewer" : "editor",
-                          }),
-                        );
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    {viewer.role === "editor"
-                      ? "Make view-only"
-                      : "Allow adding entries"}
-                  </button>
-                  <button
-                    style={styles.deleteButton}
-                    disabled={busy}
-                    onClick={async () => {
-                      setBusy(true);
-                      try {
-                        setShares(
-                          await api("/shares/remove", {
-                            viewerUserId: viewer.userId,
-                          }),
-                        );
-                      } finally {
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {!showAddForm && shares?.sharedByMe.length === 0 && (
-          <div style={styles.emptyState}>Not shared with anyone yet.</div>
-        )}
-        {!showAddForm && shares && (
-          <div
-            onClick={() => setShowAddForm(true)}
-            style={{
-              textAlign: "center",
-              color: "#666",
-              fontWeight: "600",
-              fontSize: "14px",
-              cursor: "pointer",
-            }}
-          >
-            {shares.sharedByMe.length > 0
-              ? "+ Add more people"
-              : "+ Add someone to share with"}
-          </div>
-        )}
-        {showAddForm && (
-          <>
+      <div style={{ ...subTitle, marginTop: "1.25rem" }}>
+        👪 Share my Spartacus
+      </div>
+      {shares?.sharedByMe.length > 0 && (
+        <div style={{ marginBottom: "1rem" }}>
+          {shares.sharedByMe.map((viewer) => (
             <div
-              style={{
-                fontSize: "13px",
-                color: "#666",
-                marginBottom: "1.5rem",
-              }}
-            >
-              Anyone you add can see your Day Timeline (meds, meals, symptoms,
-              fasting), your Stats, and your recurring Plan (pills, activities)
-              in read-only form. Give someone editor access and they can also
-              add, edit and delete entries and recurring schedules there — they
-              still can't start or stop a fast, or see your Settings.
-            </div>
-            <div style={styles.formGroup}>
-              <label style={styles.label} htmlFor="family-share-email">
-                Add by email
-              </label>
-              <input
-                id="family-share-email"
-                type="email"
-                value={email}
-                placeholder="e.g., mom@example.com"
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setAddError("");
-                }}
-                style={styles.input}
-              />
-            </div>
-            <div
+              key={viewer.userId}
               style={{
                 display: "flex",
+                justifyContent: "space-between",
                 alignItems: "center",
+                padding: "0.75rem 1rem",
+                backgroundColor: "#fff",
+                border: "2px solid #e0e0e0",
+                borderRadius: "8px",
+                marginBottom: "0.5rem",
                 gap: "0.5rem",
-                marginBottom: "1rem",
+                flexWrap: "wrap",
               }}
             >
-              <input
-                id="family-share-editor"
-                type="checkbox"
-                checked={canEdit}
-                onChange={(e) => setCanEdit(e.target.checked)}
-              />
-              <label htmlFor="family-share-editor" style={{ fontSize: "14px" }}>
-                Also let them add entries to your Timeline
-              </label>
+              <div style={{ overflowWrap: "anywhere", minWidth: 0 }}>
+                <div style={{ fontWeight: "600" }}>
+                  🧑 {firstName(viewer.name, viewer.email)}
+                </div>
+                <div style={{ fontSize: "12px", color: "#666" }}>
+                  {viewer.email}
+                </div>
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  alignItems: "center",
+                }}
+              >
+                <span style={{ fontSize: "13px", color: "#666" }}>
+                  {viewer.role === "editor" ? "Can add entries" : "Can view"}
+                </span>
+                <button
+                  style={styles.cancelButton}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      setShares(
+                        await api("/shares", {
+                          email: viewer.email,
+                          role: viewer.role === "editor" ? "viewer" : "editor",
+                        }),
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {viewer.role === "editor"
+                    ? "Make view-only"
+                    : "Allow adding entries"}
+                </button>
+                <button
+                  style={styles.deleteButton}
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      setShares(
+                        await api("/shares/remove", {
+                          viewerUserId: viewer.userId,
+                        }),
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
             </div>
-            {addError && (
-              <p role="alert" style={{ color: "#e74c3c" }}>
-                {addError}
-              </p>
-            )}
-            <button
-              style={styles.button}
-              disabled={busy || !email}
-              onClick={async () => {
-                setBusy(true);
+          ))}
+        </div>
+      )}
+      {!showAddForm && shares?.sharedByMe.length === 0 && (
+        <div style={styles.emptyState}>Not shared with anyone yet.</div>
+      )}
+      {!showAddForm && shares && (
+        <div
+          onClick={() => setShowAddForm(true)}
+          style={{
+            textAlign: "center",
+            color: "#666",
+            fontWeight: "600",
+            fontSize: "14px",
+            cursor: "pointer",
+          }}
+        >
+          {shares.sharedByMe.length > 0
+            ? "+ Add more people"
+            : "+ Add someone to share with"}
+        </div>
+      )}
+      {showAddForm && (
+        <>
+          <div
+            style={{
+              fontSize: "13px",
+              color: "#666",
+              marginBottom: "1.5rem",
+            }}
+          >
+            Anyone you add can see your Day Timeline (meds, meals, symptoms,
+            fasting), your Stats, and your recurring Plan (pills, activities) in
+            read-only form. Give someone editor access and they can also add,
+            edit and delete entries and recurring schedules there — they still
+            can't start or stop a fast, or see your Settings.
+          </div>
+          <div style={styles.formGroup}>
+            <label style={styles.label} htmlFor="family-share-email">
+              Add by email
+            </label>
+            <input
+              id="family-share-email"
+              type="email"
+              value={email}
+              placeholder="e.g., mom@example.com"
+              onChange={(e) => {
+                setEmail(e.target.value);
                 setAddError("");
-                try {
-                  setShares(
-                    await api("/shares", {
-                      email,
-                      role: canEdit ? "editor" : "viewer",
-                    }),
-                  );
-                  setEmail("");
-                  setCanEdit(false);
-                  setShowAddForm(false);
-                } catch (error) {
-                  setAddError(
-                    error instanceof ApiError
-                      ? error.message
-                      : "Unable to add that person",
-                  );
-                } finally {
-                  setBusy(false);
-                }
               }}
-            >
-              Share with this person
-            </button>
-            <button
-              style={{ ...styles.cancelButton, marginLeft: "0.5rem" }}
-              disabled={busy}
-              onClick={() => {
-                setShowAddForm(false);
+              style={styles.input}
+            />
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "0.5rem",
+              marginBottom: "1rem",
+            }}
+          >
+            <input
+              id="family-share-editor"
+              type="checkbox"
+              checked={canEdit}
+              onChange={(e) => setCanEdit(e.target.checked)}
+            />
+            <label htmlFor="family-share-editor" style={{ fontSize: "14px" }}>
+              Also let them add entries to your Timeline
+            </label>
+          </div>
+          {addError && (
+            <p role="alert" style={{ color: "#e74c3c" }}>
+              {addError}
+            </p>
+          )}
+          <button
+            style={styles.button}
+            disabled={busy || !email}
+            onClick={async () => {
+              setBusy(true);
+              setAddError("");
+              try {
+                setShares(
+                  await api("/shares", {
+                    email,
+                    role: canEdit ? "editor" : "viewer",
+                  }),
+                );
                 setEmail("");
                 setCanEdit(false);
-                setAddError("");
-              }}
-            >
-              Cancel
-            </button>
-          </>
-        )}
-      </div>
+                setShowAddForm(false);
+              } catch (error) {
+                setAddError(
+                  error instanceof ApiError
+                    ? error.message
+                    : "Unable to add that person",
+                );
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Share with this person
+          </button>
+          <button
+            style={{ ...styles.cancelButton, marginLeft: "0.5rem" }}
+            disabled={busy}
+            onClick={() => {
+              setShowAddForm(false);
+              setEmail("");
+              setCanEdit(false);
+              setAddError("");
+            }}
+          >
+            Cancel
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -391,7 +388,7 @@ function AddedBy({ email }) {
   );
 }
 
-function EntryForm({
+export function EntryForm({
   styles,
   category,
   initial,
@@ -798,13 +795,19 @@ function EntryForm({
   );
 }
 
-function SharedTimeline({
+export function SharedTimeline({
   owner,
   styles,
   parseLocalDate,
   formatDateLocal,
   formatTime12h,
   onBack,
+  // "stats" or "plan": just that screen, as the person's Stats or Plan tab
+  // (no back button or sub-tabs), on the app's day.
+  section,
+  initialDate,
+  // Tells the app when this screen moves to another day, so Home follows.
+  onDateChange,
 }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
@@ -834,7 +837,17 @@ function SharedTimeline({
   const [confirmTime, setConfirmTime] = useState("");
   const [confirmNotes, setConfirmNotes] = useState("");
   // Which of the three sub-tabs is shown on this shared Timeline.
-  const [sharedView, setSharedView] = useState("timeline");
+  const [sharedView, setSharedView] = useState(section ?? "timeline");
+  useEffect(() => {
+    if (section) setSharedView(section);
+  }, [section]);
+  useEffect(() => {
+    if (section && initialDate) setDate(initialDate);
+  }, [section, initialDate]);
+  useEffect(() => {
+    if (section && date && date !== initialDate) onDateChange?.(date);
+    // Only a change made here is reported back.
+  }, [date]);
   const isEditor = owner.role === "editor";
   const weightUnit = state?.appSettings.weightUnit || "kg";
 
@@ -862,7 +875,10 @@ function SharedTimeline({
         setRows(rows);
         const projected = project(rows, "UTC");
         setState(projected);
-        setDate(localDate(Date.now(), projected.appSettings.timezone));
+        setDate(
+          (section && initialDate) ||
+            localDate(Date.now(), projected.appSettings.timezone),
+        );
       })
       .catch((error) =>
         setError(
@@ -1192,19 +1208,24 @@ function SharedTimeline({
 
   return (
     <div style={styles.content}>
-      <button
-        style={{ ...styles.cancelButton, marginBottom: "1rem" }}
-        onClick={onBack}
-      >
-        ‹ Back to my Spartacus
-      </button>
+      {!section && (
+        <button
+          style={{ ...styles.cancelButton, marginBottom: "1rem" }}
+          onClick={onBack}
+        >
+          ‹ Back to my Spartacus
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
       {state && (
         <>
-          <div style={styles.cardTitle}>{owner.email}</div>
-
+          {!section && <div style={styles.cardTitle}>{owner.email}</div>}
           <div
-            style={{ display: "flex", gap: "0.4rem", marginBottom: "1.2rem" }}
+            style={{
+              display: section ? "none" : "flex",
+              gap: "0.4rem",
+              marginBottom: "1.2rem",
+            }}
           >
             {[
               { key: "timeline", icon: "🧾", label: "Timeline" },

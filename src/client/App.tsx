@@ -118,10 +118,11 @@ export default function App() {
         >
           <Suspense fallback={<p className="account-card">Loading tracker…</p>}>
             <Tracker
+              userId={session.data.user.id}
               email={session.data.user.email}
-              name={session.data.user.name}
               onLogout={logout}
               onDeleted={clearSession}
+              onExpired={expired}
             />
           </Suspense>
         </TrackerProvider>

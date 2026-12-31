@@ -54,6 +54,16 @@ type Context = {
   removeEntity: (kind: Kind, id: string, revision: number) => Promise<boolean>;
   save: Save;
   refresh: () => Promise<unknown>;
+  /** Whose tracker this is when it isn't one's own (someone who shares). */
+  owner: Owner | null;
+  /** The saved rows behind `state`, as last read or saved. */
+  rows: Snapshot["rows"];
+};
+export type Owner = {
+  userId: string;
+  email: string;
+  name?: string | null;
+  role: "viewer" | "editor";
 };
 const TrackerContext = createContext<Context | null>(null);
 export function useTracker() {
@@ -66,12 +76,22 @@ export function TrackerProvider({
   children,
   onExpired,
   onLogout,
+  owner = null,
 }: {
   userId: string;
   children: ReactNode;
   onExpired: () => void;
   onLogout: () => Promise<void>;
+  // Someone who shares their tracker: it's read and saved through the
+  // share, with only what the share allows (no fasting actions, no own
+  // settings beyond the few an editor may change).
+  owner?: Owner | null;
 }) {
+  const queryKey = owner
+    ? ["shared-tracker", userId, owner.userId]
+    : ["tracker", userId];
+  const route = (path: string) =>
+    owner && path === "/commit" ? `/shared/${owner.userId}/commit` : path;
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false),
     [failure, setFailure] = useState<ApiError | null>(null);
@@ -85,9 +105,12 @@ export function TrackerProvider({
   } | null>(null);
   const inFlight = useRef(false);
   const query = useQuery({
-    queryKey: ["tracker", userId],
-    queryFn: () => api<Snapshot>("/state"),
-    staleTime: 10000,
+    queryKey,
+    queryFn: () =>
+      api<Snapshot>(owner ? `/shared/${owner.userId}/state` : "/state"),
+    // Someone else's tracker also changes from their own phone and the
+    // shared Stats and Plan screens, so it's never taken as fresh.
+    staleTime: owner ? 0 : 10000,
     refetchInterval: busy || failure ? false : 30000,
     refetchOnWindowFocus: !busy && !failure,
     refetchOnReconnect: !busy && !failure,
@@ -154,10 +177,14 @@ export function TrackerProvider({
     inFlight.current = true;
     setBusy(true);
     setSaved(false);
-    await queryClient.cancelQueries({ queryKey: ["tracker", userId] });
+    await queryClient.cancelQueries({ queryKey });
     try {
-      const result = await api<Snapshot>(path, body, pending.current.key);
-      queryClient.setQueryData(["tracker", userId], result);
+      const result = await api<Snapshot>(
+        route(path),
+        body,
+        pending.current.key,
+      );
+      queryClient.setQueryData(queryKey, result);
       rowsRef.current = result.rows;
       stateRef.current = project(result.rows, timezone);
       pending.current.waiters.forEach((resolve) => resolve(true));
@@ -211,7 +238,17 @@ export function TrackerProvider({
     try {
       const current = stateRef.current;
       const next = { ...current, ...change(structuredClone(current)) };
-      const operations = diffState(current, next, rowsRef.current);
+      let operations = diffState(current, next, rowsRef.current);
+      // On someone else's tracker, settings are only sent when they changed
+      // (never the "save the detected timezone" put of a first write).
+      if (
+        owner &&
+        canonical(next.appSettings) === canonical(current.appSettings)
+      )
+        operations = operations.filter(
+          (operation) =>
+            !(operation.action === "put" && operation.row.kind === "settings"),
+        );
       if (!operations.length) return true;
       return await save("/commit", { operations });
     } catch (error) {
@@ -237,7 +274,13 @@ export function TrackerProvider({
   // up in the Day Timeline alongside everything else.
   const savedTimezone = state.appSettings.timezone;
   useEffect(() => {
-    if (busy || pending.current || !savedTimezone || savedTimezone === timezone)
+    if (
+      owner ||
+      busy ||
+      pending.current ||
+      !savedTimezone ||
+      savedTimezone === timezone
+    )
       return;
     const from = savedTimezone;
     const to = timezone;
@@ -268,7 +311,11 @@ export function TrackerProvider({
     return (
       <div className="account-card" role="status">
         {query.isPending ? (
-          "Loading your tracker…"
+          owner ? (
+            "Loading…"
+          ) : (
+            "Loading your tracker…"
+          )
         ) : (
           <>
             <p>{query.error?.message ?? "Unable to load tracker"}</p>
@@ -288,8 +335,12 @@ export function TrackerProvider({
           Download your original data and contact the operator for help
           repairing it.
         </p>
-        <a href="/api/v1/export">Download original export</a>{" "}
-        <button onClick={() => void onLogout()}>Sign out</button>
+        {!owner && (
+          <>
+            <a href="/api/v1/export">Download original export</a>{" "}
+            <button onClick={() => void onLogout()}>Sign out</button>
+          </>
+        )}
       </div>
     );
   const context: Context = {
@@ -308,9 +359,16 @@ export function TrackerProvider({
     setActiveFast: update("activeFast"),
     save,
     refresh,
+    owner,
+    rows: rowsRef.current,
     startFastRemote: () =>
-      save("/fast/start", { timezone: stateRef.current.appSettings.timezone }),
+      owner
+        ? Promise.resolve(false)
+        : save("/fast/start", {
+            timezone: stateRef.current.appSettings.timezone,
+          }),
     stopFastRemote: () => {
+      if (owner) return Promise.resolve(false);
       const active = rowsRef.current.find(
         (row) => row.kind === "fast" && row.data.endTimestampMs === null,
       );
@@ -327,7 +385,9 @@ export function TrackerProvider({
           : busy
             ? "Saving…"
             : saved
-              ? "✓ Saved to your account"
+              ? owner
+                ? `✓ Saved to ${owner.name?.trim().split(/\s+/)[0] || owner.email.split("@")[0]}'s Spartacus`
+                : "✓ Saved to your account"
               : null}
         {query.error && (
           <p>Unable to refresh. Showing the last confirmed data.</p>

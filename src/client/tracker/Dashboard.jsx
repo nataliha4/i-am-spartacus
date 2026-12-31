@@ -8,6 +8,7 @@ import { mealMarks } from "./mealMarkPositions";
 import WeightCard, { isWeightDone } from "./WeightCard";
 import { UpcomingVisitRows } from "./MedicalVisits";
 import { upcomingVisits } from "./visitDates";
+import { LastReadingCard, homeCardPlaces } from "./HomeCards";
 export default function Dashboard({ model }) {
   const {
     styles,
@@ -183,12 +184,19 @@ export default function Dashboard({ model }) {
   // Before today's weigh-in the Weight card sits at the top as a reminder;
   // once it's logged or skipped, the card moves to Stats.
   const weightDone = isWeightDone(model);
+  // Which cards Home shows, and in what order (Settings › Home cards).
+  const places = homeCardPlaces(appSettings);
+  // A fast is started, stopped and corrected only on one's own Home.
+  const fastActions = !model.shared;
   return (
     <div
       style={{ ...styles.content, display: "flex", flexDirection: "column" }}
     >
-      {!appSettings.hideFastingCard && (
-        <div id="fasting-card" style={styles.card}>
+      {places.fasting !== null && (
+        <div
+          id="fasting-card"
+          style={{ ...styles.card, order: places.fasting }}
+        >
           {(() => {
             // The card's title is the current status; tapping it folds the
             // details in or out, and the one action sits beside it.
@@ -263,42 +271,44 @@ export default function Dashboard({ model }) {
                     🍽️ You're Eating!
                   </span>
                 )}
-                {activeFast
-                  ? !editingActiveFastStart &&
-                    !stopAsk && (
-                      <button
-                        onClick={() => {
-                          if (
+                {!fastActions
+                  ? null
+                  : activeFast
+                    ? !editingActiveFastStart &&
+                      !stopAsk && (
+                        <button
+                          onClick={() => {
+                            if (
+                              getFastTargetEnd(
+                                activeFast.startTimestampMs,
+                                activeFast.timezone,
+                              ).goalMet
+                            )
+                              void stopFast();
+                            else setStopAsk(true);
+                          }}
+                          style={actionStyle(
                             getFastTargetEnd(
                               activeFast.startTimestampMs,
                               activeFast.timezone,
                             ).goalMet
-                          )
-                            void stopFast();
-                          else setStopAsk(true);
-                        }}
-                        style={actionStyle(
-                          getFastTargetEnd(
-                            activeFast.startTimestampMs,
-                            activeFast.timezone,
-                          ).goalMet
-                            ? "#27ae60"
-                            : "#3498db",
-                        )}
-                      >
-                        Stop Fast
-                      </button>
-                    )
-                  : !fastEndEditing && (
-                      <button
-                        onClick={startFast}
-                        style={actionStyle(
-                          urgencyColors[getNextFastPrediction().urgency],
-                        )}
-                      >
-                        Start Fast
-                      </button>
-                    )}
+                              ? "#27ae60"
+                              : "#3498db",
+                          )}
+                        >
+                          Stop Fast
+                        </button>
+                      )
+                    : !fastEndEditing && (
+                        <button
+                          onClick={startFast}
+                          style={actionStyle(
+                            urgencyColors[getNextFastPrediction().urgency],
+                          )}
+                        >
+                          Start Fast
+                        </button>
+                      )}
               </div>
             );
           })()}
@@ -622,30 +632,34 @@ export default function Dashboard({ model }) {
                             </div>
                           </div>
 
-                          <div
-                            style={{ textAlign: "center", marginTop: "1rem" }}
-                          >
-                            <button
-                              onClick={() => {
-                                setTimelineEditingKey(null);
-                                setActiveFastDraft({ ...activeFast });
-                                setEditActiveFastTime(activeFast.startTime);
-                                setEditActiveFastDate(activeFast.startDateKey);
-                                setEditingActiveFastStart(true);
-                              }}
-                              style={{
-                                background: "none",
-                                border: "none",
-                                padding: "0.25rem 0.5rem",
-                                color: "#666",
-                                fontWeight: "600",
-                                fontSize: "13px",
-                                cursor: "pointer",
-                              }}
+                          {fastActions && (
+                            <div
+                              style={{ textAlign: "center", marginTop: "1rem" }}
                             >
-                              Edit start time
-                            </button>
-                          </div>
+                              <button
+                                onClick={() => {
+                                  setTimelineEditingKey(null);
+                                  setActiveFastDraft({ ...activeFast });
+                                  setEditActiveFastTime(activeFast.startTime);
+                                  setEditActiveFastDate(
+                                    activeFast.startDateKey,
+                                  );
+                                  setEditingActiveFastStart(true);
+                                }}
+                                style={{
+                                  background: "none",
+                                  border: "none",
+                                  padding: "0.25rem 0.5rem",
+                                  color: "#666",
+                                  fontWeight: "600",
+                                  fontSize: "13px",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                Edit start time
+                              </button>
+                            </div>
+                          )}
                           <LastEatingWindow
                             entries={entries}
                             fastStartMs={activeFast.startTimestampMs}
@@ -839,33 +853,35 @@ export default function Dashboard({ model }) {
                               >
                                 Last fast {fastingStatus.hours}h
                               </div>
-                              <div
-                                style={{
-                                  textAlign: "center",
-                                  marginTop: "0.5rem",
-                                }}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setTimelineEditingKey(null);
-                                    startEdit("fasting", lastFast);
-                                    setFastEndError("");
-                                    setEditingFastEnd(true);
-                                  }}
+                              {fastActions && (
+                                <div
                                   style={{
-                                    background: "none",
-                                    border: "none",
-                                    padding: "0.25rem 0.5rem",
-                                    color: "#666",
-                                    fontWeight: "600",
-                                    fontSize: "13px",
-                                    cursor: "pointer",
+                                    textAlign: "center",
+                                    marginTop: "0.5rem",
                                   }}
                                 >
-                                  Edit end time
-                                </button>
-                              </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setTimelineEditingKey(null);
+                                      startEdit("fasting", lastFast);
+                                      setFastEndError("");
+                                      setEditingFastEnd(true);
+                                    }}
+                                    style={{
+                                      background: "none",
+                                      border: "none",
+                                      padding: "0.25rem 0.5rem",
+                                      color: "#666",
+                                      fontWeight: "600",
+                                      fontSize: "13px",
+                                      cursor: "pointer",
+                                    }}
+                                  >
+                                    Edit end time
+                                  </button>
+                                </div>
+                              )}
                             </>
                           )}
                         </div>
@@ -937,442 +953,478 @@ export default function Dashboard({ model }) {
         </div>
       )}
 
-      {!weightDone && <WeightCard model={model} />}
+      {!weightDone && places.weight !== null && model.canEdit && (
+        <div style={{ order: places.weight }}>
+          <WeightCard model={model} />
+        </div>
+      )}
+      {places.vitals !== null && (
+        <LastReadingCard
+          model={model}
+          category="vitals"
+          place={places.vitals}
+        />
+      )}
+      {places.sleep !== null && (
+        <LastReadingCard model={model} category="sleep" place={places.sleep} />
+      )}
 
-      {(() => {
-        const now = new Date();
-        const nowTotalMin = now.getHours() * 60 + now.getMinutes();
-        // Today's pending items, including ones moved here from another
-        // day; items moved away to another day wait there instead.
-        const dayPlan = planForDay(
-          { entries, recurringSupps, recurringGym, recurringMeals },
-          currentDate,
-          scheduledOn,
-        );
-        const allPendingItems = dayPlan.filter(
-          ({ item, done, failed }) =>
-            !done && !failed && !item.movedAway && item.time,
-        );
-        const todayKey = localDate(Date.now(), appSettings.timezone);
-        const viewingToday = currentDate === todayKey;
-        // Booked medical visits in the next 7 days (and past ones still
-        // open) show here too; tapping one opens it on the Plan screen.
-        const soonVisits = viewingToday
-          ? upcomingVisits(medicalVisits, todayKey)
-          : [];
-        const visitRows = soonVisits.length > 0 && (
-          <UpcomingVisitRows
-            visits={soonVisits}
-            today={todayKey}
-            formatTime12h={formatTime12h}
-            onOpen={(id) => {
-              setOpenVisitId(id);
+      {places.upcoming !== null && (
+        <div style={{ order: places.upcoming }}>
+          {(() => {
+            const now = new Date();
+            const nowTotalMin = now.getHours() * 60 + now.getMinutes();
+            // Today's pending items, including ones moved here from another
+            // day; items moved away to another day wait there instead.
+            const dayPlan = planForDay(
+              { entries, recurringSupps, recurringGym, recurringMeals },
+              currentDate,
+              scheduledOn,
+            );
+            const allPendingItems = dayPlan.filter(
+              ({ item, done, failed }) =>
+                !done && !failed && !item.movedAway && item.time,
+            );
+            const todayKey = localDate(Date.now(), appSettings.timezone);
+            const viewingToday = currentDate === todayKey;
+            // Booked medical visits in the next 7 days (and past ones still
+            // open) show here too; tapping one opens it on the Plan screen.
+            const soonVisits = viewingToday
+              ? upcomingVisits(medicalVisits, todayKey)
+              : [];
+            const visitRows = soonVisits.length > 0 && (
+              <UpcomingVisitRows
+                visits={soonVisits}
+                today={todayKey}
+                formatTime12h={formatTime12h}
+                onOpen={(id) => {
+                  setOpenVisitId(id);
+                  setActiveTab("plan");
+                  window.scrollTo(0, 0);
+                }}
+              />
+            );
+            const divider = (
+              <div
+                style={{ borderTop: "1px solid #e0e0e0", margin: "0.85rem 0" }}
+              />
+            );
+            // Nothing planned at all: no card (unless a visit is coming up).
+            // Everything handled: one line, still with the way to the Plan.
+            if (dayPlan.length === 0)
+              return visitRows ? (
+                <div
+                  id="upcoming-card"
+                  style={{ ...styles.card, padding: "1rem 1.5rem 0.4rem" }}
+                >
+                  {visitRows}
+                </div>
+              ) : null;
+            const openPlan = () => {
               setActiveTab("plan");
               window.scrollTo(0, 0);
-            }}
-          />
-        );
-        const divider = (
-          <div
-            style={{ borderTop: "1px solid #e0e0e0", margin: "0.85rem 0" }}
-          />
-        );
-        // Nothing planned at all: no card (unless a visit is coming up).
-        // Everything handled: one line, still with the way to the Plan.
-        if (dayPlan.length === 0)
-          return visitRows ? (
-            <div
-              id="upcoming-card"
-              style={{ ...styles.card, padding: "1rem 1.5rem 0.4rem" }}
-            >
-              {visitRows}
-            </div>
-          ) : null;
-        const openPlan = () => {
-          setActiveTab("plan");
-          window.scrollTo(0, 0);
-        };
-        const planLink = (text) => (
-          <button
-            type="button"
-            onClick={openPlan}
-            style={{
-              border: 0,
-              padding: 0,
-              background: "transparent",
-              color: "#6b46c1",
-              fontSize: "15px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            {text}
-          </button>
-        );
-        if (allPendingItems.length === 0)
-          return (
-            <div
-              id="upcoming-card"
-              style={{ ...styles.card, padding: "1rem 1.5rem" }}
-            >
-              <span style={{ fontSize: "15px", color: "#555" }}>
-                🔔 Nothing else planned {viewingToday ? "today" : "that day"}
-                {" · "}
-              </span>
-              {planLink("See plan ›")}
-              {visitRows && (
-                <>
-                  {divider}
-                  {visitRows}
-                </>
-              )}
-            </div>
-          );
-
-        // Only show the nearest-scheduled item(s) — once marked done/skipped, the next one surfaces automatically
-        const nearestTime = allPendingItems[0].item.time;
-        const upcomingItems = allPendingItems.filter(
-          ({ item }) => item.time === nearestTime,
-        );
-        // Today, while the next item is more than an hour away, the card
-        // folds to one line; within the hour (or overdue) it's open.
-        const [nearestH, nearestM] = nearestTime.split(":").map(Number);
-        const farAway =
-          viewingToday && nearestH * 60 + nearestM - nowTotalMin > 60;
-        const confirmingHere = upcomingItems.some(
-          ({ type, rowId }) => planKinds[type].confirmingId === rowId,
-        );
-        if (farAway && !upcomingOpen && !confirmingHere)
-          return (
-            <div
-              id="upcoming-card"
-              style={{ ...styles.card, padding: "1rem 1.5rem" }}
-            >
-              <div
-                role="button"
-                tabIndex={0}
-                aria-expanded={false}
-                onClick={() => setUpcomingOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") setUpcomingOpen(true);
-                }}
+            };
+            const planLink = (text) => (
+              <button
+                type="button"
+                onClick={openPlan}
                 style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.5rem",
+                  border: 0,
+                  padding: 0,
+                  background: "transparent",
+                  color: "#6b46c1",
+                  fontSize: "15px",
+                  fontWeight: 700,
                   cursor: "pointer",
                 }}
               >
-                <span
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    display: "flex",
-                    fontSize: "15px",
-                    color: "#555",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  <span>🔔 Next at {formatTime12h(nearestTime)} ·&nbsp;</span>
-                  {/* Only the name shortens, so "+N more" always shows. */}
-                  <span
-                    style={{
-                      minWidth: 0,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {upcomingItems[0].item.name}
-                  </span>
-                  {upcomingItems.length > 1 && (
-                    <span>&nbsp;+{upcomingItems.length - 1} more</span>
-                  )}
-                </span>
-                <span style={{ fontSize: "14px", color: "#666" }}>▼</span>
-              </div>
-              {visitRows && (
-                <>
-                  {divider}
-                  {visitRows}
-                </>
-              )}
-            </div>
-          );
-        return (
-          <div id="upcoming-card" style={styles.card}>
-            <div
-              style={{
-                ...styles.cardTitle,
-                ...(farAway ? { cursor: "pointer" } : {}),
-              }}
-              onClick={farAway ? () => setUpcomingOpen(false) : undefined}
-            >
-              <span>🔔 Upcoming</span>
-              {farAway && (
-                <span style={{ fontSize: "14px", color: "#666" }}>▲</span>
-              )}
-            </div>
-            {upcomingItems.map(({ item, type, key, scheduledDate, rowId }) => {
-              const kind = planKinds[type];
-              const typeIcon = kind.icon;
-              const failedKey = key;
-              const {
-                confirmingId,
-                setConfirmingId,
-                confirmTimeVal,
-                setConfirmTimeVal,
-                confirmDateVal,
-                setConfirmDateVal,
-                onConfirmDone,
-              } = kind;
-              const isConfirming = confirmingId === rowId;
-              const [h, m] = item.time.split(":").map(Number);
-              const scheduledMin = h * 60 + m;
-              const diffMin = scheduledMin - nowTotalMin;
-              let urgencyColor, urgencyBg;
-              if (diffMin > 60) {
-                urgencyColor = "#999";
-                urgencyBg = "#f5f5f5";
-              } else if (diffMin > 0) {
-                urgencyColor = "#27ae60";
-                urgencyBg = "#eafaf1";
-              } else if (diffMin > -60) {
-                urgencyColor = "#856404";
-                urgencyBg = "#fff3cd";
-              } else {
-                urgencyColor = "#c0392b";
-                urgencyBg = "#fdecea";
-              }
-              if (isConfirming) {
-                return (
-                  <div
-                    key={rowId}
-                    style={{
-                      padding: "1rem 1.25rem",
-                      backgroundColor: "#fff",
-                      border: "2px solid #333",
-                      borderRadius: "8px",
-                      marginBottom: "0.75rem",
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontWeight: "600",
-                        fontSize: "17px",
-                        marginBottom: "0.75rem",
-                      }}
-                    >
-                      {typeIcon} {item.name}
-                    </div>
-                    <MoveTime
-                      item={item}
-                      styles={styles}
-                      formatTime12h={formatTime12h}
-                      scheduledDate={scheduledDate}
-                      viewedDate={currentDate}
-                      onMove={async (time, date) => {
-                        if (
-                          !(await moveRecurring(
-                            failedKey,
-                            time,
-                            date,
-                            scheduledDate,
-                          ))
-                        )
-                          return;
-                        setConfirmingId(null);
-                        setConfirmNotes("");
-                      }}
-                    >
-                      <label
-                        style={{
-                          fontSize: "13px",
-                          color: "#666",
-                        }}
-                      >
-                        Date
-                      </label>
-                      <input
-                        type="date"
-                        value={confirmDateVal}
-                        max={getTodayDateKey()}
-                        onChange={(e) => setConfirmDateVal(e.target.value)}
-                        style={styles.editInput}
-                      />
-                      <label
-                        style={{
-                          fontSize: "13px",
-                          color: "#666",
-                        }}
-                      >
-                        Time
-                      </label>
-                      <input
-                        type="time"
-                        value={confirmTimeVal}
-                        onChange={(e) => setConfirmTimeVal(e.target.value)}
-                        style={styles.editInput}
-                      />
-                      <label
-                        style={{
-                          fontSize: "13px",
-                          color: "#666",
-                        }}
-                      >
-                        Notes (optional)
-                      </label>
-                      <textarea
-                        placeholder="e.g., dosage, duration..."
-                        value={confirmNotes}
-                        onChange={(e) => setConfirmNotes(e.target.value)}
-                        style={{
-                          ...styles.editInput,
-                          minHeight: "60px",
-                        }}
-                      />
-                      <div
-                        style={{
-                          display: "flex",
-                          gap: "0.5rem",
-                          marginTop: "0.5rem",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                        }}
-                      >
-                        <button
-                          onClick={async () => {
-                            if (
-                              !(await onConfirmDone(
-                                item,
-                                confirmTimeVal,
-                                confirmNotes,
-                                confirmDateVal || currentDate,
-                                scheduledDate,
-                              ))
-                            )
-                              return false;
-                            setConfirmingId(null);
-                            setConfirmNotes("");
-                          }}
-                          style={styles.saveButton}
-                        >
-                          Confirm
-                        </button>
-                        <button
-                          onClick={() => {
-                            setConfirmingId(null);
-                            setConfirmNotes("");
-                          }}
-                          style={styles.cancelButton}
-                        >
-                          Cancel
-                        </button>
-                        <span
-                          onClick={async () => {
-                            if (
-                              !(await markRecurringFailed(
-                                failedKey,
-                                scheduledDate,
-                              ))
-                            )
-                              return false;
-                            setConfirmingId(null);
-                            setConfirmNotes("");
-                          }}
-                          style={{
-                            color: "#e74c3c",
-                            fontWeight: "700",
-                            fontSize: "15px",
-                            cursor: "pointer",
-                            marginLeft: "auto",
-                          }}
-                        >
-                          Mark as Skipped
-                        </span>
-                      </div>
-                    </MoveTime>
-                  </div>
-                );
-              }
+                {text}
+              </button>
+            );
+            if (allPendingItems.length === 0)
               return (
                 <div
-                  key={rowId}
-                  onClick={() => {
-                    setConfirmingId(rowId);
-                    setConfirmTimeVal(getCurrentTimeHHMM());
-                    setConfirmDateVal(currentDate);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "0.75rem",
-                    padding: "1rem 1.25rem",
-                    backgroundColor: urgencyBg,
-                    border: `2px solid ${urgencyColor}`,
-                    borderRadius: "8px",
-                    marginBottom: "0.75rem",
-                    cursor: "pointer",
-                  }}
+                  id="upcoming-card"
+                  style={{ ...styles.card, padding: "1rem 1.5rem" }}
                 >
-                  <div
-                    style={{
-                      fontSize: "18px",
-                    }}
-                  >
-                    {typeIcon}
-                  </div>
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontWeight: "600",
-                        fontSize: "17px",
-                        color: "#333",
-                      }}
-                    >
-                      {item.name}
-                    </div>
-                    {item.moved && (
-                      <div
-                        style={{
-                          fontSize: "13px",
-                          color: "#888",
-                          marginTop: "2px",
-                        }}
-                      >
-                        {movedNote(item, formatTime12h)}
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: "14px",
-                      color: urgencyColor,
-                      fontWeight: "600",
-                    }}
-                  >
-                    {diffMin <= -60
-                      ? `Overdue · ${formatTime12h(item.time)}`
-                      : diffMin <= 0
-                        ? `Due now · ${formatTime12h(item.time)}`
-                        : formatTime12h(item.time)}
-                  </div>
+                  <span style={{ fontSize: "15px", color: "#555" }}>
+                    🔔 Nothing else planned{" "}
+                    {viewingToday ? "today" : "that day"}
+                    {" · "}
+                  </span>
+                  {planLink("See plan ›")}
+                  {visitRows && (
+                    <>
+                      {divider}
+                      {visitRows}
+                    </>
+                  )}
                 </div>
               );
-            })}
-            {visitRows}
-            <div style={{ marginTop: "0.75rem" }}>
-              {planLink(viewingToday ? "See plan for today ›" : "See plan ›")}
-            </div>
-          </div>
-        );
-      })()}
 
-      <Timeline model={model} />
+            // Only show the nearest-scheduled item(s) — once marked done/skipped, the next one surfaces automatically
+            const nearestTime = allPendingItems[0].item.time;
+            const upcomingItems = allPendingItems.filter(
+              ({ item }) => item.time === nearestTime,
+            );
+            // Today, while the next item is more than an hour away, the card
+            // folds to one line; within the hour (or overdue) it's open.
+            const [nearestH, nearestM] = nearestTime.split(":").map(Number);
+            const farAway =
+              viewingToday && nearestH * 60 + nearestM - nowTotalMin > 60;
+            const confirmingHere = upcomingItems.some(
+              ({ type, rowId }) => planKinds[type].confirmingId === rowId,
+            );
+            if (farAway && !upcomingOpen && !confirmingHere)
+              return (
+                <div
+                  id="upcoming-card"
+                  style={{ ...styles.card, padding: "1rem 1.5rem" }}
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={false}
+                    onClick={() => setUpcomingOpen(true)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ")
+                        setUpcomingOpen(true);
+                    }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.5rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: "flex",
+                        fontSize: "15px",
+                        color: "#555",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      <span>
+                        🔔 Next at {formatTime12h(nearestTime)} ·&nbsp;
+                      </span>
+                      {/* Only the name shortens, so "+N more" always shows. */}
+                      <span
+                        style={{
+                          minWidth: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                        }}
+                      >
+                        {upcomingItems[0].item.name}
+                      </span>
+                      {upcomingItems.length > 1 && (
+                        <span>&nbsp;+{upcomingItems.length - 1} more</span>
+                      )}
+                    </span>
+                    <span style={{ fontSize: "14px", color: "#666" }}>▼</span>
+                  </div>
+                  {visitRows && (
+                    <>
+                      {divider}
+                      {visitRows}
+                    </>
+                  )}
+                </div>
+              );
+            return (
+              <div id="upcoming-card" style={styles.card}>
+                <div
+                  style={{
+                    ...styles.cardTitle,
+                    ...(farAway ? { cursor: "pointer" } : {}),
+                  }}
+                  onClick={farAway ? () => setUpcomingOpen(false) : undefined}
+                >
+                  <span>🔔 Upcoming</span>
+                  {farAway && (
+                    <span style={{ fontSize: "14px", color: "#666" }}>▲</span>
+                  )}
+                </div>
+                {upcomingItems.map(
+                  ({ item, type, key, scheduledDate, rowId }) => {
+                    const kind = planKinds[type];
+                    const typeIcon = kind.icon;
+                    const failedKey = key;
+                    const {
+                      confirmingId,
+                      setConfirmingId,
+                      confirmTimeVal,
+                      setConfirmTimeVal,
+                      confirmDateVal,
+                      setConfirmDateVal,
+                      onConfirmDone,
+                    } = kind;
+                    const isConfirming = confirmingId === rowId;
+                    const [h, m] = item.time.split(":").map(Number);
+                    const scheduledMin = h * 60 + m;
+                    const diffMin = scheduledMin - nowTotalMin;
+                    let urgencyColor, urgencyBg;
+                    if (diffMin > 60) {
+                      urgencyColor = "#999";
+                      urgencyBg = "#f5f5f5";
+                    } else if (diffMin > 0) {
+                      urgencyColor = "#27ae60";
+                      urgencyBg = "#eafaf1";
+                    } else if (diffMin > -60) {
+                      urgencyColor = "#856404";
+                      urgencyBg = "#fff3cd";
+                    } else {
+                      urgencyColor = "#c0392b";
+                      urgencyBg = "#fdecea";
+                    }
+                    if (isConfirming) {
+                      return (
+                        <div
+                          key={rowId}
+                          style={{
+                            padding: "1rem 1.25rem",
+                            backgroundColor: "#fff",
+                            border: "2px solid #333",
+                            borderRadius: "8px",
+                            marginBottom: "0.75rem",
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontWeight: "600",
+                              fontSize: "17px",
+                              marginBottom: "0.75rem",
+                            }}
+                          >
+                            {typeIcon} {item.name}
+                          </div>
+                          <MoveTime
+                            item={item}
+                            styles={styles}
+                            formatTime12h={formatTime12h}
+                            scheduledDate={scheduledDate}
+                            viewedDate={currentDate}
+                            onMove={async (time, date) => {
+                              if (
+                                !(await moveRecurring(
+                                  failedKey,
+                                  time,
+                                  date,
+                                  scheduledDate,
+                                ))
+                              )
+                                return;
+                              setConfirmingId(null);
+                              setConfirmNotes("");
+                            }}
+                          >
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Date
+                            </label>
+                            <input
+                              type="date"
+                              value={confirmDateVal}
+                              max={getTodayDateKey()}
+                              onChange={(e) =>
+                                setConfirmDateVal(e.target.value)
+                              }
+                              style={styles.editInput}
+                            />
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Time
+                            </label>
+                            <input
+                              type="time"
+                              value={confirmTimeVal}
+                              onChange={(e) =>
+                                setConfirmTimeVal(e.target.value)
+                              }
+                              style={styles.editInput}
+                            />
+                            <label
+                              style={{
+                                fontSize: "13px",
+                                color: "#666",
+                              }}
+                            >
+                              Notes (optional)
+                            </label>
+                            <textarea
+                              placeholder="e.g., dosage, duration..."
+                              value={confirmNotes}
+                              onChange={(e) => setConfirmNotes(e.target.value)}
+                              style={{
+                                ...styles.editInput,
+                                minHeight: "60px",
+                              }}
+                            />
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: "0.5rem",
+                                marginTop: "0.5rem",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                              }}
+                            >
+                              <button
+                                onClick={async () => {
+                                  if (
+                                    !(await onConfirmDone(
+                                      item,
+                                      confirmTimeVal,
+                                      confirmNotes,
+                                      confirmDateVal || currentDate,
+                                      scheduledDate,
+                                    ))
+                                  )
+                                    return false;
+                                  setConfirmingId(null);
+                                  setConfirmNotes("");
+                                }}
+                                style={styles.saveButton}
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setConfirmingId(null);
+                                  setConfirmNotes("");
+                                }}
+                                style={styles.cancelButton}
+                              >
+                                Cancel
+                              </button>
+                              <span
+                                onClick={async () => {
+                                  if (
+                                    !(await markRecurringFailed(
+                                      failedKey,
+                                      scheduledDate,
+                                    ))
+                                  )
+                                    return false;
+                                  setConfirmingId(null);
+                                  setConfirmNotes("");
+                                }}
+                                style={{
+                                  color: "#e74c3c",
+                                  fontWeight: "700",
+                                  fontSize: "15px",
+                                  cursor: "pointer",
+                                  marginLeft: "auto",
+                                }}
+                              >
+                                Mark as Skipped
+                              </span>
+                            </div>
+                          </MoveTime>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div
+                        key={rowId}
+                        onClick={() => {
+                          // View-only on someone's Home: nothing to confirm.
+                          if (!model.canEdit) return;
+                          setConfirmingId(rowId);
+                          setConfirmTimeVal(getCurrentTimeHHMM());
+                          setConfirmDateVal(currentDate);
+                        }}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.75rem",
+                          padding: "1rem 1.25rem",
+                          backgroundColor: urgencyBg,
+                          border: `2px solid ${urgencyColor}`,
+                          borderRadius: "8px",
+                          marginBottom: "0.75rem",
+                          cursor: "pointer",
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: "18px",
+                          }}
+                        >
+                          {typeIcon}
+                        </div>
+                        <div
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                          }}
+                        >
+                          <div
+                            style={{
+                              fontWeight: "600",
+                              fontSize: "17px",
+                              color: "#333",
+                            }}
+                          >
+                            {item.name}
+                          </div>
+                          {item.moved && (
+                            <div
+                              style={{
+                                fontSize: "13px",
+                                color: "#888",
+                                marginTop: "2px",
+                              }}
+                            >
+                              {movedNote(item, formatTime12h)}
+                            </div>
+                          )}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "14px",
+                            color: urgencyColor,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {diffMin <= -60
+                            ? `Overdue · ${formatTime12h(item.time)}`
+                            : diffMin <= 0
+                              ? `Due now · ${formatTime12h(item.time)}`
+                              : formatTime12h(item.time)}
+                        </div>
+                      </div>
+                    );
+                  },
+                )}
+                {visitRows}
+                <div style={{ marginTop: "0.75rem" }}>
+                  {planLink(
+                    viewingToday ? "See plan for today ›" : "See plan ›",
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {places.today !== null && (
+        <div style={{ order: places.today }}>
+          <Timeline model={model} />
+        </div>
+      )}
     </div>
   );
 }

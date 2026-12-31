@@ -410,6 +410,94 @@ describe("editor-role sharing", () => {
         ).status,
       ).toBe(400);
   });
+  test("an editor can set the owner's Home cards through the shared commit, and no other setting", async () => {
+    // Read straight from the database: the owner's /state reads are
+    // budgeted per minute, and this file already spends most of them.
+    const settingsOf = async () => {
+      const [row] = await database.client<
+        { id: string; revision: number; data: Record<string, unknown> }[]
+      >`SELECT id, revision, data FROM tracking_settings WHERE user_id=${ownerId}`;
+      return row
+        ? ({
+            id: row.id,
+            kind: "settings",
+            date: null,
+            category: null,
+            revision: Number(row.revision),
+            data: row.data,
+          } as unknown as Row)
+        : undefined;
+    };
+    const before = await settingsOf();
+    const homeCards = {
+      order: ["weight", "fasting", "today", "upcoming", "vitals", "sleep"],
+      hidden: ["fasting"],
+    };
+    // The editor tries to slip in other changes alongside the Home cards,
+    // with a made-up row id: only the Home cards land, on the owner's row.
+    const res = await request(`/shared/${ownerId}/commit`, viewerCookie, {
+      operations: [
+        {
+          action: "put",
+          row: {
+            id: crypto.randomUUID(),
+            kind: "settings",
+            date: null,
+            category: null,
+            revision: before?.revision ?? 0,
+            data: {
+              ...(before?.data ?? {}),
+              fastingGoalHours: 99,
+              timezone: "Pacific/Auckland",
+              homeCards,
+            },
+          },
+        },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const after = await settingsOf();
+    expect(after?.data.homeCards).toEqual(homeCards);
+    if (before) {
+      expect(after!.id).toBe(before.id);
+      const { homeCards: _new, ...rest } = after!.data;
+      const { homeCards: _old, ...restBefore } = before.data;
+      expect(rest).toEqual(restBefore);
+    }
+    // An unknown card, or a repeated one, is refused, and so is deleting
+    // the owner's settings.
+    for (const cards of [
+      { order: ["fasting", "steps"], hidden: [] },
+      { order: ["fasting", "fasting"], hidden: [] },
+    ])
+      expect(
+        (
+          await request(`/shared/${ownerId}/commit`, viewerCookie, {
+            operations: [
+              {
+                action: "put",
+                row: { ...after!, data: { ...after!.data, homeCards: cards } },
+              },
+            ],
+          })
+        ).status,
+      ).toBe(400);
+    expect(
+      (
+        await request(`/shared/${ownerId}/commit`, viewerCookie, {
+          operations: [
+            {
+              action: "delete",
+              kind: "settings",
+              id: after!.id,
+              revision: after!.revision,
+            },
+          ],
+        })
+      ).status,
+    ).toBe(400);
+    expect((await settingsOf())?.data.homeCards).toEqual(homeCards);
+  });
   test("demoting back to viewer revokes write access", async () => {
     await request("/shares", ownerCookie, {
       email: viewerEmail,
@@ -535,6 +623,42 @@ describe("reading a screenshot for a shared Timeline", () => {
         })
       ).status,
     ).toBe(503);
+  });
+  test("one's own 📸 picture can be read for any kind of entry", async () => {
+    const res = await request(
+      "/screenshot",
+      ownerCookie,
+      {
+        images: [{ image: screenshot.image, mediaType: "image/png" }],
+        today: screenshot.today,
+        viewedDate: screenshot.today,
+        all: true,
+      },
+      crypto.randomUUID(),
+      readerApp,
+    );
+    expect(res.status).toBe(200);
+    const { readings } = (await res.json()) as {
+      readings: { category: string }[];
+    };
+    expect(readings.some((r) => r.category === "vitals")).toBe(true);
+    // "all" can only be switched on, never sent as anything else.
+    expect(
+      (
+        await request(
+          "/screenshot",
+          ownerCookie,
+          {
+            images: [{ image: screenshot.image, mediaType: "image/png" }],
+            today: screenshot.today,
+            viewedDate: screenshot.today,
+            all: "yes",
+          },
+          crypto.randomUUID(),
+          readerApp,
+        )
+      ).status,
+    ).toBe(400);
   });
   test("the reader gets the note and the owner's timezone", async () => {
     const seen: { note?: string; timezone?: string; foodOnly?: boolean }[] = [];
