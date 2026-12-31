@@ -86,6 +86,7 @@ export default function Timeline({ model }) {
   );
   const expanded = open || timelineEditingKey !== null;
   // Today: how long since the last meal ended, kept up to date each minute.
+  // A fasting idea, so only when Fasting is tracked.
   const [, setTick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setTick((tick) => tick + 1), 60000);
@@ -93,7 +94,7 @@ export default function Timeline({ model }) {
   }, []);
   const nowMs = Date.now();
   const lastMeal =
-    currentDate === getTodayDateKey()
+    currentDate === getTodayDateKey() && !appSettings.hideFastingCard
       ? lastMealEnd(entries, { timezone: appSettings.timezone, nowMs })
       : null;
   const sinceMeal =

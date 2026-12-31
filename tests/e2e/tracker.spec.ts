@@ -2799,6 +2799,25 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
     card.getByText("1 entry · latest: Porridge, 10:45 AM", { exact: true }),
   ).toBeVisible();
   await expect(card.getByTestId("since-last-meal")).toHaveCount(0);
+
+  // Time since a meal is a fasting idea: not shown when Fasting isn't
+  // tracked.
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(card.getByTestId("since-last-meal")).toBeVisible();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const homeCards = page.locator("#home-cards-card");
+  await homeCards.getByText("🏠 Home cards", { exact: true }).click();
+  await homeCards.getByRole("checkbox", { name: "Track Fasting" }).uncheck();
+  await expect(homeCards.getByTestId("home-card-fasting")).toHaveAttribute(
+    "data-section",
+    "hidden",
+  );
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(
+    card.getByText("1 entry · latest: Toast, 12:00 AM", { exact: true }),
+  ).toBeVisible();
+  await expect(card.getByTestId("since-last-meal")).toHaveCount(0);
+  await expect(card).not.toContainText("since last meal");
 });
 
 test("Settings cards start folded with a one-line summary each", async ({
