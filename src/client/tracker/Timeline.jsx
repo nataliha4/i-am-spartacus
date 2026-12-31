@@ -21,6 +21,7 @@ export default function Timeline({ model }) {
     editActiveFastDate,
     setEditActiveFastDate,
     saveActiveFastStartTime,
+    deleteActiveFast,
     entries,
     appSettings,
     currentDate,
@@ -207,6 +208,15 @@ export default function Timeline({ model }) {
                           style={styles.cancelButton}
                         >
                           Cancel
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (!(await deleteActiveFast())) return false;
+                            setTimelineEditingKey(null);
+                          }}
+                          style={styles.deleteButton}
+                        >
+                          Delete
                         </button>
                       </div>
                     </div>

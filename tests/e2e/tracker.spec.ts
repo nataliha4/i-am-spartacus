@@ -3873,3 +3873,54 @@ test("next steps are read from a visit's papers, kept when edited, and can be re
       nextStepsEdited: true,
     });
 });
+
+test("a running fast can be deleted, after a confirm, from the Timeline or the Fasting card", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const fasting = page.locator("#fasting-card");
+  const fasts = async () =>
+    (await (await page.request.get("/api/v1/state")).json()).rows.filter(
+      (row: { kind: string }) => row.kind === "fast",
+    ).length;
+
+  // From the Day Timeline's "Fast started": declining the confirm keeps it.
+  await page.getByRole("button", { name: "Start Fast", exact: true }).click();
+  await expect(
+    fasting.getByRole("button", { name: "Stop Fast" }),
+  ).toBeVisible();
+  await openTimeline(page);
+  const timeline = page.locator("#day-timeline-card");
+  await timeline
+    .locator("[data-open]")
+    .filter({ hasText: "Fast started" })
+    .click();
+  await timeline.getByRole("button", { name: "Edit", exact: true }).click();
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toBe("Delete this fast? It won't be saved.");
+    void dialog.dismiss();
+  });
+  await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(timeline.getByText("Actual fast start time")).toBeVisible();
+  expect(await fasts()).toBe(1);
+  page.once("dialog", (dialog) => void dialog.accept());
+  await timeline.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    fasting.getByRole("button", { name: "Start Fast", exact: true }),
+  ).toBeVisible();
+  await expect.poll(fasts).toBe(0);
+
+  // From the Fasting card's Edit start time.
+  await fasting
+    .getByRole("button", { name: "Start Fast", exact: true })
+    .click();
+  await fasting.getByRole("button", { name: /You're Fasting!/ }).click();
+  await fasting.getByRole("button", { name: "Edit start time" }).click();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await fasting.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(
+    fasting.getByRole("button", { name: "Start Fast", exact: true }),
+  ).toBeVisible();
+  await expect.poll(fasts).toBe(0);
+});

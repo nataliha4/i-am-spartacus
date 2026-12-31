@@ -82,6 +82,7 @@ export default function Dashboard({ model }) {
     editActiveFastDate,
     setEditActiveFastDate,
     saveActiveFastStartTime,
+    deleteActiveFast,
     setTimelineEditingKey,
     timelineEditingKey,
     editingCategory,
@@ -349,6 +350,15 @@ export default function Dashboard({ model }) {
                       style={styles.cancelButton}
                     >
                       Cancel
+                    </button>
+                    <button
+                      onClick={async () => {
+                        if (await deleteActiveFast())
+                          setEditingActiveFastStart(false);
+                      }}
+                      style={styles.deleteButton}
+                    >
+                      Delete
                     </button>
                   </div>
                 </div>

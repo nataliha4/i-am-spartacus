@@ -792,3 +792,9 @@ see the ongoing conversation for what's actively being worked on.
     related to, notes ▼" link (the one-line Related to summary is gone).
     Unopened, the symptom is logged now with the usual relations; Notes
     with text keep it open.
+
+97. **Delete a running fast.** The running fast's start-time editor, on the
+    Day Timeline ("✅ Fast started") and on the ⏳ Fasting card, has Delete.
+    After a confirm ("Delete this fast? It won't be saved.") it removes the
+    open fast row, so nothing goes to history and the app shows Start Fast
+    again. Completed fasts were already deletable from their entries.

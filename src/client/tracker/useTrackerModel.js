@@ -186,6 +186,13 @@ export default () => {
       startTimestampMs,
     });
   };
+  // Deletes the running fast outright (after a confirm): nothing is saved to
+  // history, and the app goes back to not fasting.
+  const deleteActiveFast = async () => {
+    if (!activeFast) return false;
+    if (!window.confirm("Delete this fast? It won't be saved.")) return false;
+    return await removeEntity("fast", activeFast.id, activeFast._revision);
+  };
   const getElapsedFastLabel = () => {
     if (!activeFast) return "";
     const elapsedMs = Date.now() - activeFast.startTimestampMs;
@@ -1706,6 +1713,7 @@ export default () => {
     startFast,
     stopFast,
     saveActiveFastStartTime,
+    deleteActiveFast,
     getElapsedFastLabel,
     getNextFastPrediction,
     getFastTargetEnd,
