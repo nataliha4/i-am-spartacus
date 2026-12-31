@@ -83,6 +83,7 @@ export default function Dashboard({ model }) {
     setEditActiveFastDate,
     saveActiveFastStartTime,
     deleteActiveFast,
+    restartActiveFast,
     setTimelineEditingKey,
     timelineEditingKey,
     editingCategory,
@@ -134,6 +135,11 @@ export default function Dashboard({ model }) {
   };
   // The running fast's stats stay folded away until the header is tapped.
   const [fastDetailsOpen, setFastDetailsOpen] = useState(false);
+  // Stop Fast before the goal first asks: start over from now, or stop.
+  const [stopAsk, setStopAsk] = useState(false);
+  useEffect(() => {
+    if (!activeFast) setStopAsk(false);
+  }, [activeFast]);
   const [eatDetailsOpen, setEatDetailsOpen] = useState(false);
   // Upcoming folds to one line while today's next item is more than an
   // hour away; a tap opens it.
@@ -258,9 +264,19 @@ export default function Dashboard({ model }) {
                   </span>
                 )}
                 {activeFast
-                  ? !editingActiveFastStart && (
+                  ? !editingActiveFastStart &&
+                    !stopAsk && (
                       <button
-                        onClick={stopFast}
+                        onClick={() => {
+                          if (
+                            getFastTargetEnd(
+                              activeFast.startTimestampMs,
+                              activeFast.timezone,
+                            ).goalMet
+                          )
+                            void stopFast();
+                          else setStopAsk(true);
+                        }}
                         style={actionStyle(
                           getFastTargetEnd(
                             activeFast.startTimestampMs,
@@ -286,6 +302,68 @@ export default function Dashboard({ model }) {
               </div>
             );
           })()}
+          {activeFast && stopAsk && (
+            <div
+              role="group"
+              aria-label="Stop the fast early?"
+              data-testid="stop-fast-ask"
+              style={{
+                background: "#fff",
+                border: "2px solid #3498db",
+                borderRadius: "10px",
+                padding: "0.75rem 0.9rem",
+                margin: "0.25rem 0 0.75rem",
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: "16px" }}>
+                Stop after only {getElapsedFastLabel()}?
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  flexWrap: "wrap",
+                  marginTop: "0.6rem",
+                  alignItems: "center",
+                }}
+              >
+                <button
+                  onClick={async () => {
+                    if (await restartActiveFast()) setStopAsk(false);
+                  }}
+                  style={{
+                    ...styles.saveButton,
+                    backgroundColor: "#3498db",
+                  }}
+                >
+                  🔄 Start over from now
+                </button>
+                <button
+                  onClick={async () => {
+                    if (await stopFast()) setStopAsk(false);
+                  }}
+                  style={styles.cancelButton}
+                >
+                  Stop the fast
+                </button>
+                <button
+                  onClick={() => setStopAsk(false)}
+                  style={{
+                    border: 0,
+                    background: "none",
+                    padding: "0.4rem 0.25rem",
+                    fontFamily: "inherit",
+                    fontSize: "14px",
+                    fontWeight: 700,
+                    color: "#6c47c0",
+                    cursor: "pointer",
+                  }}
+                >
+                  Keep fasting
+                </button>
+              </div>
+            </div>
+          )}
           <div
             style={{
               fontSize: "16px",

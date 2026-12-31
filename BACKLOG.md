@@ -798,3 +798,9 @@ see the ongoing conversation for what's actively being worked on.
     After a confirm ("Delete this fast? It won't be saved.") it removes the
     open fast row, so nothing goes to history and the app shows Start Fast
     again. Completed fasts were already deletable from their entries.
+
+98. **Start a fast over instead of stopping it.** Stop Fast before the
+    fasting goal first asks "Stop after only 2h 45m?" with "🔄 Start over
+    from now" (moves the running fast's start to now; the stretch before
+    isn't kept), "Stop the fast" (ends it as before) and "Keep fasting"
+    (closes the question). At or past the goal, Stop Fast ends it at once.

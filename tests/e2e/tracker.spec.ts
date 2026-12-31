@@ -558,6 +558,10 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await openTimeline(page);
   await expect(timeline.getByText(/Fast started/)).toBeVisible();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  // Before the goal it asks first; these fasts really end.
+  await page
+    .getByRole("button", { name: "Stop the fast", exact: true })
+    .click();
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await openTimeline(page);
   await editEntry(timeline, /Fast ended/);
@@ -1573,6 +1577,10 @@ test("while eating, each meal shows as an apple on the eating bar", async ({
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  // Before the goal it asks first; these fasts really end.
+  await page
+    .getByRole("button", { name: "Stop the fast", exact: true })
+    .click();
   await expect(page.getByTestId("meal-marks")).toHaveCount(0);
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
@@ -1629,6 +1637,10 @@ test("while fasting, the details show the last eating window with its meals", as
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Start Fast", exact: true }).click();
   await page.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  // Before the goal it asks first; these fasts really end.
+  await page
+    .getByRole("button", { name: "Stop the fast", exact: true })
+    .click();
   await openAddEntry(page);
   await page.getByRole("button", { name: /Food/ }).click();
   await page.getByPlaceholder("What did you eat?").fill("Matcha latte");
@@ -3923,4 +3935,77 @@ test("a running fast can be deleted, after a confirm, from the Timeline or the F
     fasting.getByRole("button", { name: "Start Fast", exact: true }),
   ).toBeVisible();
   await expect.poll(fasts).toBe(0);
+});
+
+test("stopping a fast before its goal asks first: start over from now, stop, or keep fasting", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  const fasting = page.locator("#fasting-card");
+  const fastRows = async () =>
+    (await (await page.request.get("/api/v1/state")).json()).rows.filter(
+      (row: { kind: string }) => row.kind === "fast",
+    ) as {
+      data: { startTimestampMs: number; endTimestampMs: number | null };
+    }[];
+  await fasting
+    .getByRole("button", { name: "Start Fast", exact: true })
+    .click();
+  await expect.poll(async () => (await fastRows()).length).toBe(1);
+
+  // Move the start back 3 hours, so the fast is well short of its goal.
+  await fasting.getByRole("button", { name: /You're Fasting!/ }).click();
+  await fasting.getByRole("button", { name: "Edit start time" }).click();
+  const threeHoursAgo = await page.evaluate(() => {
+    const at = new Date(Date.now() - 3 * 3_600_000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return {
+      date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+    };
+  });
+  await fasting.getByLabel("Actual fast start date").fill(threeHoursAgo.date);
+  await fasting.getByLabel("Actual fast start time").fill(threeHoursAgo.time);
+  await fasting.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(
+    /^[23]h \d+m$/,
+  );
+
+  // Keep fasting closes the question and changes nothing.
+  await fasting.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  const ask = fasting.getByTestId("stop-fast-ask");
+  await expect(ask).toContainText(/Stop after only [23]h \d+m\?/);
+  await ask.getByRole("button", { name: "Keep fasting" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(
+    /^[23]h \d+m$/,
+  );
+
+  // Start over from now: the same fast, its start moved to now.
+  const before = Date.now();
+  await fasting.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  await ask.getByRole("button", { name: "🔄 Start over from now" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(fasting.getByTestId("fasting-elapsed")).toHaveText(/^0h \d+m$/);
+  await expect
+    .poll(async () => {
+      const rows = await fastRows();
+      return (
+        rows.length === 1 &&
+        rows[0]!.data.endTimestampMs === null &&
+        rows[0]!.data.startTimestampMs >= before - 1000
+      );
+    })
+    .toBe(true);
+
+  // Stop the fast ends it, as before.
+  await fasting.getByRole("button", { name: "Stop Fast", exact: true }).click();
+  await ask.getByRole("button", { name: "Stop the fast", exact: true }).click();
+  await expect(
+    fasting.getByRole("button", { name: "Start Fast", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await fastRows())[0]?.data.endTimestampMs !== null)
+    .toBe(true);
 });

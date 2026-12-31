@@ -186,6 +186,19 @@ export default () => {
       startTimestampMs,
     });
   };
+  // 🔄 Start over from now: the running fast's start moves to this moment;
+  // the stretch before it isn't kept.
+  const restartActiveFast = async () => {
+    if (!activeFast) return false;
+    const now = Date.now();
+    const timezone = activeFast.timezone || appSettings.timezone;
+    return await setActiveFast({
+      ...activeFast,
+      startTimestampMs: now,
+      startDateKey: localDate(now, timezone),
+      startTime: localTime(now, timezone),
+    });
+  };
   // Deletes the running fast outright (after a confirm): nothing is saved to
   // history, and the app goes back to not fasting.
   const deleteActiveFast = async () => {
@@ -1714,6 +1727,7 @@ export default () => {
     stopFast,
     saveActiveFastStartTime,
     deleteActiveFast,
+    restartActiveFast,
     getElapsedFastLabel,
     getNextFastPrediction,
     getFastTargetEnd,
