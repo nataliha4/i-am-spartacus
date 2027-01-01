@@ -3,18 +3,34 @@ import { createHash } from "node:crypto";
 import { connect } from "../../src/db/connection";
 import { createOperatorAuth } from "../../src/server/operator-auth";
 
-// Settings cards start folded; open the ones the tests work in.
-async function openSettingsCards(page: Page) {
-  for (const id of [
-    "recurring-pills-card",
-    "physical-activities-card",
-    "recurring-meals-card",
-  ]) {
-    const card = page.locator(`#${id}`);
-    await expect(card).toBeVisible();
-    if (await card.getByText("▼", { exact: true }).isVisible())
-      await card.locator("span").first().click();
-  }
+// Someone else's recurring pills, activities and meals: the 🔁 Recurring
+// card on their Plan, opened at one tab.
+async function openSharedRecurring(
+  page: Page,
+  tab: "Pills" | "Activities" | "Meals",
+) {
+  const card = page.locator("#shared-recurring-card").last();
+  await expect(card).toBeVisible();
+  if (await card.getByText("▼", { exact: true }).isVisible())
+    await card.locator("span").first().click();
+  await card.getByRole("tab", { name: new RegExp(`^${tab} \\(`) }).click();
+  return card;
+}
+
+// My recurring pills, activities and meals: the 🔁 Recurring card on Plan,
+// opened at one tab.
+async function openRecurring(
+  page: Page,
+  tab: "Pills" | "Activities" | "Meals",
+) {
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const card = page.locator("#recurring-card");
+  await expect(card).toBeVisible();
+  if (await card.getByText("▼", { exact: true }).isVisible())
+    await card.locator("span").first().click();
+  await card.getByRole("tab", { name: new RegExp(`^${tab} \\(`) }).click();
 }
 
 // Settings › Home cards: tick or untick Track for a category, and let the
@@ -203,7 +219,10 @@ test("family read-only sharing: add, view, and revoke", async ({
   await viewerPage
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();
-  await expect(viewerPage.getByText("🤸 Recurring Activities")).toBeVisible();
+  const viewerRecurring = await openSharedRecurring(viewerPage, "Activities");
+  await expect(
+    viewerRecurring.getByText("No recurring activities set up yet."),
+  ).toBeVisible();
   await expect(viewerPage.getByText("+ Add Recurring Activities")).toHaveCount(
     0,
   );
@@ -369,6 +388,7 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await editorPage
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();
+  await openSharedRecurring(editorPage, "Pills");
   const schedulePills = editorPage.locator("#shared-schedule-supplements");
   await expect(
     schedulePills.getByText("No recurring pills set up yet."),
@@ -382,11 +402,12 @@ test("editor-role sharing: add, edit, delete an entry, attributed on both sides"
   await expect(schedulePills.getByText("Levadopa")).toBeVisible();
   await expect(schedulePills.getByText("Daily at 8:00 AM")).toBeVisible();
 
-  // The owner sees the new recurring pill too, from their own Settings.
+  // The owner sees the new recurring pill too, on their own Plan.
   await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
-  await expect(page.getByText("Levadopa")).toBeVisible();
+  await openRecurring(page, "Pills");
+  await expect(
+    page.locator("#recurring-card").getByText("Levadopa"),
+  ).toBeVisible();
 
   await schedulePills.getByText("Levadopa").click();
   await editorPage.getByRole("button", { name: "Delete", exact: true }).click();
@@ -550,8 +571,7 @@ test("shared Timeline shows the owner's Upcoming recurring items, color-coded by
   const dueTime = `${String(now.getHours()).padStart(2, "0")}:${String(
     now.getMinutes(),
   ).padStart(2, "0")}`;
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -559,7 +579,9 @@ test("shared Timeline shows the owner's Upcoming recurring items, color-coded by
   await page
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(page.getByText("Levadopa")).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Levadopa"),
+  ).toBeVisible();
 
   await openFamilySharing(page);
   await page.getByText("+ Add someone to share with").click();
@@ -609,8 +631,7 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   const dueTime = `${String(now.getHours()).padStart(2, "0")}:${String(
     now.getMinutes(),
   ).padStart(2, "0")}`;
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -618,14 +639,18 @@ test("an editor can complete or skip the owner's Upcoming items from a shared Ti
   await page
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(page.getByText("Levadopa")).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Levadopa"),
+  ).toBeVisible();
   await page.getByText("+ Add Recurring Pills").click();
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Vitamin D");
   await addPillsCard.locator('input[type="time"]').fill(dueTime);
   await page
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(page.getByText("Vitamin D")).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Vitamin D"),
+  ).toBeVisible();
 
   await openFamilySharing(page);
   await page.getByText("+ Add someone to share with").click();
@@ -692,8 +717,7 @@ test("an editor can complete or skip every item due today from the shared Plan t
   // early morning and sorts first, which made the test depend on the hour.
   const dueTime = "00:01";
   const laterTime = "23:58";
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addPillsCard = page.locator("#add-recurring-pills-card");
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Levadopa");
@@ -701,14 +725,18 @@ test("an editor can complete or skip every item due today from the shared Plan t
   await page
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(page.getByText("Levadopa")).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Levadopa"),
+  ).toBeVisible();
   await page.getByText("+ Add Recurring Pills").click();
   await addPillsCard.getByPlaceholder("e.g., Magnesium").fill("Vitamin D");
   await addPillsCard.locator('input[type="time"]').fill(laterTime);
   await page
     .getByRole("button", { name: "Add Recurring Pills", exact: true })
     .click();
-  await expect(page.getByText("Vitamin D")).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Vitamin D"),
+  ).toBeVisible();
 
   await openFamilySharing(page);
   await page.getByText("+ Add someone to share with").click();
@@ -1375,6 +1403,7 @@ test("an editor schedules a meal for the owner and confirms it, logging a Food e
   await editorPage
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();
+  await openSharedRecurring(editorPage, "Meals");
   const meals = editorPage.locator("#shared-schedule-food");
   await expect(meals.getByText("No recurring meals set up yet.")).toBeVisible();
   await meals.getByText("+ Add Recurring Meals").click();
@@ -1416,9 +1445,10 @@ test("an editor schedules a meal for the owner and confirms it, logging a Food e
 
   // The owner sees the meal in their own Settings too.
   await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
-  await expect(page.getByText("Dinner", { exact: true })).toBeVisible();
+  await openRecurring(page, "Meals");
+  await expect(
+    page.locator("#recurring-card").getByText("Dinner", { exact: true }),
+  ).toBeVisible();
 
   await editorContext.close();
 });

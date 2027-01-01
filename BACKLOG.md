@@ -864,3 +864,12 @@ see the ongoing conversation for what's actively being worked on.
       Folded: "Target: 56 kg · Height: 165 cm". An untouched height keeps
       its saved value exactly (5′ 5″ would otherwise turn 165 cm into
       165.1); an impossible height can't be saved.
+
+104.  **One 🔁 Recurring card on Plan.** Recurring Pills, Physical
+      Activities and Recurring Meals are merged into one card at the bottom
+      of the Plan tab, with a tab per kind (💊 Pills N · 🏃 Activities N ·
+      🍽️ Meals N, in the person's colour), each with its own list and
+      - Add. Folded: "9 pills · 2 activities · 1 meal". They left Settings;
+        "Edit plan ›" now opens this card instead of going to Settings. A
+        shared person's Plan gets the same card, with the same edit access as
+        before. Typical Symptoms and Photo reading notes stay in Settings.

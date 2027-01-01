@@ -505,6 +505,7 @@ function PersonScreens({ owner, shell, color, parent }) {
       parseLocalDate={model.parseLocalDate}
       formatDateLocal={model.formatDateLocal}
       formatTime12h={model.formatTime12h}
+      color={color}
     />
   );
 }

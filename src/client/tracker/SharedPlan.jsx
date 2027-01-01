@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RecurringCard } from "./Recurring";
 import { api, ApiError } from "../api";
 import { localTime, scheduledOn } from "../../shared/model";
 import {
@@ -28,12 +29,12 @@ const emptyDraft = {
   createdDate: "",
 };
 
+// One kind's list and + Add, as a tab of the Recurring card.
 function ScheduleSection({
   ownerUserId,
   isEditor,
   items,
   category,
-  icon,
   label,
   placeholder,
   styles,
@@ -119,10 +120,7 @@ function ScheduleSection({
     .sort((a, b) => (a.time || "").localeCompare(b.time || ""));
 
   return (
-    <div style={styles.card} id={`shared-schedule-${category}`}>
-      <div style={styles.cardTitle}>
-        {icon} Recurring {label}
-      </div>
+    <div id={`shared-schedule-${category}`}>
       {error && (
         <p role="alert" style={{ color: "#e74c3c" }}>
           {error}
@@ -876,6 +874,7 @@ export default function SharedPlan({
   clearPlanMark,
   movePlanItem,
   saveTypicalSymptoms,
+  color,
 }) {
   const isEditor = owner.role === "editor";
   return (
@@ -896,30 +895,63 @@ export default function SharedPlan({
         clearPlanMark={clearPlanMark}
         movePlanItem={movePlanItem}
       />
-      <ScheduleSection
-        ownerUserId={owner.userId}
-        isEditor={isEditor}
-        items={state.recurringSupps}
-        category="supplements"
-        icon="💊"
-        label="Pills"
-        placeholder="e.g., Magnesium"
+      <RecurringCard
+        id="shared-recurring-card"
         styles={styles}
-        formatTime12h={formatTime12h}
-        onChanged={onChanged}
-      />
-      <ScheduleSection
-        ownerUserId={owner.userId}
-        isEditor={isEditor}
-        items={state.recurringGym}
-        category="gym"
-        icon="🤸"
-        label="Activities"
-        placeholder="e.g., Light walk"
-        styles={styles}
-        formatTime12h={formatTime12h}
-        onChanged={onChanged}
-      />
+        color={color}
+        counts={{
+          pills: Object.keys(state.recurringSupps || {}).length,
+          activities: Object.keys(state.recurringGym || {}).length,
+          meals: Object.keys(state.recurringMeals || {}).length,
+        }}
+      >
+        {(tab) => (
+          <>
+            {tab === "pills" && (
+              <ScheduleSection
+                key="supplements"
+                ownerUserId={owner.userId}
+                isEditor={isEditor}
+                items={state.recurringSupps}
+                category="supplements"
+                label="Pills"
+                placeholder="e.g., Magnesium"
+                styles={styles}
+                formatTime12h={formatTime12h}
+                onChanged={onChanged}
+              />
+            )}
+            {tab === "activities" && (
+              <ScheduleSection
+                key="gym"
+                ownerUserId={owner.userId}
+                isEditor={isEditor}
+                items={state.recurringGym}
+                category="gym"
+                label="Activities"
+                placeholder="e.g., Light walk"
+                styles={styles}
+                formatTime12h={formatTime12h}
+                onChanged={onChanged}
+              />
+            )}
+            {tab === "meals" && (
+              <ScheduleSection
+                key="food"
+                ownerUserId={owner.userId}
+                isEditor={isEditor}
+                items={state.recurringMeals ?? {}}
+                category="food"
+                label="Meals"
+                placeholder="e.g., Lunch"
+                styles={styles}
+                formatTime12h={formatTime12h}
+                onChanged={onChanged}
+              />
+            )}
+          </>
+        )}
+      </RecurringCard>
       <div id="shared-typical-symptoms" style={styles.card}>
         <div style={styles.cardTitle}>🤒 Typical Symptoms</div>
         <TypicalSymptomsEditor
@@ -928,18 +960,6 @@ export default function SharedPlan({
           onSave={isEditor ? saveTypicalSymptoms : undefined}
         />
       </div>
-      <ScheduleSection
-        ownerUserId={owner.userId}
-        isEditor={isEditor}
-        items={state.recurringMeals ?? {}}
-        category="food"
-        icon="🍽️"
-        label="Meals"
-        placeholder="e.g., Lunch"
-        styles={styles}
-        formatTime12h={formatTime12h}
-        onChanged={onChanged}
-      />
     </>
   );
 }

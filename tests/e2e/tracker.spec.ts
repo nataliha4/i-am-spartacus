@@ -6,18 +6,20 @@ import { createOperatorAuth } from "../../src/server/operator-auth";
 import { relativeLegacyFixture } from "../fixtures/legacy";
 import { toKg, formatWeight } from "../../src/shared/units";
 
-// Settings cards start folded; open the ones the tests work in.
-async function openSettingsCards(page: Page) {
-  for (const id of [
-    "recurring-pills-card",
-    "physical-activities-card",
-    "recurring-meals-card",
-  ]) {
-    const card = page.locator(`#${id}`);
-    await expect(card).toBeVisible();
-    if (await card.getByText("▼", { exact: true }).isVisible())
-      await card.locator("span").first().click();
-  }
+// My recurring pills, activities and meals: the 🔁 Recurring card on Plan,
+// opened at one tab.
+async function openRecurring(
+  page: Page,
+  tab: "Pills" | "Activities" | "Meals",
+) {
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const card = page.locator("#recurring-card");
+  await expect(card).toBeVisible();
+  if (await card.getByText("▼", { exact: true }).isVisible())
+    await card.locator("span").first().click();
+  await card.getByRole("tab", { name: new RegExp(`^${tab} \\(`) }).click();
 }
 
 // Settings › Home cards: tick or untick Track for a category, and let the
@@ -33,6 +35,14 @@ async function setTracked(page: Page, name: string, track: boolean) {
   await expect(page.locator("fieldset.tracker-fieldset")).toBeEnabled({
     timeout: 15000,
   });
+}
+
+// Fold the Recurring card, so its list doesn't repeat Plan for today's.
+async function foldRecurring(page: Page) {
+  const card = page.locator("#recurring-card");
+  if (await card.getByText("▲", { exact: true }).isVisible())
+    await card.getByText("🔁 Recurring", { exact: true }).click();
+  await expect(card.getByText("▼", { exact: true })).toBeVisible();
 }
 
 // The Day Timeline starts folded; open it (when it isn't) before using it.
@@ -166,7 +176,6 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
     page.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await page.getByText("👤 Account", { exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("America/New_York");
   await page.getByLabel("Choose export JSON").setInputFiles({
@@ -201,7 +210,6 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await page.getByRole("button", { name: /Charts/ }).click();
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   const targetWeightCard = page.locator("#weight-height-card");
   await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByPlaceholder("e.g., 70").fill("69");
@@ -279,9 +287,13 @@ test("a fresh account shows collapsed cards and empty states, not blank screens 
   await expect(
     page.getByText("No recurring activities scheduled for today."),
   ).toBeVisible();
+  await openRecurring(page, "Pills");
+  await expect(page.getByText("No recurring pills yet.")).toBeVisible();
+  await expect(page.locator("#add-recurring-pills-card")).toHaveCount(0);
+  await openRecurring(page, "Activities");
+  await expect(page.getByText("No physical activities yet.")).toBeVisible();
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await expect(
     page.locator("#weight-height-card").getByText("Not set"),
   ).toBeVisible();
@@ -290,10 +302,6 @@ test("a fresh account shows collapsed cards and empty states, not blank screens 
       "Used automatically when you log your weight, and shown on the Dashboard.",
     ),
   ).toHaveCount(0);
-
-  await expect(page.getByText("No recurring pills yet.")).toBeVisible();
-  await expect(page.locator("#add-recurring-pills-card")).toHaveCount(0);
-  await expect(page.getByText("No physical activities yet.")).toBeVisible();
 
   // The Account card is collapsed behind its heading by default.
   await expect(page.getByLabel("Tracker timezone")).toHaveCount(0);
@@ -486,7 +494,6 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await page.getByText("👤 Account", { exact: true }).click();
   await page.getByLabel("Tracker timezone").fill("UTC");
   await page
@@ -500,7 +507,6 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   const todayKey = new Date().toISOString().slice(0, 10);
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   const targetWeightCard = page.locator("#weight-height-card");
   await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByPlaceholder("e.g., 70").fill("65");
@@ -870,7 +876,6 @@ test("switching to lbs converts target and logged weight for storage and back fo
 }) => {
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   const targetWeightCard = page.locator("#weight-height-card");
   await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByRole("button", { name: "lbs · ft/in" }).click();
@@ -916,7 +921,6 @@ test("switching to lbs converts target and logged weight for storage and back fo
 
   // Switching back to kg shows the same physical weight, converted.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByRole("button", { name: "kg · cm" }).click();
   await targetWeightCard
@@ -1043,11 +1047,13 @@ for (const schedule of [
   {
     category: "supplements",
     label: "Recurring Pills",
+    tab: "Pills" as const,
     placeholder: "e.g., Magnesium",
   },
   {
     category: "gym",
     label: "Physical Activity",
+    tab: "Activities" as const,
     placeholder: "e.g., Planet Fitness — Leg Day",
   },
 ]) {
@@ -1055,8 +1061,7 @@ for (const schedule of [
     page,
   }) => {
     await login(page, await createAccount());
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
+    await openRecurring(page, schedule.tab);
     if (!(await page.getByPlaceholder(schedule.placeholder).isVisible()))
       await page.getByText(`+ Add ${schedule.label}`, { exact: true }).click();
     const name = `${schedule.category} schedule`;
@@ -1094,6 +1099,7 @@ for (const schedule of [
     await page
       .getByRole("button", { name: "Plan for Today", exact: true })
       .click();
+    await foldRecurring(page);
     await page.getByText(`${name} edited`, { exact: true }).click();
     await page.getByText("Mark as Skipped", { exact: true }).click();
     await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
@@ -1129,9 +1135,11 @@ for (const schedule of [
     expect(
       snapshot.rows.filter((row: { kind: string }) => row.kind === "entry"),
     ).toHaveLength(2);
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
-    await page.getByText(`${name} edited`, { exact: true }).click();
+    await openRecurring(page, schedule.tab);
+    await page
+      .locator("#recurring-card")
+      .getByText(`${name} edited`, { exact: true })
+      .click();
     const removed = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/v1/commit") &&
@@ -1155,8 +1163,7 @@ test("confirming a recurring pill on another date logs it there but ticks off th
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addCard = page.locator("#add-recurring-pills-card");
   await addCard.getByPlaceholder("e.g., Magnesium").fill("Vit D + K");
@@ -1168,6 +1175,7 @@ test("confirming a recurring pill on another date logs it there but ticks off th
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();
+  await foldRecurring(page);
   await page.getByText("Vit D + K", { exact: true }).click();
   const panel = page
     .locator("div")
@@ -1547,8 +1555,7 @@ test("Today's Plan Completion sits at the top of the Plan screen, not on the Das
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addCard = page.locator("#add-recurring-pills-card");
   await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
@@ -1617,8 +1624,7 @@ test("Upcoming links to the Plan screen, and stays as one line once everything's
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Pills");
   await page.getByText("+ Add Recurring Pills", { exact: true }).click();
   const addCard = page.locator("#add-recurring-pills-card");
   await addCard.getByPlaceholder("e.g., Magnesium").fill("Magnesium");
@@ -2140,7 +2146,6 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   await expect(page.getByText("100%", { exact: true })).toBeVisible();
   await expect(page.getByText("Goal met", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   const targetWeightCard = page.locator("#weight-height-card");
   const fastingGoalCard = page.locator("#fasting-goal-card");
   await targetWeightCard
@@ -2169,7 +2174,6 @@ test("weight and fasting goals update accurately at completion, across DST, and 
       .getByText("-1.0", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
   await fastingGoalCard.locator('input[type="number"]').fill("0");
   await fastingGoalCard
@@ -2391,7 +2395,6 @@ test("public policies and permanent deletion return to Google login", async ({
     other.getByRole("button", { name: "Dashboard", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
   await page.getByText("👤 Account", { exact: true }).click();
   await expect(page.getByLabel("Current password")).toHaveCount(0);
   await page.getByText("Delete my account", { exact: true }).click();
@@ -2519,8 +2522,7 @@ test("a recurring meal shows on the Plan and Upcoming, and confirming it logs a 
   page,
 }) => {
   await login(page, await createAccount());
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
+  await openRecurring(page, "Meals");
   await expect(page.getByText("No recurring meals yet.")).toBeVisible();
   await page.getByText("+ Add Recurring Meal", { exact: true }).click();
   const addCard = page.locator("#add-recurring-meal-card");
@@ -2529,7 +2531,9 @@ test("a recurring meal shows on the Plan and Upcoming, and confirming it logs a 
   await page
     .getByRole("button", { name: "Add Recurring Meal", exact: true })
     .click();
-  await expect(page.getByText("Lunch", { exact: true })).toBeVisible();
+  await expect(
+    page.locator("#recurring-card").getByText("Lunch", { exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#upcoming-card")).toContainText("🍽️");
@@ -2957,31 +2961,43 @@ test("Settings cards start folded with a one-line summary each", async ({
   expect(seeded.status()).toBe(200);
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const pills = page.locator("#recurring-pills-card");
+  const homeCards = page.locator("#home-cards-card");
   await expect(
-    pills.getByText("3 pills: Magnesium, Vitamin D, +1 more", { exact: true }),
+    homeCards.getByText("All cards, in the usual order", { exact: true }),
   ).toBeVisible();
-  await expect(pills.getByText("Zinc", { exact: true })).toHaveCount(0);
-  await expect(
-    page
-      .locator("#home-cards-card")
-      .getByText("All cards, in the usual order", { exact: true }),
-  ).toBeVisible();
-  // Tracking is set in Home cards only.
+  // Tracking is set in Home cards only, and recurring things live on Plan.
   await expect(page.locator("#tracked-categories-card")).toHaveCount(0);
-  await expect(
-    page
-      .locator("#recurring-meals-card")
-      .getByText("No recurring meals yet", { exact: true }),
-  ).toBeVisible();
   await expect(page.getByLabel("Do not track Sleep")).toHaveCount(0);
+  await expect(page.getByText("+ Add Recurring Pills")).toHaveCount(0);
 
   // Tapping a card opens it; tapping the title again folds it.
-  await pills.getByText("🔁 Recurring Pills", { exact: true }).click();
-  await expect(pills.getByText("Zinc", { exact: true })).toBeVisible();
-  await expect(pills.getByText("+ Add Recurring Pills")).toBeVisible();
-  await pills.getByText("🔁 Recurring Pills", { exact: true }).click();
-  await expect(pills.getByText("Zinc", { exact: true })).toHaveCount(0);
+  await homeCards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(homeCards.getByText("Shown on Home")).toBeVisible();
+  await homeCards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(homeCards.getByText("Shown on Home")).toHaveCount(0);
+
+  // Plan: one 🔁 Recurring card, folded to its counts, a tab per kind.
+  await page
+    .getByRole("button", { name: "Plan for Today", exact: true })
+    .click();
+  const recurring = page.locator("#recurring-card");
+  await expect(recurring.getByText("3 pills", { exact: true })).toBeVisible();
+  await expect(recurring.getByText("Zinc", { exact: true })).toHaveCount(0);
+  await recurring.getByText("🔁 Recurring", { exact: true }).click();
+  await expect(
+    recurring.getByRole("tab", { name: "Pills (3)" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(recurring.getByText("Zinc", { exact: true })).toBeVisible();
+  await expect(recurring.getByText("+ Add Recurring Pills")).toBeVisible();
+  await recurring.getByRole("tab", { name: "Meals (0)" }).click();
+  await expect(recurring.getByText("No recurring meals yet.")).toBeVisible();
+  await expect(recurring.getByText("Zinc", { exact: true })).toHaveCount(0);
+  await recurring.getByRole("tab", { name: "Activities (0)" }).click();
+  await expect(
+    recurring.getByText("+ Add Physical Activity", { exact: true }),
+  ).toBeVisible();
+  await recurring.getByText("🔁 Recurring", { exact: true }).click();
+  await expect(recurring.getByText("3 pills", { exact: true })).toBeVisible();
 });
 
 test("a journal entry and a meal can span a time range, and until must be after the start", async ({
@@ -3406,18 +3422,24 @@ test("food from a photo can be added to a meal already logged", async ({
   expect(kept.photos).toEqual([]);
 });
 
-test("Plan links to its settings: Edit plan opens Settings at Recurring Pills", async ({
+test("Edit plan opens the Recurring card further down Plan", async ({
   page,
 }) => {
   await login(page, await createAccount());
   await page
     .getByRole("button", { name: "Plan for Today", exact: true })
     .click();
+  const recurring = page.locator("#recurring-card");
+  await expect(recurring.getByText("Nothing recurring yet")).toBeVisible();
   await page.getByRole("button", { name: "Edit plan ›" }).click();
+  // Still on Plan, with the card open at Pills and in view.
   await expect(
-    page.getByRole("button", { name: "Settings", exact: true }),
+    page.getByRole("button", { name: "Plan for Today", exact: true }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.locator("#recurring-pills-card")).toBeInViewport();
+  await expect(
+    recurring.getByRole("tab", { name: "Pills (0)" }),
+  ).toHaveAttribute("aria-selected", "true");
+  await expect(recurring.getByText("+ Add Recurring Pills")).toBeInViewport();
 });
 
 test("Upcoming folds to one line while the next item is more than an hour away, and opens within the hour", async ({
@@ -3729,8 +3751,8 @@ test("height, pill photos and the For the doctor box", async ({ page }) => {
     .toBe(168);
 
   // Photos of a recurring pill: add two, remove one, open the other.
-  await openSettingsCards(page);
-  const pills = page.locator("#recurring-pills-card");
+  await openRecurring(page, "Pills");
+  const pills = page.locator("#recurring-card");
   await pills.getByText("Osteo Bi-Flex Ease", { exact: true }).click();
   const photos = pills.getByTestId("pill-photos");
   await photos

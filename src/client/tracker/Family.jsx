@@ -808,6 +808,8 @@ export function SharedTimeline({
   initialDate,
   // Tells the app when this screen moves to another day, so Home follows.
   onDateChange,
+  // The person's colour, for the Recurring card's tabs.
+  color = "#6b46c1",
 }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState("");
@@ -1742,6 +1744,7 @@ export function SharedTimeline({
               clearPlanMark={clearPlanMark}
               movePlanItem={movePlanItem}
               saveTypicalSymptoms={saveTypicalSymptoms}
+              color={color}
             />
           )}
 

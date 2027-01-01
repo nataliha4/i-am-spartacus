@@ -4,6 +4,7 @@ import { actualCompletionTime, planForDay } from "../../shared/checklist";
 import MoveTime, { movedNote } from "./MoveTime";
 import PlanCompletion from "./PlanCompletion";
 import MedicalVisits from "./MedicalVisits";
+import { OwnRecurring } from "./Recurring";
 export default function Plan({ model }) {
   // "Skip all remaining": asked first, then undoable.
   const [confirmSkipAll, setConfirmSkipAll] = useState(false);
@@ -61,19 +62,17 @@ export default function Plan({ model }) {
     setConfirmingUncheckMealId,
     getCurrentTimeHHMM,
     formatTime12h,
-    setActiveTab,
   } = model;
-  // "Edit plan ›": open Settings at the plan's cards (Recurring Pills
-  // first), which sit near the bottom of a long page.
+  // "Edit plan ›" opens the Recurring card at the bottom of this tab.
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [recurringTab, setRecurringTab] = useState("pills");
   const openPlanSettings = () => {
-    setActiveTab("settings");
-    let tries = 0;
-    const scroll = () => {
-      const card = document.getElementById("recurring-pills-card");
-      if (card) card.scrollIntoView({ block: "start" });
-      else if (++tries < 20) requestAnimationFrame(scroll);
-    };
-    requestAnimationFrame(scroll);
+    setRecurringOpen(true);
+    requestAnimationFrame(() =>
+      document
+        .getElementById("recurring-card")
+        ?.scrollIntoView({ block: "start" }),
+    );
   };
   // A new day starts without the confirm or the Undo.
   useEffect(() => {
@@ -667,6 +666,13 @@ export default function Plan({ model }) {
           </div>
         );
       })()}
+      <OwnRecurring
+        model={model}
+        open={recurringOpen}
+        setOpen={setRecurringOpen}
+        tab={recurringTab}
+        setTab={setRecurringTab}
+      />
     </div>
   );
 }
