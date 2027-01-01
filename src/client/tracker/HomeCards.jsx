@@ -34,6 +34,8 @@ export function homeCardLayout(settings) {
   }));
 }
 
+const cardName = (card) => card.label.replace(/^\S+\s/, "");
+
 /** Where each card goes on Home (a CSS order), or null when it's not shown. */
 export function homeCardPlaces(settings) {
   const places = {};
@@ -44,13 +46,21 @@ export function homeCardPlaces(settings) {
 }
 
 export function homeCardsSummary(settings) {
-  if (!settings.homeCards) return "All cards, in the usual order";
-  const shown = homeCardLayout(settings)
+  const layout = homeCardLayout(settings);
+  const untracked = layout
+    .filter((card) => !card.tracked)
+    .map((card) => cardName(card));
+  const notTracking = untracked.length
+    ? ` · not tracking ${untracked.join(", ")}`
+    : "";
+  if (!settings.homeCards && !untracked.length)
+    return "All cards, in the usual order";
+  const shown = layout
     .filter((card) => card.ticked && card.tracked)
-    .map((card) => card.label.replace(/^\S+\s/, ""));
-  if (shown.length === 0) return "No cards";
+    .map((card) => cardName(card));
+  if (shown.length === 0) return `No cards${notTracking}`;
   const more = shown.length > 3 ? `, +${shown.length - 3} more` : "";
-  return `${shown.slice(0, 3).join(", ")}${more}`;
+  return `${shown.slice(0, 3).join(", ")}${more}${notTracking}`;
 }
 
 /**
@@ -66,7 +76,6 @@ export function homeCardSections(settings) {
 }
 
 const DIVIDER = "divider";
-const cardName = (card) => card.label.replace(/^\S+\s/, "");
 
 /**
  * Two lists, "Shown on Home" and "Not shown": drag ⠿ (or use ▲ ▼, which

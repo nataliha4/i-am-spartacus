@@ -849,3 +849,9 @@ see the ongoing conversation for what's actively being worked on.
       Home tracks it. Revert to default resets the lists, not tracking. On
       someone else's Settings the Track boxes are greyed out until editors
       can change their tracking (step 4).
+
+102.  **Tracking set in one place: Home cards.** The "Do not track" boxes
+      in Target Weight and Fasting Goal, and the Tracked Categories card
+      (which held only Blood Pressure and Sleep), are removed; the Track
+      boxes in Settings › 🏠 Home cards are the one place. Folded, Home
+      cards adds "· not tracking …" to its summary.

@@ -6,7 +6,6 @@ import { createOperatorAuth } from "../../src/server/operator-auth";
 // Settings cards start folded; open the ones the tests work in.
 async function openSettingsCards(page: Page) {
   for (const id of [
-    "tracked-categories-card",
     "recurring-pills-card",
     "physical-activities-card",
     "recurring-meals-card",
@@ -16,6 +15,21 @@ async function openSettingsCards(page: Page) {
     if (await card.getByText("▼", { exact: true }).isVisible())
       await card.locator("span").first().click();
   }
+}
+
+// Settings › Home cards: tick or untick Track for a category, and let the
+// save finish.
+async function setTracked(page: Page, name: string, track: boolean) {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const cards = page.locator("#home-cards-card");
+  const box = cards.getByRole("checkbox", { name: `Track ${name}` });
+  if (!(await box.isVisible()))
+    await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await box.setChecked(track);
+  await expect(box).toBeChecked({ checked: track });
+  await expect(page.locator("fieldset.tracker-fieldset")).toBeEnabled({
+    timeout: 15000,
+  });
 }
 
 // The Day Timeline starts folded; open it (when it isn't) before using it.
@@ -488,7 +502,7 @@ test("Added by shows only once an entry is opened, or tapped when view-only", as
   await editorContext.close();
 });
 
-test('Stats hides the Weight/Fasting/BP/Sleep charts when the owner has set them to "Do not track"', async ({
+test("Stats hides the Weight/Fasting/BP/Sleep charts when the owner doesn't track them", async ({
   page,
   context,
 }) => {
@@ -496,24 +510,8 @@ test('Stats hides the Weight/Fasting/BP/Sleep charts when the owner has set them
   const viewerEmail = await createAccount();
 
   await login(page, ownerEmail);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
-  const fastingGoalCard = page.locator("#fasting-goal-card");
-  const targetWeightCard = page.locator("#target-weight-card");
-  await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
-  await fastingGoalCard.getByLabel("Do not track").check();
-  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
-  await targetWeightCard.getByLabel("Do not track").check();
-  await targetWeightCard
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
-  await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
-  const hideVitals = page.getByLabel("Do not track Blood Pressure");
-  await hideVitals.click();
-  await expect(hideVitals).toBeChecked();
-  const hideSleep = page.getByLabel("Do not track Sleep");
-  await hideSleep.click();
-  await expect(hideSleep).toBeChecked();
+  for (const name of ["Fasting", "Weight", "Blood Pressure", "Sleep"])
+    await setTracked(page, name, false);
 
   await openFamilySharing(page);
   await page.getByText("+ Add someone to share with").click();

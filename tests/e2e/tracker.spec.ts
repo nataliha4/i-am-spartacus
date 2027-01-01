@@ -9,7 +9,6 @@ import { toKg, formatWeight } from "../../src/shared/units";
 // Settings cards start folded; open the ones the tests work in.
 async function openSettingsCards(page: Page) {
   for (const id of [
-    "tracked-categories-card",
     "recurring-pills-card",
     "physical-activities-card",
     "recurring-meals-card",
@@ -19,6 +18,21 @@ async function openSettingsCards(page: Page) {
     if (await card.getByText("▼", { exact: true }).isVisible())
       await card.locator("span").first().click();
   }
+}
+
+// Settings › Home cards: tick or untick Track for a category, and let the
+// save finish.
+async function setTracked(page: Page, name: string, track: boolean) {
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const cards = page.locator("#home-cards-card");
+  const box = cards.getByRole("checkbox", { name: `Track ${name}` });
+  if (!(await box.isVisible()))
+    await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await box.setChecked(track);
+  await expect(box).toBeChecked({ checked: track });
+  await expect(page.locator("fieldset.tracker-fieldset")).toBeEnabled({
+    timeout: 15000,
+  });
 }
 
 // The Day Timeline starts folded; open it (when it isn't) before using it.
@@ -920,21 +934,19 @@ test("switching to lbs converts target and logged weight for storage and back fo
 
 for (const target of [
   {
-    cardId: "#fasting-goal-card",
-    cardHeading: "⏳ Fasting Goal",
+    name: "Fasting",
     dashboardText: "🍽️ You're Eating!",
     historyFilterName: /Fasting/,
     chartTitle: "⏳ Fasting Duration",
   },
   {
-    cardId: "#target-weight-card",
-    cardHeading: "⚖️ Target Weight",
+    name: "Weight",
     dashboardText: "⚖️ Weight",
     historyFilterName: /Weight/,
     chartTitle: "⚖️ Weight Trend",
   },
 ]) {
-  test(`"Do not track" removes ${target.dashboardText} from the Dashboard, History filter and chart until re-shown`, async ({
+  test(`Not tracking ${target.name} removes ${target.dashboardText} from the Dashboard, History filter and chart until tracked again`, async ({
     page,
   }) => {
     await login(page, await createAccount());
@@ -943,20 +955,14 @@ for (const target of [
       page.getByText(target.dashboardText, { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
-    const card = page.locator(target.cardId);
-    await card.getByText(target.cardHeading, { exact: true }).click();
-    await card.getByLabel("Do not track").check();
-    await card.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("✓ Saved", { exact: true })).toBeVisible();
+    await setTracked(page, target.name, false);
 
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await expect(
       page.getByText(target.dashboardText, { exact: true }),
     ).toHaveCount(0);
     // Not tracked still means it can be logged by hand.
-    if (target.cardId === "#target-weight-card") {
+    if (target.name === "Weight") {
       await openAddEntry(page);
       await expect(page.getByRole("button", { name: /Weight/ })).toBeVisible();
     }
@@ -978,11 +984,7 @@ for (const target of [
       page.getByText(target.dashboardText, { exact: true }),
     ).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
-    await card.getByText(target.cardHeading, { exact: true }).click();
-    await card.getByLabel("Do not track").uncheck();
-    await card.getByRole("button", { name: "Save", exact: true }).click();
+    await setTracked(page, target.name, true);
     await page.getByRole("button", { name: "Dashboard", exact: true }).click();
     await expect(
       page.getByText(target.dashboardText, { exact: true }),
@@ -992,25 +994,21 @@ for (const target of [
 
 for (const target of [
   {
-    labelText: "Do not track Blood Pressure",
+    name: "Blood Pressure",
     historyFilterName: /BP/,
     chartTitle: "🩺 Blood Pressure Trend",
   },
   {
-    labelText: "Do not track Sleep",
+    name: "Sleep",
     historyFilterName: /Sleep/,
     chartTitle: "😴 Sleep Duration",
   },
 ]) {
-  test(`"${target.labelText}" removes it from the History filter and chart until re-shown`, async ({
+  test(`Not tracking ${target.name} removes it from the History filter and chart until tracked again`, async ({
     page,
   }) => {
     await login(page, await createAccount());
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
-    const checkbox = page.getByLabel(target.labelText);
-    await checkbox.click();
-    await expect(checkbox).toBeChecked();
+    await setTracked(page, target.name, false);
 
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
@@ -1025,10 +1023,7 @@ for (const target of [
     ).toHaveCount(0);
 
     await page.reload();
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-    await openSettingsCards(page);
-    await checkbox.click();
-    await expect(checkbox).not.toBeChecked();
+    await setTracked(page, target.name, true);
     await page
       .getByRole("button", { name: "Stats and History", exact: true })
       .click();
@@ -2853,9 +2848,11 @@ test("Settings cards start folded with a one-line summary each", async ({
   await expect(pills.getByText("Zinc", { exact: true })).toHaveCount(0);
   await expect(
     page
-      .locator("#tracked-categories-card")
-      .getByText("Tracking everything", { exact: true }),
+      .locator("#home-cards-card")
+      .getByText("All cards, in the usual order", { exact: true }),
   ).toBeVisible();
+  // Tracking is set in Home cards only.
+  await expect(page.locator("#tracked-categories-card")).toHaveCount(0);
   await expect(
     page
       .locator("#recurring-meals-card")
@@ -4149,32 +4146,22 @@ test("Home cards: pick and order them, revert, and quick-add Blood Pressure and 
     await top("#fasting-card"),
   );
 
-  // Track is the category's Do not track, turned around. Untracking takes
-  // the card off Home, and the setting shows in Tracked Categories too.
+  // Untracking takes the card off Home, and the folded card says so.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await cards.getByText("🏠 Home cards", { exact: true }).click();
   await cards.getByRole("checkbox", { name: "Track Blood Pressure" }).uncheck();
   await expect(bpRow).toHaveAttribute("data-section", "hidden");
   await expect(bpRow).toContainText("not tracked");
-  await openSettingsCards(page);
-  const hideVitals = page.getByLabel("Do not track Blood Pressure");
-  await expect(hideVitals).toBeChecked();
+  await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(cards).toContainText(/, \+1 more · not tracking Blood Pressure/);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page.locator("#vitals-home-card")).toHaveCount(0);
 
-  // Tracking it again (here, from Tracked Categories) brings it back at the
-  // bottom of Shown.
+  // Tracking it again brings it back at the bottom of Shown.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await openSettingsCards(page);
-  await page.getByLabel("Do not track Blood Pressure").click();
-  await expect(
-    page.getByLabel("Do not track Blood Pressure"),
-  ).not.toBeChecked();
   await cards.getByText("🏠 Home cards", { exact: true }).click();
+  await cards.getByRole("checkbox", { name: "Track Blood Pressure" }).check();
   await expect(bpRow).toHaveAttribute("data-section", "shown");
-  await expect(
-    cards.getByRole("checkbox", { name: "Track Blood Pressure" }),
-  ).toBeChecked();
   await expect(
     cards.getByRole("list", { name: "Shown on Home" }),
   ).toContainText(/Day Timeline.*Blood Pressure/);

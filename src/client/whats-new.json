@@ -1,5 +1,9 @@
 [
   {
+    "id": 52,
+    "text": "Tracking is now set in one place: the Track boxes in Settings › 🏠 Home cards. The \"Do not track\" boxes in Target Weight and Fasting Goal, and the Tracked Categories card, are gone; folded, Home cards says what you're not tracking"
+  },
+  {
     "id": 51,
     "text": "🏠 Home cards in Settings now has two lists, \"Shown on Home\" and \"Not shown\": drag cards between them (or use the purple ▲▼ at the divider). The checkbox is now Track, the same as Do not track: untrack a card and it leaves Home, track it again and it comes back"
   },

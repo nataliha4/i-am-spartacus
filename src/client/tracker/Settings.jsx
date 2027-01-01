@@ -106,27 +106,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
   const [dirty, setDirty] = useState(false);
   const [targetWeightExpanded, setTargetWeightExpanded] = useState(false);
   const [fastingGoalExpanded, setFastingGoalExpanded] = useState(false);
-  // Persisted immediately on toggle (no Save button), so the checkbox needs
-  // its own optimistic state: without a synchronous local update, React's
-  // controlled `checked` keeps the pre-click value until the save round
-  // trip resolves, and the click appears to do nothing.
-  const [hideVitalsCard, setHideVitalsCard] = useState(
-    !!savedSettings.hideVitalsCard,
-  );
-  const [hideSleepCard, setHideSleepCard] = useState(
-    !!savedSettings.hideSleepCard,
-  );
-  useEffect(() => {
-    setHideVitalsCard(!!savedSettings.hideVitalsCard);
-    setHideSleepCard(!!savedSettings.hideSleepCard);
-  }, [savedSettings.hideVitalsCard, savedSettings.hideSleepCard]);
-  const notTracked = [
-    hideVitalsCard && "Blood Pressure",
-    hideSleepCard && "Sleep",
-  ].filter(Boolean);
-  const trackedSummary = notTracked.length
-    ? `Not tracking: ${notTracked.join(", ")}`
-    : "Tracking everything";
   const weightUnit = appSettings.weightUnit || "kg";
   // Shown/typed in the current unit; converted to kg only when saved, so
   // the stored value never depends on which unit happened to be selected
@@ -263,36 +242,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                 </select>
               </div>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                marginTop: "0.75rem",
-                marginBottom: "0.75rem",
-              }}
-            >
-              <input
-                id="settings-hide-weight-card"
-                type="checkbox"
-                checked={!!appSettings.hideWeightCard}
-                onChange={async (e) => {
-                  if (
-                    !(await setAppSettings({
-                      ...appSettings,
-                      hideWeightCard: e.target.checked,
-                    }))
-                  )
-                    return false;
-                }}
-              />
-              <label
-                htmlFor="settings-hide-weight-card"
-                style={{ fontSize: "14px" }}
-              >
-                Do not track
-              </label>
-            </div>
             <button
               style={styles.saveButton}
               onClick={async () => {
@@ -402,36 +351,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                 />
               </div>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.5rem",
-                marginTop: "0.75rem",
-                marginBottom: "0.75rem",
-              }}
-            >
-              <input
-                id="settings-hide-fasting-card"
-                type="checkbox"
-                checked={!!appSettings.hideFastingCard}
-                onChange={async (e) => {
-                  if (
-                    !(await setAppSettings({
-                      ...appSettings,
-                      hideFastingCard: e.target.checked,
-                    }))
-                  )
-                    return false;
-                }}
-              />
-              <label
-                htmlFor="settings-hide-fasting-card"
-                style={{ fontSize: "14px" }}
-              >
-                Do not track
-              </label>
-            </div>
             <button
               style={styles.saveButton}
               onClick={async () => {
@@ -454,76 +373,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           </>
         )}
       </div>
-      <FoldCard
-        id="tracked-categories-card"
-        styles={styles}
-        title="📋 Tracked Categories"
-        summary={trackedSummary}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            marginTop: "0.5rem",
-          }}
-        >
-          <input
-            id="settings-hide-vitals-card"
-            type="checkbox"
-            checked={hideVitalsCard}
-            onChange={async (e) => {
-              const checked = e.target.checked;
-              setHideVitalsCard(checked);
-              if (
-                !(await persistSettings({
-                  ...savedSettings,
-                  hideVitalsCard: checked,
-                }))
-              )
-                setHideVitalsCard(!checked);
-            }}
-          />
-          <label
-            htmlFor="settings-hide-vitals-card"
-            style={{ fontSize: "14px" }}
-          >
-            Do not track Blood Pressure
-          </label>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            marginTop: "0.5rem",
-            marginBottom: "0.5rem",
-          }}
-        >
-          <input
-            id="settings-hide-sleep-card"
-            type="checkbox"
-            checked={hideSleepCard}
-            onChange={async (e) => {
-              const checked = e.target.checked;
-              setHideSleepCard(checked);
-              if (
-                !(await persistSettings({
-                  ...savedSettings,
-                  hideSleepCard: checked,
-                }))
-              )
-                setHideSleepCard(!checked);
-            }}
-          />
-          <label
-            htmlFor="settings-hide-sleep-card"
-            style={{ fontSize: "14px" }}
-          >
-            Do not track Sleep
-          </label>
-        </div>
-      </FoldCard>
       <FoldCard
         id="typical-symptoms-card"
         styles={styles}
