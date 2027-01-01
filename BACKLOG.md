@@ -855,3 +855,12 @@ see the ongoing conversation for what's actively being worked on.
       (which held only Blood Pressure and Sleep), are removed; the Track
       boxes in Settings › 🏠 Home cards are the one place. Folded, Home
       cards adds "· not tracking …" to its summary.
+
+103.  **Weight & Height: one Settings card.** Target Weight and Height are
+      merged into "⚖️ Weight & Height": a units switch on top (kg · cm or
+      lbs · ft/in, in the person's colour) converts both fields at once,
+      Target weight and Height sit side by side with their units inside
+      the boxes, and one Save writes the target, the unit and the height.
+      Folded: "Target: 56 kg · Height: 165 cm". An untouched height keeps
+      its saved value exactly (5′ 5″ would otherwise turn 165 cm into
+      165.1); an impossible height can't be saved.

@@ -114,3 +114,15 @@ details {
 summary {
   cursor: pointer;
 }
+
+/* Number boxes with their unit inside (Settings › Weight & Height): no
+   spinner arrows, so the number and unit fit on a narrow phone. */
+.unit-input::-webkit-inner-spin-button,
+.unit-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.unit-input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}

@@ -202,8 +202,8 @@ test("familiar tracker: login, import, every screen, confirmed save, restart and
   await expect(page.locator("canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  const targetWeightCard = page.locator("#target-weight-card");
-  await targetWeightCard.getByText("⚖️ Target Weight").click();
+  const targetWeightCard = page.locator("#weight-height-card");
+  await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByPlaceholder("e.g., 70").fill("69");
   await targetWeightCard
     .getByRole("button", { name: "Save", exact: true })
@@ -283,7 +283,7 @@ test("a fresh account shows collapsed cards and empty states, not blank screens 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
   await expect(
-    page.locator("#target-weight-card").getByText("Not set"),
+    page.locator("#weight-height-card").getByText("Not set"),
   ).toBeVisible();
   await expect(
     page.getByText(
@@ -501,8 +501,8 @@ test("weight forms, timezone and fasting actions persist schema-valid data", asy
   await page.getByLabel("Tracker date").fill(todayKey);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  const targetWeightCard = page.locator("#target-weight-card");
-  await targetWeightCard.getByText("⚖️ Target Weight").click();
+  const targetWeightCard = page.locator("#weight-height-card");
+  await targetWeightCard.getByText("⚖️ Weight & Height").click();
   await page.getByPlaceholder("e.g., 70").fill("65");
   await targetWeightCard
     .getByRole("button", { name: "Save", exact: true })
@@ -871,9 +871,9 @@ test("switching to lbs converts target and logged weight for storage and back fo
   await login(page, await createAccount());
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  const targetWeightCard = page.locator("#target-weight-card");
-  await targetWeightCard.getByText("⚖️ Target Weight").click();
-  await page.getByLabel("Unit").selectOption("lbs");
+  const targetWeightCard = page.locator("#weight-height-card");
+  await targetWeightCard.getByText("⚖️ Weight & Height").click();
+  await page.getByRole("button", { name: "lbs · ft/in" }).click();
   await page.getByPlaceholder("e.g., 70").fill("150");
   await targetWeightCard
     .getByRole("button", { name: "Save", exact: true })
@@ -917,8 +917,8 @@ test("switching to lbs converts target and logged weight for storage and back fo
   // Switching back to kg shows the same physical weight, converted.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  await targetWeightCard.getByText("⚖️ Target Weight").click();
-  await page.getByLabel("Unit").selectOption("kg");
+  await targetWeightCard.getByText("⚖️ Weight & Height").click();
+  await page.getByRole("button", { name: "kg · cm" }).click();
   await targetWeightCard
     .getByRole("button", { name: "Save", exact: true })
     .click();
@@ -2141,9 +2141,11 @@ test("weight and fasting goals update accurately at completion, across DST, and 
   await expect(page.getByText("Goal met", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await openSettingsCards(page);
-  const targetWeightCard = page.locator("#target-weight-card");
+  const targetWeightCard = page.locator("#weight-height-card");
   const fastingGoalCard = page.locator("#fasting-goal-card");
-  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
+  await targetWeightCard
+    .getByText("⚖️ Weight & Height", { exact: true })
+    .click();
   await page.getByPlaceholder("e.g., 70").fill("70");
   await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
   await fastingGoalCard.locator('input[type="number"]').fill("18");
@@ -2180,7 +2182,9 @@ test("weight and fasting goals update accurately at completion, across DST, and 
       .fastingGoalHours,
   ).toBe(18);
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
-  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
+  await targetWeightCard
+    .getByText("⚖️ Weight & Height", { exact: true })
+    .click();
   await page.getByPlaceholder("e.g., 70").fill("");
   await fastingGoalCard.locator('input[type="number"]').fill("18");
   await targetWeightCard
@@ -2822,11 +2826,13 @@ test("Saving Target Weight or Fasting Goal keeps a Home cards change made meanwh
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const homeCards = page.locator("#home-cards-card");
-  const targetWeightCard = page.locator("#target-weight-card");
+  const targetWeightCard = page.locator("#weight-height-card");
   const fastingGoalCard = page.locator("#fasting-goal-card");
 
   // Start typing a target, untrack Sleep in Home cards, then Save.
-  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
+  await targetWeightCard
+    .getByText("⚖️ Weight & Height", { exact: true })
+    .click();
   await page.getByPlaceholder("e.g., 70").fill("70");
   await setTracked(page, "Sleep", false);
   await targetWeightCard
@@ -2872,6 +2878,57 @@ test("Saving Target Weight or Fasting Goal keeps a Home cards change made meanwh
     "data-section",
     "hidden",
   );
+});
+
+test("Weight & Height: one units switch for both, one Save", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const card = page.locator("#weight-height-card");
+  await expect(card).toContainText("Not set");
+  await card.getByText("⚖️ Weight & Height", { exact: true }).click();
+  await expect(card.getByRole("button", { name: "kg · cm" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await card.getByPlaceholder("e.g., 70").fill("56");
+  await card.getByLabel("Height in cm").fill("165");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card.getByText("✓ Saved")).toBeVisible();
+  await expect(card).toContainText("Target: 56 kg · Height: 165 cm");
+
+  // Switching units shows both in the new units, and Save keeps them.
+  await card.getByText("⚖️ Weight & Height", { exact: true }).click();
+  await card.getByRole("button", { name: "lbs · ft/in" }).click();
+  await expect(card.getByPlaceholder("e.g., 70")).toHaveValue("123.5");
+  await expect(card.getByLabel("Height, feet")).toHaveValue("5");
+  await expect(card.getByLabel("Height, inches")).toHaveValue("5");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("Target: 123.5 lbs · Height: 5′ 5″");
+  const saved = async () =>
+    (await (await page.request.get("/api/v1/state")).json()).rows.find(
+      (row: { kind: string }) => row.kind === "settings",
+    )?.data;
+  // The height wasn't touched, so it stays exactly as saved.
+  await expect.poll(async () => (await saved())?.heightCm).toBe(165);
+  await expect.poll(async () => (await saved())?.weightUnit).toBe("lbs");
+
+  // A new height in feet and inches; an impossible one can't be saved.
+  await card.getByText("⚖️ Weight & Height", { exact: true }).click();
+  await card.getByLabel("Height, feet").fill("15");
+  await expect(card.getByRole("alert")).toContainText(
+    "That height doesn't look right.",
+  );
+  await expect(
+    card.getByRole("button", { name: "Save", exact: true }),
+  ).toBeDisabled();
+  await card.getByLabel("Height, feet").fill("5");
+  await card.getByLabel("Height, inches").fill("7");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("Height: 5′ 7″");
+  await expect.poll(async () => (await saved())?.heightCm).toBe(170.2);
 });
 
 test("Settings cards start folded with a one-line summary each", async ({
@@ -3656,9 +3713,9 @@ test("height, pill photos and the For the doctor box", async ({ page }) => {
 
   // Height, once, in Settings (cm, as the weight unit is kg).
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const heightCard = page.locator("#height-card");
+  const heightCard = page.locator("#weight-height-card");
   await expect(heightCard).toContainText("Not set");
-  await heightCard.getByText("📏 Height").click();
+  await heightCard.getByText("⚖️ Weight & Height").click();
   await heightCard.getByLabel("Height in cm").fill("168");
   await heightCard.getByRole("button", { name: "Save", exact: true }).click();
   await expect(heightCard).toContainText("✓ Saved");

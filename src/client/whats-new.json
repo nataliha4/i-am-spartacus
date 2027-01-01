@@ -1,5 +1,9 @@
 [
   {
+    "id": 53,
+    "text": "⚖️ Target Weight and 📏 Height are now one Settings card, Weight & Height: one switch sets the units for both (kg · cm, or lbs · ft/in), and one Save keeps both"
+  },
+  {
     "id": 52,
     "text": "Tracking is now set in one place: the Track boxes in Settings › 🏠 Home cards. The \"Do not track\" boxes in Target Weight and Fasting Goal, and the Tracked Categories card, are gone; folded, Home cards says what you're not tracking"
   },

@@ -6,7 +6,13 @@ import {
 } from "./TypicalSymptoms";
 import { toKg, weightInputValue, formatWeight } from "../../shared/units";
 import { PhotoNotesEditor, photoNotesSummary } from "./PhotoNotes";
-import { HeightEditor, formatHeight } from "./Height";
+import {
+  HeightInputs,
+  UnitInput,
+  formatHeight,
+  heightFields,
+  heightFromFields,
+} from "./Height";
 import {
   PillPhotosButton,
   PillPhotosEditor,
@@ -120,9 +126,17 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
         )
       : "",
   );
+  const [heightInput, setHeightInput] = useState(() =>
+    heightFields(savedSettings.heightCm, savedSettings.weightUnit || "kg"),
+  );
+  const heightCm = heightFromFields(heightInput, weightUnit);
+  const heightOk = !Number.isNaN(heightCm);
   useEffect(() => {
     if (!dirty) {
       setDraftSettings(savedSettings);
+      setHeightInput(
+        heightFields(savedSettings.heightCm, savedSettings.weightUnit || "kg"),
+      );
       setTargetWeightInput(
         savedSettings.targetWeight
           ? String(
@@ -147,7 +161,44 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     targetWeight: targetWeightInput
       ? toKg(parseFloat(targetWeightInput), weightUnit)
       : "",
+    // Untouched height fields keep the saved height exactly (5′ 5″ would
+    // otherwise turn 165 cm into 165.1).
+    heightCm:
+      !heightOk ||
+      JSON.stringify(heightInput) ===
+        JSON.stringify(heightFields(savedSettings.heightCm, weightUnit))
+        ? savedSettings.heightCm
+        : (heightCm ?? undefined),
   });
+  // The units switch: both fields show the same amounts in the new units.
+  const switchUnits = async (newUnit) => {
+    if (newUnit === weightUnit) return;
+    const currentKg = targetWeightInput
+      ? toKg(parseFloat(targetWeightInput), weightUnit)
+      : null;
+    if (!(await setAppSettings({ ...appSettings, weightUnit: newUnit })))
+      return;
+    setTargetWeightInput(
+      currentKg !== null ? String(weightInputValue(currentKg, newUnit)) : "",
+    );
+    setHeightInput(
+      heightFields(heightOk ? heightCm : savedSettings.heightCm, newUnit),
+    );
+  };
+  const smallLabel = {
+    ...styles.label,
+    fontSize: "16px",
+    marginBottom: "0.5rem",
+    whiteSpace: "nowrap",
+  };
+  const weightHeightSummary = [
+    savedSettings.targetWeight &&
+      `Target: ${formatWeight(parseFloat(savedSettings.targetWeight), savedSettings.weightUnit || "kg")}`,
+    savedSettings.heightCm &&
+      `Height: ${formatHeight(savedSettings.heightCm, savedSettings.weightUnit || "kg")}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const setAppSettings = async (value) => {
     setDraftSettings(value);
     setDirty(true);
@@ -172,12 +223,12 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           whose="your"
         />
       </FoldCard>
-      <div id="target-weight-card" style={styles.card}>
+      <div id="weight-height-card" style={styles.card}>
         <div
           style={{ ...styles.cardTitle, cursor: "pointer" }}
           onClick={() => setTargetWeightExpanded((v) => !v)}
         >
-          <span>⚖️ Target Weight</span>
+          <span>⚖️ Weight &amp; Height</span>
           <span style={{ fontSize: "14px", color: "#666" }}>
             {targetWeightExpanded ? "▲" : "▼"}
           </span>
@@ -199,18 +250,55 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             onClick={() => setTargetWeightExpanded(true)}
             style={{ fontSize: "16px", color: "#333", cursor: "pointer" }}
           >
-            {savedSettings.targetWeight
-              ? `Target: ${formatWeight(parseFloat(savedSettings.targetWeight), savedSettings.weightUnit || "kg")}`
-              : "Not set"}
+            {weightHeightSummary || "Not set"}
           </div>
         )}
         {targetWeightExpanded && (
           <>
-            <div style={styles.twoColumnForm}>
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Target weight ({weightUnit})</label>
-                <input
-                  type="number"
+            <div
+              role="group"
+              aria-label="Units"
+              style={{
+                display: "flex",
+                border: `2px solid ${model.accent}`,
+                borderRadius: "10px",
+                overflow: "hidden",
+                marginBottom: "1rem",
+              }}
+            >
+              {[
+                ["kg", "kg · cm"],
+                ["lbs", "lbs · ft/in"],
+              ].map(([unit, label]) => (
+                <button
+                  key={unit}
+                  type="button"
+                  aria-pressed={weightUnit === unit}
+                  onClick={() => void switchUnits(unit)}
+                  style={{
+                    flex: 1,
+                    border: 0,
+                    padding: "0.55rem 0",
+                    fontSize: "15px",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    background: weightUnit === unit ? model.accent : "#fff",
+                    color: weightUnit === unit ? "#fff" : model.accent,
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div style={{ ...styles.twoColumnForm, gap: "0.9rem" }}>
+              <div>
+                <label style={smallLabel} htmlFor="settings-target-weight">
+                  Target weight
+                </label>
+                <UnitInput
+                  id="settings-target-weight"
+                  unit={weightUnit}
+                  styles={styles}
                   step="0.1"
                   placeholder="e.g., 70"
                   value={targetWeightInput}
@@ -219,43 +307,37 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
                     setDirty(true);
                     setSettingsSavedFlash(null);
                   }}
-                  style={styles.input}
                 />
               </div>
-              <div style={styles.formGroup}>
-                <label style={styles.label} htmlFor="settings-weight-unit">
-                  Unit
-                </label>
-                <select
-                  id="settings-weight-unit"
-                  value={weightUnit}
-                  onChange={async (e) => {
-                    const newUnit = e.target.value;
-                    const currentKg = targetWeightInput
-                      ? toKg(parseFloat(targetWeightInput), weightUnit)
-                      : null;
-                    if (
-                      !(await setAppSettings({
-                        ...appSettings,
-                        weightUnit: newUnit,
-                      }))
-                    )
-                      return false;
-                    setTargetWeightInput(
-                      currentKg !== null
-                        ? String(weightInputValue(currentKg, newUnit))
-                        : "",
-                    );
+              <div>
+                <span style={smallLabel}>Height</span>
+                <HeightInputs
+                  fields={heightInput}
+                  weightUnit={weightUnit}
+                  styles={styles}
+                  onChange={(fields) => {
+                    setHeightInput(fields);
+                    setDirty(true);
+                    setSettingsSavedFlash(null);
                   }}
-                  style={styles.select}
-                >
-                  <option value="kg">kg</option>
-                  <option value="lbs">lbs</option>
-                </select>
+                />
               </div>
             </div>
+            {!heightOk && (
+              <div
+                role="alert"
+                style={{
+                  color: "#c0392b",
+                  fontSize: "14px",
+                  marginTop: "0.5rem",
+                }}
+              >
+                That height doesn&apos;t look right.
+              </div>
+            )}
             <button
-              style={styles.saveButton}
+              style={{ ...styles.saveButton, marginTop: "1rem" }}
+              disabled={!heightOk}
               onClick={async () => {
                 const toSave = editsToSave();
                 if (await persistSettings(toSave)) {
@@ -271,23 +353,6 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
           </>
         )}
       </div>
-
-      <FoldCard
-        id="height-card"
-        styles={styles}
-        title="📏 Height"
-        summary={
-          formatHeight(savedSettings.heightCm, savedSettings.weightUnit) ||
-          "Not set"
-        }
-      >
-        <HeightEditor
-          heightCm={savedSettings.heightCm}
-          weightUnit={savedSettings.weightUnit || "kg"}
-          styles={styles}
-          onSave={(heightCm) => persistSettings({ ...savedSettings, heightCm })}
-        />
-      </FoldCard>
 
       <div id="fasting-goal-card" style={styles.card}>
         <div
