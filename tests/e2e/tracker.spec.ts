@@ -2815,6 +2815,65 @@ test("the Day Timeline starts folded with a summary, and opens on tap", async ({
   await expect(card).not.toContainText("since last meal");
 });
 
+test("Saving Target Weight or Fasting Goal keeps a Home cards change made meanwhile", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const homeCards = page.locator("#home-cards-card");
+  const targetWeightCard = page.locator("#target-weight-card");
+  const fastingGoalCard = page.locator("#fasting-goal-card");
+
+  // Start typing a target, untrack Sleep in Home cards, then Save.
+  await targetWeightCard.getByText("⚖️ Target Weight", { exact: true }).click();
+  await page.getByPlaceholder("e.g., 70").fill("70");
+  await setTracked(page, "Sleep", false);
+  await targetWeightCard
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(targetWeightCard.getByText("✓ Saved")).toBeVisible();
+
+  // Same with the fasting goal, hiding Upcoming from Home meanwhile.
+  await fastingGoalCard.getByText("⏳ Fasting Goal", { exact: true }).click();
+  await fastingGoalCard.locator('input[type="number"]').fill("18");
+  // Shown: Fasting, Weight, Upcoming, Day Timeline, Blood Pressure.
+  for (const index of ["3", "4"]) {
+    await homeCards.getByRole("button", { name: "Move Upcoming down" }).click();
+    await expect(homeCards.getByTestId("home-card-upcoming")).toHaveAttribute(
+      "data-home-card-index",
+      index,
+    );
+  }
+  await homeCards
+    .getByRole("button", { name: "Hide Upcoming from Home" })
+    .click();
+  await expect(homeCards.getByTestId("home-card-upcoming")).toHaveAttribute(
+    "data-section",
+    "hidden",
+  );
+  await expect(page.locator("fieldset.tracker-fieldset")).toBeEnabled();
+  await fastingGoalCard
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await expect(fastingGoalCard.getByText("✓ Saved")).toBeVisible();
+
+  // After a reload, all of it stuck.
+  await page.reload();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(targetWeightCard).toContainText("Target: 70");
+  await expect(fastingGoalCard).toContainText("Goal: 18h");
+  await expect(homeCards).toContainText("not tracking Sleep");
+  await homeCards.getByText("🏠 Home cards", { exact: true }).click();
+  await expect(homeCards.getByTestId("home-card-sleep")).toContainText(
+    "not tracked",
+  );
+  await expect(homeCards.getByTestId("home-card-upcoming")).toHaveAttribute(
+    "data-section",
+    "hidden",
+  );
+});
+
 test("Settings cards start folded with a one-line summary each", async ({
   page,
 }) => {

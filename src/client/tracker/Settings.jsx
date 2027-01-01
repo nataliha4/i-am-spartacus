@@ -136,6 +136,18 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
     }
   }, [savedSettings, dirty]);
   const [settingsSavedFlash, setSettingsSavedFlash] = useState(null);
+  // What Target Weight's and Fasting Goal's Save write: just the fields
+  // edited there, on top of the latest saved settings, so a change made
+  // meanwhile elsewhere (like Home cards) isn't undone.
+  const editsToSave = () => ({
+    ...savedSettings,
+    weightUnit: appSettings.weightUnit,
+    fastingGoalHours: appSettings.fastingGoalHours,
+    fastingStartTime: appSettings.fastingStartTime,
+    targetWeight: targetWeightInput
+      ? toKg(parseFloat(targetWeightInput), weightUnit)
+      : "",
+  });
   const setAppSettings = async (value) => {
     setDraftSettings(value);
     setDirty(true);
@@ -245,12 +257,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             <button
               style={styles.saveButton}
               onClick={async () => {
-                const toSave = {
-                  ...appSettings,
-                  targetWeight: targetWeightInput
-                    ? toKg(parseFloat(targetWeightInput), weightUnit)
-                    : "",
-                };
+                const toSave = editsToSave();
                 if (await persistSettings(toSave)) {
                   setDraftSettings(toSave);
                   setDirty(false);
@@ -354,12 +361,7 @@ export default function Settings({ model, email, onLogout, onDeleted }) {
             <button
               style={styles.saveButton}
               onClick={async () => {
-                const toSave = {
-                  ...appSettings,
-                  targetWeight: targetWeightInput
-                    ? toKg(parseFloat(targetWeightInput), weightUnit)
-                    : "",
-                };
+                const toSave = editsToSave();
                 if (await persistSettings(toSave)) {
                   setDraftSettings(toSave);
                   setDirty(false);
