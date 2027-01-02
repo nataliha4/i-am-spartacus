@@ -873,3 +873,13 @@ see the ongoing conversation for what's actively being worked on.
         "Edit plan ›" now opens this card instead of going to Settings. A
         shared person's Plan gets the same card, with the same edit access as
         before. Typical Symptoms and Photo reading notes stay in Settings.
+
+105.  **Picture import: no more "conflicting record" on save.** A picture
+      naming the same pill twice gave both entries the same Plan tick-off,
+      and saving two ticks for one planned item on one day is refused, so
+      the whole save failed with a generic message. Now each planned item
+      goes to one entry (the next matching one if it's planned again that
+      day, else "Don't tick anything"; taken ones are greyed in the
+      picker), the Plan's ticks are read again just before saving (one
+      ticked off on another phone meanwhile is updated or left alone), and
+      a save still refused says which pill changed and to tap Add again.

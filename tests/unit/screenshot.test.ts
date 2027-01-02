@@ -15,7 +15,9 @@ import {
   isAlreadyLogged,
   namesMatch,
   planOptions,
+  refreshItem,
   reviewItems,
+  takenPlanSlots,
 } from "../../src/client/tracker/screenshotReview";
 
 const blank = {
@@ -421,6 +423,124 @@ test("a reading already logged that day starts unticked", () => {
       },
     },
   ]);
+});
+
+test("two readings never tick off the same planned item", () => {
+  const dose = (name: string, time: string) => ({
+    category: "supplements",
+    date: null,
+    timeFrom: "reading",
+    data: { time, name },
+  });
+  const items = reviewItems(
+    [
+      dose("Vitamin D", "08:55"),
+      dose("Vitamin D", "09:10"),
+      dose("Levadopa", "07:05"),
+      dose("Levadopa", "07:10"),
+    ],
+    state,
+    "2026-12-18",
+  );
+  // Vitamin D is planned once: the second dose ticks nothing off. Levadopa
+  // is planned again at 1 PM, so the second dose takes that one.
+  expect(items.map((item: { planKey: string | null }) => item.planKey)).toEqual(
+    ["recurring-vitd", null, "recurring-morning", "recurring-day3"],
+  );
+
+  // Editing a reading doesn't take a planned item another reading ticks off.
+  const edited = refreshItem(
+    { ...items[1], data: { time: "09:00", name: "Vitamin D" } },
+    state,
+    takenPlanSlots(items, items[1].id),
+  );
+  expect(edited.planKey).toBeNull();
+  const freed = refreshItem(
+    items[1],
+    state,
+    takenPlanSlots(
+      items.map((item: { id: string }, i: number) =>
+        i === 0 ? { ...item, checked: false } : item,
+      ),
+      items[1].id,
+    ),
+  );
+  expect(freed.planKey).toBe("recurring-vitd");
+});
+
+test("saving ticks each planned item off once, using the ticks as they are now", () => {
+  let n = 0;
+  const newId = () =>
+    `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` as const;
+  const item = (id: string, name: string, planKey: string) => ({
+    id,
+    category: "supplements",
+    date: "2026-12-18",
+    data: { time: "09:00", name },
+    checked: true,
+    planKey,
+  });
+  const checklist = <T extends { row: { kind: string } }>(operations: T[]) =>
+    operations.filter((operation) => operation.row.kind === "checklist");
+
+  // Two entries naming the same planned item: it's ticked off once.
+  expect(
+    checklist(
+      addOperations(
+        [
+          item("a", "Vitamin D", "recurring-vitd"),
+          item("b", "Vitamin D", "recurring-vitd"),
+        ],
+        newId,
+      ),
+    ),
+  ).toHaveLength(1);
+
+  // Moved to 10 AM on another phone meanwhile: that tick is updated, keeping
+  // the move, rather than added a second time.
+  const moved = {
+    id: "00000000-0000-4000-8000-0000000000aa",
+    kind: "checklist",
+    date: "2026-12-18",
+    category: null,
+    revision: 2,
+    data: {
+      key: "recurring-vitd",
+      done: false,
+      failed: false,
+      movedTo: "10:00",
+    },
+  };
+  const updated: unknown = checklist(
+    addOperations([item("a", "Vitamin D", "recurring-vitd")], newId, [moved]),
+  );
+  expect(updated).toEqual([
+    {
+      action: "put",
+      row: {
+        ...moved,
+        data: {
+          key: "recurring-vitd",
+          done: true,
+          failed: false,
+          movedTo: "10:00",
+        },
+      },
+    },
+  ]);
+
+  // Already ticked off meanwhile: left as it is, and the entry still saves.
+  const done = {
+    ...moved,
+    data: { key: "recurring-vitd", done: true, failed: false },
+  };
+  const operations = addOperations(
+    [item("a", "Vitamin D", "recurring-vitd")],
+    newId,
+    [done],
+  );
+  expect(checklist(operations)).toHaveLength(0);
+  expect(operations).toHaveLength(1);
 });
 
 test("anything that isn't a reading becomes a journal entry, with its until", () => {

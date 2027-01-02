@@ -108,16 +108,54 @@ export function isAlreadyLogged(state, category, data, date) {
   });
 }
 
+// A planned item is ticked off once a day, so each one goes to one reading.
+const planSlot = (date, key) => `${date}|${key}`;
+const firstFree = (options, date, taken) =>
+  options.find((option) => !taken.has(planSlot(date, option.key)))?.key ?? null;
+
+/**
+ * The plan items (by day) that ticked readings other than `id` already tick
+ * off, so no two readings tick off the same one.
+ */
+export function takenPlanSlots(items, id) {
+  return new Set(
+    items
+      .filter((item) => item.id !== id && item.checked && item.planKey)
+      .map((item) => planSlot(item.date, item.planKey)),
+  );
+}
+
+/**
+ * Which reading ticks off each plan item: the first ticked one that names it
+ * (the same one addOperations saves the tick for). Keyed by day and item.
+ */
+export function planOwners(items) {
+  const owners = new Map();
+  for (const item of items)
+    if (item.checked && item.planKey) {
+      const slot = planSlot(item.date, item.planKey);
+      if (!owners.has(slot)) owners.set(slot, item.id);
+    }
+  return owners;
+}
+export const planSlotOf = (item, key = item.planKey) =>
+  planSlot(item.date, key);
+
 /**
  * The review list for a screenshot's readings. Each item starts ticked unless
- * it's already logged, and ticks off the nearest matching planned item.
+ * it's already logged, and ticks off the nearest matching planned item that
+ * an earlier reading doesn't already tick off.
  */
 export function reviewItems(readings, state, viewedDate) {
+  const taken = new Set();
   return readings.map((reading, index) => {
     const date = reading.date || viewedDate;
     const data = { ...reading.data };
     const duplicate = isAlreadyLogged(state, reading.category, data, date);
     const options = planOptions(state, reading.category, data, date);
+    // One already logged starts unticked, so it claims nothing from the rest.
+    const planKey = firstFree(options, date, taken);
+    if (planKey && !duplicate) taken.add(planSlot(date, planKey));
     return {
       id: `reading-${index}`,
       category: reading.category,
@@ -127,30 +165,39 @@ export function reviewItems(readings, state, viewedDate) {
       timeFrom: reading.timeFrom,
       duplicate,
       checked: !duplicate,
-      planKey: options[0]?.key ?? null,
+      planKey,
     };
   });
 }
 
-/** Re-checks an item after its date or values were edited. */
-export function refreshItem(item, state) {
+/**
+ * Re-checks an item after its date or values were edited; `taken` is what
+ * the other readings tick off (takenPlanSlots).
+ */
+export function refreshItem(item, state, taken = new Set()) {
   const options = planOptions(state, item.category, item.data, item.date);
+  const keep =
+    options.some((option) => option.key === item.planKey) &&
+    !taken.has(planSlot(item.date, item.planKey));
   return {
     ...item,
     duplicate: isAlreadyLogged(state, item.category, item.data, item.date),
-    planKey: options.some((option) => option.key === item.planKey)
-      ? item.planKey
-      : (options[0]?.key ?? null),
+    planKey: keep ? item.planKey : firstFree(options, item.date, taken),
   };
 }
 
-/** The shared-commit operations that add the ticked items. */
+/**
+ * The commit operations that add the ticked items. `rows` should be read just
+ * before saving: a plan item ticked off meanwhile (on another phone, say) is
+ * then updated rather than added twice, and one already done is left alone.
+ */
 export function addOperations(
   items,
   newId = () => crypto.randomUUID(),
   rows = [],
 ) {
   const operations = [];
+  const marked = new Set();
   for (const item of items) {
     if (!item.checked) continue;
     operations.push({
@@ -164,10 +211,26 @@ export function addOperations(
         data: item.data,
       },
     });
-    if (item.planKey)
-      operations.push(
-        checklistMark(rows, item.date, item.planKey, { done: true }, newId),
-      );
+    if (!item.planKey) continue;
+    const slot = planSlot(item.date, item.planKey);
+    if (marked.has(slot)) continue;
+    marked.add(slot);
+    const old = rows.find(
+      (row) =>
+        row.kind === "checklist" &&
+        row.date === item.date &&
+        row.data?.key === item.planKey,
+    );
+    if (old?.data?.done) continue;
+    operations.push(
+      checklistMark(
+        rows,
+        item.date,
+        item.planKey,
+        { done: true, failed: false },
+        newId,
+      ),
+    );
   }
   return operations;
 }

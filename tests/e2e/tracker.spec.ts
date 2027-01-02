@@ -4350,3 +4350,177 @@ test("📸 Photo or screenshot on my own Add entry reads any kind of entry", asy
     review.getByTestId("screenshot-reading").filter({ hasText: "134/81" }),
   ).toHaveCount(1);
 });
+
+test("a picture naming a pill twice ticks it off once, and a tick made meanwhile doesn't block the save", async ({
+  page,
+}) => {
+  await login(page, await createAccount());
+  const headers = {
+    origin: "http://localhost:4173",
+    "idempotency-key": crypto.randomUUID(),
+  };
+  const commit = (operations: unknown[]) =>
+    page.request.post("/api/v1/commit", {
+      headers: { ...headers, "idempotency-key": crypto.randomUUID() },
+      data: { operations },
+    });
+  const ids = {
+    aspirin: crypto.randomUUID(),
+    mirtazapine: crypto.randomUUID(),
+    melatonin: crypto.randomUUID(),
+  };
+  const schedule = (id: string, name: string, time: string) => ({
+    action: "put",
+    row: {
+      id,
+      kind: "schedule",
+      date: null,
+      category: "supplements",
+      revision: 0,
+      data: { name, time, frequency: "daily" },
+    },
+  });
+  expect(
+    (
+      await commit([
+        schedule(ids.aspirin, "Aspirin", "21:30"),
+        schedule(ids.mirtazapine, "Mirtazapine", "21:00"),
+        schedule(ids.melatonin, "Melatonin", "22:00"),
+      ])
+    ).status(),
+  ).toBe(200);
+  await page.reload();
+  const today = await page.evaluate(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
+  const tick = (key: string) => ({
+    action: "put",
+    row: {
+      id: crypto.randomUUID(),
+      kind: "checklist",
+      date: today,
+      category: null,
+      revision: 0,
+      data: { key: `recurring-${key}`, done: true, failed: false },
+    },
+  });
+
+  // The reader finds Aspirin twice (say, two photos of the same box).
+  let names = ["Aspirin", "Aspirin", "Mirtazapine"];
+  await page.route("**/api/v1/screenshot", (route) =>
+    route.fulfill({
+      json: {
+        readings: names.map((name) => ({
+          category: "supplements",
+          date: null,
+          timeFrom: "reading",
+          data: { time: "21:40", name },
+        })),
+      },
+    }),
+  );
+  const png = {
+    name: "pills.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  };
+  const read = async () => {
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await openAddEntry(page);
+    await page.getByLabel("Pick photos or screenshots").setInputFiles([png]);
+    await page
+      .locator("#screenshot-picked")
+      .getByRole("button", { name: "Read 1 picture", exact: true })
+      .click();
+    const review = page.locator("#screenshot-review");
+    await expect(review.getByTestId("screenshot-reading")).toHaveCount(
+      names.length,
+    );
+    return review;
+  };
+  let review = await read();
+  const readings = review.getByTestId("screenshot-reading");
+  await expect(readings.nth(0)).toContainText(
+    "Also ticks off “Aspirin” (9:30 PM) on the Plan.",
+  );
+  await expect(readings.nth(1)).not.toContainText("Also ticks off");
+  await expect(readings.nth(2)).toContainText(
+    "Also ticks off “Mirtazapine” (9:00 PM) on the Plan.",
+  );
+  // The second one can't pick Aspirin by hand either.
+  await readings.nth(1).getByRole("button", { name: "✏️ Edit" }).click();
+  const picker = review.getByLabel("Tick off on the Plan");
+  await expect(
+    picker.locator("option", { hasText: "Aspirin" }),
+  ).toHaveAttribute("disabled", "");
+  await expect(picker.locator("option", { hasText: "Aspirin" })).toContainText(
+    "another entry ticks it off",
+  );
+  await expect(picker).toHaveValue("");
+  await review
+    .getByRole("button", { name: "Cancel", exact: true })
+    .first()
+    .click();
+
+  // Meanwhile Mirtazapine is ticked off on another phone.
+  expect((await commit([tick(ids.mirtazapine)])).status()).toBe(200);
+  const added = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/commit") &&
+      response.request().method() === "POST",
+  );
+  await review.getByRole("button", { name: "Add 3 entries" }).click();
+  expect((await added).status()).toBe(200);
+  await expect(page.locator("#screenshot-review")).toHaveCount(0);
+  let state = await (await page.request.get("/api/v1/state")).json();
+  const ticks = () =>
+    state.rows
+      .filter((row: { kind: string }) => row.kind === "checklist")
+      .map((row: { data: { key: string } }) => row.data.key)
+      .sort();
+  expect(
+    state.rows.filter((row: { kind: string }) => row.kind === "entry"),
+  ).toHaveLength(3);
+  expect(ticks()).toEqual(
+    [`recurring-${ids.aspirin}`, `recurring-${ids.mirtazapine}`].sort(),
+  );
+
+  // If a save is still refused, it says which pill changed, and nothing is
+  // lost: Add again goes through.
+  names = ["Melatonin"];
+  review = await read();
+  await page.route(
+    "**/api/v1/commit",
+    async (route) => {
+      expect((await commit([tick(ids.melatonin)])).status()).toBe(200);
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: "CONFLICT",
+            message:
+              "A conflicting record already exists. Reload and review your changes.",
+          },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await review.getByRole("button", { name: "Add 1 entry" }).click();
+  await expect(
+    review.getByText(
+      "Nothing was saved: “Melatonin” was just ticked off or changed on the Plan, maybe on another phone. Tap Add 1 entry to try again.",
+    ),
+  ).toBeVisible();
+  await review.getByRole("button", { name: "Add 1 entry" }).click();
+  await expect(page.locator("#screenshot-review")).toHaveCount(0);
+  state = await (await page.request.get("/api/v1/state")).json();
+  expect(
+    state.rows.filter((row: { kind: string }) => row.kind === "entry"),
+  ).toHaveLength(4);
+  expect(ticks()).toHaveLength(3);
+});

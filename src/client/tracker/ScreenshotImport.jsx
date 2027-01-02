@@ -9,8 +9,11 @@ import {
   MAX_IMAGE_TEXT,
   MAX_SCREENSHOTS,
   planOptions,
+  planOwners,
+  planSlotOf,
   refreshItem,
   reviewItems,
+  takenPlanSlots,
   shrinkImage,
 } from "./screenshotReview";
 
@@ -135,12 +138,14 @@ export default function ScreenshotImport({
   const word = foodOnly ? "photo" : pictures ? "picture" : "screenshot";
   const readPath = own ? "/screenshot" : `/shared/${owner.userId}/screenshot`;
   const commitPath = own ? "/commit" : `/shared/${owner.userId}/commit`;
+  const statePath = own ? "/state" : `/shared/${owner.userId}/state`;
   // idle → picked → reading → review; an error shows on whichever step it
   // happened. Several screenshots (up to five) are read together, so parts of
   // one reading (say total, deep and REM sleep) become a single entry.
   const [phase, setPhase] = useState("idle");
   const [picked, setPicked] = useState([]);
   const [items, setItems] = useState([]);
+  const owners = planOwners(items);
   const [editingId, setEditingId] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -276,11 +281,52 @@ export default function ScreenshotImport({
       current.map((item) => (item.id === id ? change(item) : item)),
     );
 
+  // The Plan's ticks as they are now, in case one was ticked off meanwhile
+  // (on another phone, say); the rows this screen opened with if unreachable.
+  async function latestRows() {
+    try {
+      return (await api(statePath)).rows || rows;
+    } catch {
+      return rows;
+    }
+  }
+
+  // Why a save was refused, naming the entries whose plan item changed while
+  // this screen was open. Nothing of it was saved.
+  async function refusedMessage(caught, before) {
+    if (!(caught instanceof ApiError)) return "Unable to save";
+    if (caught.status !== 409) return caught.message;
+    const after = await latestRows();
+    const tick = (list, item) =>
+      list.find(
+        (row) =>
+          row.kind === "checklist" &&
+          row.date === item.date &&
+          row.data?.key === item.planKey,
+      );
+    const changed = items.filter((item) => {
+      if (!item.checked || !item.planKey) return false;
+      const was = tick(before, item);
+      const now = tick(after, item);
+      return Boolean(now) && (!was || was.revision !== now.revision);
+    });
+    const names = changed.map(
+      (item) =>
+        `“${String(item.data.name || item.data.activity || item.category).trim()}”`,
+    );
+    const count = items.filter((item) => item.checked).length;
+    const again = `Tap Add ${count} ${count === 1 ? "entry" : "entries"} to try again.`;
+    if (names.length)
+      return `Nothing was saved: ${names.join(", ")} ${names.length === 1 ? "was" : "were"} just ticked off or changed on the Plan, maybe on another phone. ${again}`;
+    return `Nothing was saved: something on this Timeline changed while saving, maybe on another phone. ${again}`;
+  }
+
   async function add() {
-    const operations = addOperations(items, undefined, rows);
-    if (operations.length === 0) return;
+    if (!items.some((item) => item.checked)) return;
     setBusy(true);
     setError("");
+    const before = await latestRows();
+    const operations = addOperations(items, undefined, before);
     try {
       await api(commitPath, { operations }, crypto.randomUUID());
       const count = items.filter((item) => item.checked).length;
@@ -315,7 +361,7 @@ export default function ScreenshotImport({
       reset();
       await onSaved(count, { photosKept });
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Unable to save");
+      setError(await refusedMessage(caught, before));
     } finally {
       setBusy(false);
     }
@@ -641,7 +687,12 @@ export default function ScreenshotImport({
           weightUnit,
         )[0];
         const options = planOptions(state, item.category, item.data, item.date);
-        const plan = options.find((option) => option.key === item.planKey);
+        // Only the first reading naming a plan item ticks it off.
+        const ticker = item.planKey ? owners.get(planSlotOf(item)) : undefined;
+        const plan =
+          ticker === undefined || ticker === item.id
+            ? options.find((option) => option.key === item.planKey)
+            : undefined;
         const notes = [];
         if (item.duplicate)
           notes.push({
@@ -677,7 +728,11 @@ export default function ScreenshotImport({
                 item,
                 (data, date) => {
                   update(item.id, (current) =>
-                    refreshItem({ ...current, data, date }, state),
+                    refreshItem(
+                      { ...current, data, date },
+                      state,
+                      takenPlanSlots(items, item.id),
+                    ),
                   );
                   setEditingId(null);
                 },
@@ -704,12 +759,23 @@ export default function ScreenshotImport({
                     }
                     style={{ ...styles.editInput, marginTop: "0.25rem" }}
                   >
-                    {options.map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.name}
-                        {option.time ? ` (${formatTime12h(option.time)})` : ""}
-                      </option>
-                    ))}
+                    {options.map((option) => {
+                      const other = owners.get(planSlotOf(item, option.key));
+                      const taken = other !== undefined && other !== item.id;
+                      return (
+                        <option
+                          key={option.key}
+                          value={option.key}
+                          disabled={taken}
+                        >
+                          {option.name}
+                          {option.time
+                            ? ` (${formatTime12h(option.time)})`
+                            : ""}
+                          {taken ? " · another entry ticks it off" : ""}
+                        </option>
+                      );
+                    })}
                     <option value="">Don't tick anything</option>
                   </select>
                 </label>

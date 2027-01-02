@@ -1,5 +1,9 @@
 [
   {
+    "id": 55,
+    "text": "📸 Adding pills from a picture no longer fails with \"A conflicting record already exists\": when two entries are the same pill, only one ticks it off on the Plan, and a pill ticked off on another phone meanwhile no longer blocks the save"
+  },
+  {
     "id": 54,
     "text": "🔁 Recurring pills, activities and meals are now one card on the Plan tab, with a tab for each (💊 Pills, 🏃 Activities, 🍽️ Meals). It's the same on Dad's Plan, and Edit plan › opens it"
   },
